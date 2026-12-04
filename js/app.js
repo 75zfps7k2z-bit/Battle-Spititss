@@ -43,7 +43,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.3';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.4';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -302,17 +302,54 @@ const FGROUPS = [
   ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
 ];
 // filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
+// In vista: ricerca, colori e tipo. Il resto sta nel pannello «Altri filtri», con le abilità divise per categoria.
+const ABIL_CATS = [
+  ['Quando si attiva', ['summon', 'attackT', 'blockT', 'destroyed', 'flash', 'allyT', 'lifeLost', 'allyDestroyed']],
+  ['Rimozione e disturbo', ['destroy', 'mass', 'coreShoot', 'exhaust', 'bounce', 'weaken', 'mill', 'smash', 'change']],
+  ['Potenziamento e difesa', ['boost', 'refresh', 'grant', 'barrier']],
+  ['Risorse', ['draw', 'seek', 'coreCharge', 'heal', 'revive']],
+  ['Parole chiave e livelli', ['clash', 'double', 'armor', 'soul', 'lv1', 'lv2', 'lv3']],
+  ['Famiglia, colori e Nexus', ['family', 'aura', 'bicolor', 'discount']],
+];
+const FAMILIES = [...new Set(Object.values(CARDS).filter(d => d.type === 'spirit' || d.type === 'brave').map(d => d.family).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'it'));
+const FLAB = Object.fromEntries(FGROUPS.map(([k, , opts]) => [k, Object.fromEntries(opts)]));
 function filterUI(root, state, onChange, extra = '') {
   for (const [k] of FGROUPS) if (!(state[k] instanceof Set)) state[k] = new Set();
+  const hiddenN = () => ['rarity', 'cost', 'set', 'abil'].reduce((s, k) => s + state[k].size, 0) + (state.fam ? 1 : 0);
+  const anyOn = () => FGROUPS.some(([k]) => state[k].size) || state.fam || state.q;
+  const chip = (k, v, t, style = '') => `<button class="chip ${state[k].has(v) ? 'on' : ''}" data-fk="${k}" data-fv="${v}" ${style}>${t}</button>`;
   const draw = () => {
-    root.innerHTML = `<div class="fwrap">${FGROUPS.map(([k, label, opts]) => `<div class="fgrp ${k === 'abil' ? 'wide' : ''}"><span class="flab">${label}</span>${opts.map(([v, t]) => `<button class="chip ${state[k].has(v) ? 'on' : ''}" data-fk="${k}" data-fv="${v}" ${k === 'color' ? `style="--cc:${COLORS[v].hex}"` : ''}>${esc(t)}</button>`).join('')}</div>`).join('')}
-      <div class="fgrp"><input data-k="q" placeholder="Cerca nome o effetto" aria-label="Cerca" value="${esc(state.q || '')}">${extra}<button class="chip clear" data-fclear="1">Azzera filtri</button><span class="mute fcount"></span></div></div>`;
-    const q = root.querySelector('[data-k=q]'); q.oninput = () => { state.q = q.value; onChange(); };
+    const ABL = Object.fromEntries(ABIL.map(x => [x[0], x[1]])), used = new Set(ABIL_CATS.flatMap(c => c[1]));
+    const cats = [...ABIL_CATS, ['Altro', ABIL.map(x => x[0]).filter(k => !used.has(k))]].filter(c => c[1].some(k => ABL[k]));
+    const tags = [...['rarity', 'cost', 'set', 'abil'].flatMap(k => [...state[k]].map(v => `<button class="ftag" data-fk="${k}" data-fv="${v}">${esc((k === 'cost' ? 'Costo ' : '') + (k === 'abil' ? ABL[v] : FLAB[k][v]))} ✕</button>`)),
+      state.fam ? `<button class="ftag" data-ffam="1">${esc(state.fam)} ✕</button>` : ''].join('');
+    root.innerHTML = `<div class="fbar">
+        <input data-k="q" class="fq" type="search" placeholder="Cerca nome, famiglia o effetto" aria-label="Cerca" value="${esc(state.q || '')}">
+        <div class="fdots" role="group" aria-label="Colore">${COLS.map(c => `<button class="fdot ${state.color.has(c) ? 'on' : ''}" data-fk="color" data-fv="${c}" style="--cc:${COLORS[c].hex}" title="${COLORS[c].it}" aria-label="${COLORS[c].it}"></button>`).join('')}</div>
+        <div class="fseg" role="group" aria-label="Tipo">${Object.entries(TYPE_IT).map(([v, t]) => chip('type', v, t)).join('')}</div>
+        <button class="fmore ${state.open ? 'on' : ''}" data-fmore="1">Altri filtri${hiddenN() ? ` <b>${hiddenN()}</b>` : ''} ${state.open ? '▴' : '▾'}</button>
+        ${anyOn() ? '<button class="chip clear" data-fclear="1">Azzera</button>' : ''}
+        ${extra}<span class="mute fcount"></span>
+      </div>
+      ${!state.open && tags ? `<div class="ftags">${tags}</div>` : ''}
+      ${state.open ? `<div class="fpanel">
+        <div class="fsec"><h4>Rarità</h4><div>${FGROUPS.find(g => g[0] === 'rarity')[2].map(([v, t]) => chip('rarity', v, t)).join('')}</div></div>
+        <div class="fsec"><h4>Costo</h4><div>${FGROUPS.find(g => g[0] === 'cost')[2].map(([v, t]) => chip('cost', v, t)).join('')}</div></div>
+        <div class="fsec"><h4>Set</h4><div>${FGROUPS.find(g => g[0] === 'set')[2].map(([v, t]) => chip('set', v, t)).join('')}</div></div>
+        <div class="fsec"><h4>Famiglia</h4><div><select data-ffamsel="1" aria-label="Famiglia"><option value="">Tutte le famiglie</option>${FAMILIES.map(f => `<option ${state.fam === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div></div>
+        <div class="fsec wide"><h4>Abilità <span class="mute">(basta che la carta ne abbia una)</span></h4>
+          <div class="fcats">${cats.map(([n, ks]) => `<div class="fcat"><h5>${n}</h5><div>${ks.filter(k => ABL[k]).map(k => chip('abil', k, ABL[k])).join('')}</div></div>`).join('')}</div></div>
+        <div class="fsec wide fpfoot"><button class="main" data-fmore="1">Fatto</button></div>
+      </div>` : ''}`;
+    const q = root.querySelector('[data-k=q]'); q.oninput = () => { state.q = q.value; onChange(); const c = root.querySelector('[data-fclear]'); if (!c && q.value) draw(), root.querySelector('[data-k=q]').focus(); };
+    const fs = root.querySelector('[data-ffamsel]'); if (fs) fs.onchange = () => { state.fam = fs.value || ''; draw(); onChange(); };
     for (const el of root.querySelectorAll('input[type=checkbox][data-k]')) { el.checked = !!state[el.dataset.k]; el.onchange = () => { state[el.dataset.k] = el.checked; onChange(); }; }
   };
   root.onclick = e => {
-    const b = e.target.closest('[data-fk], [data-fclear]'); if (!b) return;
-    if (b.dataset.fclear) { for (const [k] of FGROUPS) state[k].clear(); state.q = ''; }
+    const b = e.target.closest('[data-fk], [data-fclear], [data-fmore], [data-ffam]'); if (!b) return;
+    if (b.dataset.fmore) { state.open = !state.open; draw(); return; }
+    if (b.dataset.ffam) state.fam = '';
+    else if (b.dataset.fclear) { for (const [k] of FGROUPS) state[k].clear(); state.q = ''; state.fam = ''; }
     else { const s = state[b.dataset.fk], v = b.dataset.fv; s.has(v) ? s.delete(v) : s.add(v); }
     draw(); onChange();
   };
@@ -328,6 +365,7 @@ function applyFilter(ids, f) {
     if (has('cost') && !f.cost.has(String(Math.min(8, d.cost)))) return false;
     if (has('set') && !f.set.has(setOf(id))) return false;
     if (has('abil') && ![...f.abil].some(k => ABIL.find(x => x[0] === k)[2](d))) return false;
+    if (f.fam && d.family !== f.fam) return false;
     if (q && !(d.name.toLowerCase().includes(q) || (d.family || '').toLowerCase().includes(q) || cardTexts(d).join(' ').toLowerCase().includes(q))) return false;
     return true;
   });

@@ -132,10 +132,12 @@ class Game {
     this.rules = R;
     this.logLines = [];
     this.turn = 0; this.active = 0; this.phase = 'setup'; this.winner = null; this.flashWindow = null;
+    // R.me / R.foe: regole diverse per il giocatore 0 e per l'avversario (sfide, Torre)
+    const PR = i => Object.assign({ life: R.life, reserve: R.reserve, hand: R.hand }, (i === 0 ? R.me : R.foe) || {});
     this.players = decks.map((ids, i) => ({
       id: i, name: opts.names ? opts.names[i] : `Giocatore ${i + 1}`,
       deck: shuffle(ids.map(id => this.inst(id)), this.rnd),
-      hand: [], trash: [], field: [], life: R.life, reserve: R.reserve, coreTrash: 0, soul: 'reserve',
+      hand: [], trash: [], field: [], life: PR(i).life, maxLife: PR(i).life, startHand: PR(i).hand, reserve: PR(i).reserve, coreTrash: 0, soul: 'reserve',
     }));
   }
   inst(id) { const def = this.defs[id]; if (!def) throw new Error('Carta sconosciuta: ' + id); return { uid: UID++, def, cores: 0, exhausted: false, boost: 0, brave: null }; }
@@ -527,7 +529,7 @@ class Game {
           if (src.refreshN >= (a.max || REFRESH_MAX)) { this.log(`«${src.def.name}» si è già ripristinato in questo turno.`); break; }
           src.refreshN++; src.exhausted = false; this.log(`«${src.def.name}» si ripristina.`); break;
         }
-        case 'heal': { const n = Math.min(a.n, this.rules.life - p.life); if (n) this.fx({ k: 'cores', pid, from: 'void', to: 'life', n }); p.life += n; this.log(`${p.name} recupera ${n} vit${n === 1 ? 'a' : 'e'}.`); break; }
+        case 'heal': { const n = Math.min(a.n, (p.maxLife || this.rules.life) - p.life); if (n) this.fx({ k: 'cores', pid, from: 'void', to: 'life', n }); p.life += n; this.log(`${p.name} recupera ${n} vit${n === 1 ? 'a' : 'e'}.`); break; }
         case 'weaken': {
           if (a.target === 'all') { for (const t of this.targetable(this.spirits(o), src)) t.boost -= a.bp; this.log(`Gli spiriti di ${op.name} ricevono −${fmtBP(a.bp)} BP.`); break; }
           const t = await this.pick(pid, actionText(a), this.targetable(this.spirits(o), src));
@@ -662,7 +664,7 @@ class Game {
 
   // --- flusso del turno ---
   async start() {
-    for (const p of this.players) for (let i = 0; i < this.rules.hand; i++) this.draw(p.id, false);
+    for (const p of this.players) for (let i = 0; i < (p.startHand || this.rules.hand); i++) this.draw(p.id, false);
     // cambio della mano iniziale: una volta per giocatore, le carte tornano nel mazzo e se ne pescano altrettante
     for (const p of this.players) {
       const c = this.ctrl[p.id]; if (!c.mulligan) continue;

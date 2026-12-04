@@ -10,6 +10,10 @@ const CHARS = {
   varga:  { id: 'varga', name: 'Varga la Domadraghi', color: 'red', hairStyle: 'spiky', hair: '#e8e8e8', acc: 'scar', outfit: '#7a2a1a' },
   sable:  { id: 'sable', name: 'Generale Sable', color: 'purple', hairStyle: 'short', hair: '#555', acc: 'mask', outfit: '#222', mood: 'angry' },
   orrath: { id: 'orrath', name: 'Orrath il Senzacolore', color: 'white', hairStyle: 'hood', hair: '#999', acc: 'crown', outfit: '#3a3a3a', ghost: true, mood: 'angry' },
+  // Atto II: il passato di Leo
+  selene: { id: 'selene', name: 'Selene la Custode dei Ricordi', color: 'blue', colors: ['blue', 'yellow'], hairStyle: 'long', hair: '#cfd8ff', acc: 'crown', outfit: '#2a4a8a' },
+  ettore: { id: 'ettore', name: 'Eco di Ettore', color: 'red', colors: ['red', 'green'], hairStyle: 'spiky', hair: '#6a4024', acc: 'band', outfit: '#7a3a1a', ghost: true },
+  dario: { id: 'dario', name: 'Dario il Primo Portatore', color: 'purple', colors: ['purple', 'red'], hairStyle: 'short', hair: '#2a2030', acc: 'scar', outfit: '#4a1a3a', mood: 'angry' },
 };
 // mazzi dei personaggi (40 carte)
 function mixDeck(spec) { const ids = []; for (const [id, n] of spec) for (let i = 0; i < n; i++) ids.push(id); return ids; }
@@ -23,6 +27,11 @@ const RIVAL_DECKS = {
   varga: () => rivalDeckOf(['red'], ['r83', 'r84'], .67, { rares: 0, x: 0, keyCopies: 1 }),
   corvin2: () => rivalDeckOf(['purple', 'red'], ['p81', 'p82'], 0, { rares: 0, x: 0, keyCopies: 1, nexus: 1 }),
   sable: () => rivalDeckOf(['purple', 'blue'], ['p83', 'p84'], .67, { rares: 4, x: 0, keyCopies: 1, nexus: 1 }),
+  selene: () => rivalDeckOf(['blue', 'yellow'], ['b79', 'y79'], .34, { rares: 3, x: 1, keyCopies: 1, nexus: 1 }),
+  ettore: () => rivalDeckOf(['red', 'green'], ['r81', 'r82'], .34, { rares: 3, x: 1, keyCopies: 1 }),
+  varga2: () => rivalDeckOf(['red', 'purple'], ['r83', 'r84'], .67, { rares: 4, x: 1, keyCopies: 1, nexus: 1 }),
+  selene2: () => rivalDeckOf(['blue', 'yellow'], ['b79', 'y79'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  dario: () => rivalDeckOf(['purple', 'red'], ['p79', 'r79'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
   orrath: () => rivalDeckOf(['white', 'purple'], ['w83', 'w84'], .34, { x: 0, keyCopies: 1, nexus: 1 }),
 };
 
@@ -103,6 +112,43 @@ const CHAPTERS = [
       ['orrath', 'E io li spegnerò uno a uno. Inizia, se ne hai il coraggio.'],
     ],
     outro: [['orrath', 'Il grigio… si dissolve…'], ['aurin', 'Sei colori brillano di nuovo. Il varco verso casa è aperto, Leo.'], ['corvin', 'Torniamo insieme?'], ['leo', 'Sì. Ma prometto che tornerò a trovarvi. Vael ormai è anche casa mia.'], ['mira', 'Ti aspetto per la rivincita!']], reward: 'X' },
+
+  // ===== ATTO II · Il passato di Leo =====
+  { id: 11, act: 2, title: 'La carta si risveglia', place: 'Soffitta del nonno · Prati di Soglia', foe: 'selene', diff: 'normal', rules: { life: 9, foe: { life: 11 } },
+    intro: [
+      ['leo', 'Sono tornato a casa da tre settimane. Stanotte la carta del nonno si è accesa di nuovo… e sul retro è comparsa una firma: «Ettore».'],
+      ['mira', 'Leo! Il varco si è riaperto da solo. E guarda chi è arrivata con te.'],
+      ['selene', 'Custodisco i ricordi di Vael. Quella carta non è tua, ragazzo: apparteneva al Primo Portatore. Mostrami se ne sei degno.'],
+    ],
+    outro: [['selene', 'Combatti come lui. Con la stessa ostinazione.'], ['leo', 'Come chi? Mio nonno si chiama Ettore… è mai stato qui?'], ['selene', "Cinquant'anni fa. Vieni all'Archivio: i ricordi non mentono."]] },
+  { id: 12, act: 2, title: "L'Archivio dei Ricordi", place: 'Archivio di Luna', foe: 'ettore', diff: 'normal', rules: { life: 9, foe: { life: 10 } },
+    intro: [
+      ['selene', "Questo è un ricordo di Ettore, il giorno in cui lasciò Vael. Il ricordo ti sfiderà come sfidò il suo compagno."],
+      ['ettore', 'Dario, non posso restare. A casa ho una famiglia che mi aspetta. La carta viene con me.'],
+      ['leo', 'Nonno… sei giovanissimo. E chi è Dario?'],
+    ],
+    outro: [['ettore', "Se un giorno qualcuno di nuovo porterà questa carta… digli che mi dispiace di non essere tornato."], ['selene', "Dario era il suo compagno di viaggio. Non l'ha mai perdonato."], ['corvin', "Dario… è il nome che i miei vecchi padroni sussurravano con paura."]] },
+  { id: 13, act: 2, title: 'Fiamme sotto incanto', place: 'Vulcano Cinereo', foe: 'varga2', diff: 'hard', rules: { life: 9 },
+    intro: [
+      ['varga', 'Leo. I miei draghi non obbediscono più a me. Obbediscono a una voce che viene dal Picco Spezzato.'],
+      ['leo', 'Varga, i tuoi occhi… sono viola. È Dario, vero?'],
+      ['varga', 'Fermami, prima che bruci tutto. Non trattenerti.'],
+    ],
+    outro: [['varga', "L'incanto si è spezzato. Dario vuole la carta per aprire il varco verso il tuo mondo, per sempre."], ['mira', 'Verso casa tua? Ma perché?'], ['leo', 'Per raggiungere mio nonno.']] },
+  { id: 14, act: 2, title: 'La scelta della Custode', place: 'Ponte delle Due Lune', foe: 'selene2', diff: 'hard', rules: { life: 9 },
+    intro: [
+      ['selene', "Ho deciso: sigillerò Dario nei ricordi per sempre. E per farlo mi serve la carta. Dammela, Leo."],
+      ['leo', "No. Sigillarlo è come andarsene di nuovo senza spiegazioni. È quello che ha fatto mio nonno."],
+      ['selene', 'Allora convincimi con le carte. È l\'unica lingua che Vael capisce davvero.'],
+    ],
+    outro: [['selene', "Hai ragione. Il ricordo di Ettore aveva un messaggio: forse non era per te soltanto."], ['aurin', 'I sei colori sono con te, Leo. Anche i nostri.'], ['leo', 'Andiamo al Picco Spezzato. Tutti insieme.']] },
+  { id: 15, act: 2, title: 'Il Primo Portatore', place: 'Picco Spezzato', foe: 'dario', diff: 'hard', rules: { life: 10, reserve: 5 },
+    intro: [
+      ['dario', "La carta di Ettore. Ha mandato un bambino a fare quello che lui non ha avuto il coraggio di fare."],
+      ['leo', "Non mi ha mandato nessuno. Ma ho un messaggio per te: gli dispiace. Gli è sempre dispiaciuto."],
+      ['dario', "Cinquant'anni di silenzio non si cancellano con una frase. Combatti, nipote di Ettore!"],
+    ],
+    outro: [['dario', 'Combatti come lui… e perdi come lui non sapeva fare: senza arrenderti.'], ['dario', 'Di\' a Ettore che il suo vecchio compagno lo aspetta. Il varco resterà aperto, ma solo per chi vuole tornare.'], ['leo', 'Glielo dirò. E torneremo insieme.'], ['mira', 'Allora ti aspetto. Con la rivincita pronta!']], reward: 'X' },
 ];
 
 const TOURNAMENT = [

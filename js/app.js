@@ -18,9 +18,9 @@ const PACKS = {
 };
 const PRICE_NOTE = 1, COLOR_PACK_PRICE = 180;
 // premi in pacchetti (v22.1): quando vinci un pacchetto scegli all'apertura se standard o di un colore
-const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ['G', 'L'];
+const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 ? ['G', 'L'] : ch.id <= 12 ? ['S', 'G'] : ['G', 'G'];
 const TOUR_PACK = i => i >= 7 ? 'G' : i >= 4 ? 'S' : 'N', REPLAY_EVERY = 3;
-const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario (capitoli 5 e 10: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa: campione Oro (8) o Leggendario (16), finalista Argento. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
+const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario · Atto II: 11–12 Argento e Oro, 13–14 due Ori, 15 Oro e Leggendario (capitoli 5, 10 e 15: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa (16 sfidanti): campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti si parte dall\'Oro. Torre: un pacchetto a ogni nuovo piano superato (più uno del colore del boss). Sfide dei personaggi: Bustina o Argento del suo colore. Missioni settimanali: cristalli o Bustine, tutte e 5 un Pacchetto Oro. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
 const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400 }, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
 const GLOSS = {
   'Macina': 'Manda nel Cimitero le prime carte del mazzo avversario: se resta senza carte da pescare, perde.',
@@ -51,7 +51,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '22.1';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.0';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -98,11 +98,11 @@ let current = 'home';
 function show(id, opts = {}) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   current = id; window.scrollTo(0, 0);
-  const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
+  const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, miss: renderMissions, chal: renderChal, tower: renderTower, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
   if (init) init();
   if (id !== 'game' && id !== 'pack' && (rewardQ.cr || rewardQ.packs.length)) setTimeout(function wait() { if (document.querySelector('#modal.on, .fxov')) return setTimeout(wait, 300); showRewards(); }, 120);
 }
-function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
+function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'miss', 'chal', 'tower', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, { tab: b.dataset.tab });
 });
@@ -277,7 +277,7 @@ function renderHome() {
   const keyOf = owner => Object.values(CARDS).find(d => d.rarity === 'K' && d.owner === owner);
   const art = keyOf(next ? next.foe : 'orrath') || keyOf('leo');
   $('storyArt').innerHTML = art ? cardArt(art) : '';
-  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 10 capitoli con dialoghi.'; $('storyBtn').textContent = 'Inizia la storia'; }
+  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 15 capitoli in due atti, con dialoghi.'; $('storyBtn').textContent = 'Inizia la storia'; }
   else if (next) { $('storyKicker').textContent = `Storia · Capitolo ${next.id} di ${CHAPTERS.length}`; $('storyTitle').textContent = next.title; $('storySub').textContent = `${next.place} · contro ${CHARS[next.foe] ? CHARS[next.foe].name : ''} · ${DIFF_IT[next.diff]}`; $('storyBtn').textContent = 'Continua'; }
   else { $('storyKicker').textContent = 'Storia completata'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Hai finito tutti i capitoli: rigiocali o sfida il Torneo.'; $('storyBtn').textContent = 'Apri'; }
   $('storyBar').style.width = Math.round(100 * done.length / CHAPTERS.length) + '%';
@@ -680,7 +680,8 @@ const GOALS = [
   ['g14', 'Collezionista', 'Possiedi 100 carte diverse nella storia', 300, () => Object.keys(save.story.coll).length >= 100],
   ['g15', 'Grande collezionista', 'Possiedi 250 carte diverse nella storia', 800, () => Object.keys(save.story.coll).length >= 250],
   ['g16', 'Custode delle chiavi', 'Possiedi 5 carte chiave', 500, () => Object.keys(save.story.coll).filter(id => CARDS[id] && CARDS[id].rarity === 'K').length >= 5],
-  ['g17', 'Eroe di Vael', 'Completa la storia', 1000, () => save.story.done.length >= 10],
+  ['g17', 'Eroe di Vael', "Completa l'Atto I della storia", 1000, () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(i => save.story.done.includes(i))],
+  ['g19', 'Erede del Portatore', "Completa l'Atto II della storia", 1500, () => [11, 12, 13, 14, 15].every(i => save.story.done.includes(i))],
   ['g18', 'Gran Maestro', 'Vinci il torneo', 500, () => save.tour.stage >= TOURNAMENT.length],
 ];
 function goalsHTML() {
@@ -800,7 +801,7 @@ function renderShop(tab) {
       <div class="item"><div><h3>Dove si vincono i pacchetti</h3><span class="mute" style="font-size:14px">${DROP_NOTE}</span></div></div>
       ${st.packs.length ? `<div class="item"><span>Pacchetti da aprire: ${st.packs.length}</span><button class="main" id="shopOpen">Apri (${st.packs.length})</button></div>` : ''}
       <div class="item"><div><h3>Prezzi delle carte singole</h3><span class="mute" style="font-size:14px">Comune ◆ ${PRICE.C} · Rara ◆ ${PRICE.R} · X-Rara ◆ ${PRICE.X} · Chiave ◆ ${PRICE.K}. Vendita: Comune ◆ ${SELL.C} · Rara ◆ ${SELL.R} · X-Rara ◆ ${SELL.X} · Chiave ◆ ${SELL.K}.</span></div></div>
-      <div class="item"><div><h3>Carte chiave sbloccate: ${keys.length}/20</h3><span class="mute" style="font-size:14px">Si sbloccano battendo i personaggi della storia; quelle di Leo sono disponibili da subito.</span></div></div></div>`;
+      <div class="item"><div><h3>Carte chiave sbloccate: ${keys.length}/${ALL_IDS.filter(id => CARDS[id].rarity === 'K').length}</h3><span class="mute" style="font-size:14px">Si sbloccano battendo i personaggi della storia; quelle di Leo sono disponibili da subito.</span></div></div></div>`;
     return;
   }
   if (shopTab === 'goals') { $('shopF').innerHTML = ''; $('shopBody').innerHTML = goalsHTML(); return; }
@@ -852,14 +853,14 @@ function renderStory() {
     return;
   }
   const doneN = st.done.length;
-  $('storyBody').innerHTML = `<p class="mute"><span class="gems">◆ ${save.story.crystals || 0} Cristalli</span> · Mazzo in uso: <b style="color:var(--ink)">${esc(st.decks[st.active]?.name || '—')}</b> · Carte diverse possedute: ${Object.keys(st.coll).length}/${ALL_IDS.length} · Capitoli completati: ${doneN}/10</p>
-    <div class="list">${CHAPTERS.map(ch => {
+  $('storyBody').innerHTML = `<p class="mute"><span class="gems">◆ ${save.story.crystals || 0} Cristalli</span> · Mazzo in uso: <b style="color:var(--ink)">${esc(st.decks[st.active]?.name || '—')}</b> · Carte diverse possedute: ${Object.keys(st.coll).length}/${ALL_IDS.length} · Capitoli completati: ${doneN}/${CHAPTERS.length}</p>
+    <div class="list">${CHAPTERS.map(ch => (ch.id === 1 ? '<h3 class="acth">Atto I · Le Cronache di Vael</h3>' : ch.id === 11 ? `<h3 class="acth">Atto II · Il passato di Leo${st.done.includes(10) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo l\'Atto I)</span>'}</h3>` : '') + (() => {
       const done = st.done.includes(ch.id), open = ch.id === 1 || st.done.includes(ch.id - 1);
       const foe = CHARS[ch.foe.replace('2', '')];
       return `<div class="item ${open ? '' : 'locked'}"><div class="who">${portrait(foe)}<div><span class="mute" style="font-size:13px">Capitolo ${ch.id} · ${esc(ch.place)}</span><h3>${esc(ch.title)}</h3>
-        <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span></div></div>
+        <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite${ch.rules.foe && ch.rules.foe.life ? ` (avversario ${ch.rules.foe.life})` : ''}` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span></div></div>
         <div class="row">${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Completato</span>' : ''}<button class="${open && !done ? 'main' : ''}" data-ch="${ch.id}" ${open ? '' : 'disabled'}>${done ? 'Rigioca' : 'Gioca'}</button></div></div>`;
-    }).join('')}</div>
+    })()).join('')}</div>
     <div class="row" style="margin-top:16px"><button class="danger" id="resetStory">Ricomincia la storia da capo</button></div>`;
 }
 $('storyBody').onclick = async e => {
@@ -1031,9 +1032,10 @@ function recordGame(win, cfg) {
   if (!G || cfg.mode === 'puzzle' || cfg.mode === 'tutorial') return;
   const cols = deckColors(cfg.mine);
   save.games = save.games || [];
-  save.games.push({ d: new Date().toISOString().slice(0, 10), m: cfg.mode || 'free', deck: cfg.deckName || cols.map(c => COLORS[c].it).join('/'), cols, foe: cfg.foeName, lv: cfg.level, w: win ? 1 : 0, t: G.turn, f: G.first === HUMAN ? 1 : 0, life: G.P(HUMAN).life, p: [...new Set(playedIds)] });
+  save.games.push({ ml: G.P(HUMAN).maxLife, d: new Date().toISOString().slice(0, 10), m: cfg.mode || 'free', deck: cfg.deckName || cols.map(c => COLORS[c].it).join('/'), cols, foe: cfg.foeName, lv: cfg.level, w: win ? 1 : 0, t: G.turn, f: G.first === HUMAN ? 1 : 0, life: G.P(HUMAN).life, p: [...new Set(playedIds)] });
   if (save.games.length > 300) save.games = save.games.slice(-300);
   persist();
+  missionsOnGame(save.games[save.games.length - 1], playedIds);
 }
 function renderStats() {
   const gs = save.games || [], el = $('statsBody');
@@ -1221,6 +1223,141 @@ $('draftBody').onclick = async e => {
   }
 };
 
+// ================= MISSIONI SETTIMANALI =================
+// 5 missioni a settimana (scelte dalla data del lunedì); premi alla consegna; tutte e 5: Pacchetto Oro
+const weekId = () => { const d = new Date(), t = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()), day = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - day * 864e5).toISOString().slice(0, 10); };
+const cnt = (ids, f) => ids.filter(id => CARDS[id] && f(CARDS[id])).length;
+const MISSIONS = {
+  win: { n: 5, txt: () => 'Vinci 5 partite', rw: 'N', inc: g => g.w },
+  winCol: { n: 3, txt: c => `Vinci 3 partite con un mazzo ${COLORS[c].it}`, rw: 'N', col: true, inc: (g, ids, c) => g.w && (g.cols || []).includes(c) },
+  winHard: { n: 2, txt: () => 'Vinci 2 partite a difficoltà Difficile o Esperto', rw: 200, inc: g => g.w && (g.lv === 'hard' || g.lv === 'expert') },
+  magic: { n: 12, txt: () => 'Usa 12 magie', rw: 150, inc: (g, ids) => cnt(ids, d => d.type === 'magic') },
+  brave: { n: 4, txt: () => 'Gioca 4 Brave', rw: 150, inc: (g, ids) => cnt(ids, d => d.type === 'brave') },
+  nexus: { n: 3, txt: () => 'Schiera 3 Nexus', rw: 100, inc: (g, ids) => cnt(ids, d => d.type === 'nexus') },
+  rare: { n: 6, txt: () => 'Gioca 6 X-Rare o carte chiave', rw: 150, inc: (g, ids) => cnt(ids, d => d.rarity === 'X' || d.rarity === 'K') },
+  perfect: { n: 1, txt: () => 'Vinci una partita senza perdere vite', rw: 200, inc: g => g.w && g.life >= (g.ml || 8) },
+  fast: { n: 2, txt: () => 'Vinci 2 partite entro il turno 12', rw: 150, inc: g => g.w && g.t <= 12 },
+  modes: { n: 2, txt: () => 'Vinci 2 partite tra Torre, Sfide dei personaggi, Coppa e Draft', rw: 'N', inc: g => g.w && ['tower', 'challenge', 'cup', 'draft'].includes(g.m) },
+};
+function weekMissions() {
+  const id = weekId();
+  if (!save.week || save.week.id !== id) {
+    let h = 9; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
+    const R = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h >>> 0) / 4294967296; };
+    const keys = Object.keys(MISSIONS).filter(k => k !== 'win').sort(() => R() - .5).slice(0, 4);
+    save.week = { id, list: ['win', ...keys].map(k => ({ k, c: MISSIONS[k].col ? COLS[Math.floor(R() * 6)] : null, p: 0, done: false })), bonus: false };
+    persist();
+  }
+  return save.week;
+}
+function missionsOnGame(g, ids) {
+  if (!g) return; const w = weekMissions(); let changed = false;
+  for (const m of w.list) { if (m.done) continue; const M = MISSIONS[m.k], v = +M.inc(g, ids || [], m.c) || 0; if (v) { m.p = Math.min(M.n, m.p + v); changed = true; }
+    if (m.p >= M.n) { m.done = true; if (save.story.started) { if (typeof M.rw === 'number') earn(M.rw); else grantPacks(1, 0, M.rw); } } }
+  if (!w.bonus && w.list.every(m => m.done)) { w.bonus = true; if (save.story.started) grantPacks(1, 0, 'G'); }
+  if (changed) persist();
+}
+function renderMissions() {
+  const w = weekMissions(), end = new Date(new Date(w.id).getTime() + 7 * 864e5);
+  const rwTxt = M => typeof M.rw === 'number' ? `◆ ${M.rw}` : 'Bustina';
+  $('missBody').innerHTML = `<p class="mute">Le missioni cambiano ogni lunedì (prossime: ${end.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}). Contano tutte le partite tranne enigmi e tutorial. Completale tutte e 5 per un <b>Pacchetto Oro</b>${save.story.started ? '' : ' (i premi arrivano quando avrai iniziato la storia)'}.</p>
+    <div class="list">${w.list.map(m => { const M = MISSIONS[m.k]; return `<div class="item mis ${m.done ? 'done' : ''}"><div style="flex:1"><b>${esc(M.txt(m.c))}</b><div class="mbar"><i style="width:${Math.round(100 * m.p / M.n)}%"></i></div><span class="mute" style="font-size:13px">${m.p}/${M.n}</span></div><span class="pill">${m.done ? '✓ ' : ''}${rwTxt(M)}</span></div>`; }).join('')}
+    <div class="item mis ${w.bonus ? 'done' : ''}"><div style="flex:1"><b>Tutte e 5 completate</b><span class="mute" style="font-size:13px;display:block">${w.list.filter(m => m.done).length}/5</span></div><span class="pill">${w.bonus ? '✓ ' : ''}Pacchetto Oro</span></div></div>`;
+}
+
+// ================= SFIDE DEI PERSONAGGI =================
+// ogni personaggio battuto nella storia propone 3 sfide; premi in pacchetti del suo colore
+const CHALLENGES = [
+  { n: 'Duello senza sconti', d: "Il suo mazzo al completo, a difficoltà Difficile.", lv: 'hard', rules: {}, rw: 'N' },
+  { n: 'In svantaggio', d: 'Tu parti con 5 vite, lui con 8 e 2 core in più.', lv: 'normal', rules: { me: { life: 5 }, foe: { reserve: 6 } }, rw: 'N' },
+  { n: 'Prova suprema', d: 'Lui parte con 10 vite e una carta in più, a difficoltà Esperto.', lv: 'expert', rules: { foe: { life: 10, hand: 5 } }, rw: 'S' },
+];
+const charColor = k => (CHARS[k] || {}).color || 'red';
+function renderChal() {
+  const st = save.story, beaten = save.beaten.filter(k => CHARS[k] && RIVAL_DECKS[k] && k !== 'leo'), done = save.chal || {};
+  if (!st.started) { $('chalBody').innerHTML = '<div class="item"><span>Le sfide si sbloccano battendo i personaggi nella storia.</span><button class="main" data-go="story">Vai alla storia</button></div>'; return; }
+  $('chalBody').innerHTML = `<p class="mute">Ogni personaggio che hai battuto nella storia ti lancia 3 sfide con il suo mazzo. Giochi con il mazzo della storia in uso. Premi al primo successo: Bustina del suo colore per le prime due, Pacchetto Argento del suo colore per la terza.</p>
+    ${beaten.length ? `<div class="list">${beaten.map(k => { const c = CHARS[k], col = charColor(k);
+      return `<div class="item chal"><div class="who">${portrait(c)}<div><h3>${esc(c.name)}</h3><span class="mute" style="font-size:13px">${(c.colors || [col]).map(x => COLORS[x].it).join("/")} · ${CHALLENGES.filter((_, i) => (done[k] || []).includes(i)).length}/3 sfide vinte</span></div></div>
+        <div class="chrow">${CHALLENGES.map((x, i) => { const ok = (done[k] || []).includes(i); return `<button class="chbtn ${ok ? 'ok' : ''}" data-chal="${k}" data-i="${i}" title="${esc(x.d)}"><b>${'I'.repeat(i + 1).replace('III', 'III')} · ${esc(x.n)}</b><span>${esc(x.d)}</span><em>${ok ? '✓ vinta' : (x.rw === 'S' ? 'Argento ' : 'Bustina ') + COLORS[col].it}</em></button>`; }).join('')}</div></div>`; }).join('')}</div>` : '<p>Non hai ancora battuto nessun personaggio.</p>'}`;
+}
+$('chalBody').onclick = async e => {
+  const b = e.target.closest('[data-chal]'); if (!b) return;
+  const k = b.dataset.chal, i = +b.dataset.i, x = CHALLENGES[i], mine = storyDeck();
+  if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
+  const win = await startGame({ mine, foe: RIVAL_DECKS[k](), foeName: CHARS[k].name, level: x.lv, rules: x.rules, mode: 'challenge', deckName: (save.story.decks[save.story.active] || {}).name, half: true });
+  if (win) { save.chal = save.chal || {}; const l = save.chal[k] = save.chal[k] || [];
+    if (!l.includes(i)) { l.push(i); grantPacks(1, 0, x.rw + ':' + charColor(k)); } persist(); }
+  if (save.story.packs.length) await openPacks('chal'); else show('chal');
+};
+
+// ================= TORRE DEGLI SPIRITI =================
+// Una scalata: ogni piano ha una regola speciale; ogni 5 piani un boss (personaggio della storia potenziato).
+// Se perdi la scalata finisce. Pacchetto a ogni piano superato oltre il tuo record (livello in base al piano), uno in più ai boss, del suo colore.
+const TOWER_MODS = [
+  { n: 'Nessuna regola speciale', r: {} },
+  { n: 'Battaglia breve: 6 vite a testa', r: { life: 6 } },
+  { n: 'Riserva ricca: 6 core a testa', r: { reserve: 6 } },
+  { n: 'Mano piena: 6 carte a testa', r: { hand: 6 } },
+  { n: 'Nemico corazzato: lui ha 2 vite in più', r: { foe: { life: 10 } } },
+  { n: 'Nemico in vantaggio: lui ha 2 core in più', r: { foe: { reserve: 6 } } },
+  { n: 'Corsa: 5 vite e 6 core a testa', r: { life: 5, reserve: 6 } },
+  { n: 'Tu in svantaggio: hai 6 vite, lui 8', r: { me: { life: 6 } } },
+];
+const towerTier = f => f >= 30 ? 'L' : f >= 20 ? 'G' : f >= 10 ? 'S' : 'N';
+const towerLevel = f => f >= 30 ? 'expert' : f >= 20 ? 'hard' : f >= 8 ? 'normal' : f >= 4 ? 'casual-35' : 'casual-60';
+function towerFloor(f) {
+  let h = 77 + f * 7919; const R = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h >>> 0) / 4294967296; };
+  const boss = f % 5 === 0, bosses = Object.keys(RIVAL_DECKS).filter(k => !k.endsWith('2'));
+  if (boss) { const k = bosses[(f / 5 - 1) % bosses.length]; return { f, boss: true, k, name: `${CHARS[k].name} (boss)`, col: charColor(k), mod: TOWER_MODS[Math.floor(R() * TOWER_MODS.length)], lv: f >= 15 ? (f >= 30 ? 'expert' : 'hard') : 'normal' }; }
+  const comp = COMPETITIVE[Math.floor(R() * COMPETITIVE.length)];
+  return { f, boss: false, comp: comp.id, name: `${CUP_NAMES[Math.floor(R() * CUP_NAMES.length)]}, guardiano del piano ${f}`, col: comp.colors[0], cols: comp.colors, mod: f < 3 ? TOWER_MODS[0] : TOWER_MODS[Math.floor(R() * TOWER_MODS.length)], lv: towerLevel(f) };
+}
+function towerFoeDeck(fl) {
+  if (fl.boss) { const base = RIVAL_DECKS[fl.k](); return base; }
+  return competitiveDeck(fl.comp);
+}
+function renderTower() {
+  const st = save.story, t = save.tower = save.tower || { best: 0, run: null, hist: [] };
+  if (!st.started) { $('towerBody').innerHTML = '<div class="item"><span>La Torre usa il mazzo della storia: inizia prima la storia.</span><button class="main" data-go="story">Vai alla storia</button></div>'; return; }
+  const ckpt = Math.floor(t.best / 5) * 5;
+  if (!t.run) {
+    $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il tuo record</b> dà un pacchetto (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I piani già superati danno 30 cristalli.</p>
+      <div class="statgrid"><div class="kpi"><b>${t.best}</b><span>record (piano più alto superato)</span></div><div class="kpi"><b>${(t.hist || []).length}</b><span>scalate fatte</span></div></div>
+      <div class="row"><button class="main" data-tw="1">Inizia dal piano 1</button>${ckpt >= 5 ? `<button data-tw="${ckpt + 1}">Riparti dal piano ${ckpt + 1} (dopo l'ultimo boss battuto)</button>` : ''}</div>
+      ${(t.hist || []).length ? `<h3 style="margin-top:18px">Ultime scalate</h3><div class="list">${t.hist.slice(0, 10).map(h => `<div class="item"><span>${esc(h.d)} · partenza dal piano ${h.from}</span><b>arrivato al piano ${h.to}${h.rec ? ' · nuovo record!' : ''}</b></div>`).join('')}</div>` : ''}`;
+    return;
+  }
+  const fl = towerFloor(t.run.floor), next = [1, 2, 3].map(i => towerFloor(t.run.floor + i));
+  $('towerBody').innerHTML = `<div class="statgrid"><div class="kpi"><b>${t.run.floor}</b><span>piano attuale</span></div><div class="kpi"><b>${t.best}</b><span>record</span></div><div class="kpi"><b>${t.run.floor - t.run.from}</b><span>piani superati in questa scalata</span></div></div>
+    <div class="item tower ${fl.boss ? 'boss' : ''}"><div><span class="mute" style="font-size:13px">Piano ${fl.f}${fl.boss ? ' · BOSS' : ''} · ${DIFF_IT[fl.lv]}</span><h3>${esc(fl.name)}</h3><span class="mute">Regola: <b>${esc(fl.mod.n)}</b> · Premio: ${fl.f > t.best ? `${PACKS[towerTier(fl.f)].name}${fl.boss ? ` + ${PACKS[towerTier(fl.f)].name} ${COLORS[fl.col].it}` : ''}` : '30 cristalli (piano già superato)'}</span></div><button class="main" id="twPlay">Combatti</button></div>
+    <h3 style="margin-top:16px">Prossimi piani</h3><div class="list">${next.map(n => `<div class="item"><span>Piano ${n.f}${n.boss ? ' · BOSS ' + esc(CHARS[n.k].name) : ''}</span><span class="mute">${esc(n.mod.n)}</span></div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="twQuit">Abbandona la scalata</button></div>`;
+}
+function towerEnd() {
+  const t = save.tower, r = t.run; if (!r) return;
+  const reached = r.floor - 1; t.hist = [{ d: new Date().toISOString().slice(0, 10), from: r.from, to: Math.max(reached, r.from - 1), rec: reached > r.best0 }, ...(t.hist || [])].slice(0, 20);
+  t.run = null; persist();
+}
+$('towerBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = save.tower;
+  if (b.dataset.tw) { t.run = { floor: +b.dataset.tw, from: +b.dataset.tw, best0: t.best }; persist(); renderTower(); return; }
+  if (b.id === 'twQuit') { if (await confirmBox('Abbandonare la scalata? Il record resta.', 'Abbandona')) { towerEnd(); renderTower(); } return; }
+  if (b.id === 'twPlay') {
+    const mine = storyDeck(); if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
+    const fl = towerFloor(t.run.floor);
+    const win = await startGame({ mine, foe: towerFoeDeck(fl), foeName: fl.name, level: fl.lv, rules: fl.mod.r, mode: 'tower', deckName: (save.story.decks[save.story.active] || {}).name, noReward: true,
+      onEnd: w => { const out = []; if (!w) return out;
+        if (fl.f > t.best) { t.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record!`); }
+        else { earn(30); out.push(`Piano ${fl.f} superato: +30`); }
+        t.run.floor++; persist(); return out; } });
+    if (win == null) { show('tower'); return; }
+    if (!win) towerEnd();
+    if (save.story.packs.length) await openPacks('tower'); else show('tower');
+  }
+};
+
 // ================= COPPA A ELIMINAZIONE =================
 // Tabellone da 8 o 16. Al meglio di 3: ognuno ha 3 mazzi e in ogni partita ne usa uno diverso. Partita secca: un mazzo.
 const CUP_NAMES = ['Lysa', 'Doran', 'Ilia', 'Feno', 'Marek', 'Saya', 'Teodor', 'Vesna', 'Kiro', 'Nalo', 'Aris', 'Brina', 'Orsola', 'Tarek', 'Ylva', 'Cassio', 'Mirto', 'Elan', 'Runa', 'Gaspar'];
@@ -1316,9 +1453,14 @@ async function cupFinish() {
   save.cupHist = save.cupHist.slice(0, 30);
   const lines = [];
   if (save.story.started) {
-    const st = c.src === 'story', pk = k => (PACKS[k] || PACKS.N).name;
-    if (res === 'Campione') { const cr = (c.size === 16 ? 400 : 200) / (st ? 1 : 2), k = st ? (c.size === 16 ? 'L' : 'G') : (c.size === 16 ? 'G' : 'S'); earn(cr); grantPacks(1, 0, k); lines.push(`Coppa vinta: +${cr} cristalli e un ${pk(k)}`); }
-    else if (res === 'Finalista') { const cr = st ? 100 : 50, k = st ? 'S' : 'N'; earn(cr); grantPacks(1, 0, k); lines.push(`Finale raggiunta: +${cr} cristalli e una ${k === 'N' ? 'Bustina' : pk(k)}`); }
+    // premi a scalare: 16 sfidanti Leggendario / Oro / Argento / Bustina; 8 sfidanti Oro / Argento / Bustina (con i mazzi liberi un livello sotto)
+    const st = c.src === 'story', LAD = ['N', 'S', 'G', 'L'];
+    const rank = res === 'Campione' ? 0 : res === 'Finalista' ? 1 : /semifinali/.test(res) ? 2 : /quarti/.test(res) ? 3 : 9;
+    const top = c.size === 16 ? 3 : 2, tier = top - rank - (st ? 0 : 1);
+    const CR = c.size === 16 ? [400, 200, 100, 50] : [200, 100, 50];
+    if (rank < CR.length) { const cr = CR[rank] / (st ? 1 : 2); earn(cr); let txt = `${res}: +${cr} cristalli`;
+      if (tier >= 0) { const k = LAD[tier]; grantPacks(1, 0, k); txt += ` e ${k === 'N' ? 'una Bustina' : 'un ' + PACKS[k].name}`; }
+      lines.push(txt); }
   }
   save.cup = null; persist();
   await modal(`<div class="end"><h2>${res === 'Campione' ? 'Hai vinto la coppa!' : 'Coppa conclusa'}</h2><p class="mute">${res === 'Campione' ? 'Sei il campione del tabellone.' : `Risultato: ${esc(res)}. Ha vinto ${esc(champ.name)}.`}</p>${lines.map(l => `<p>${esc(l)}</p>`).join('')}${!save.story.started ? '<p class="mute">I premi in cristalli e pacchetti arrivano quando avrai iniziato la storia.</p>' : ''}<div class="row"><button class="main" id="mYes">Continua</button></div></div>`, (box, close) => { $('mYes').onclick = () => close(); $('mYes').focus(); });
@@ -1353,7 +1495,7 @@ function renderCup() {
     body.innerHTML = `<p class="mute">Tabellone a eliminazione diretta: chi perde un incontro è fuori. Gli incontri tra gli altri sfidanti vengono simulati. ${f.bo === 3 ? 'Al meglio di 3: vince chi arriva a 2 vittorie; in ogni partita usi un mazzo diverso, scelto prima di ogni partita.' : 'Partita secca: una sola partita per incontro.'}</p>
       <div class="cupform">
         <div><h3>Mazzi</h3><div class="row">${chip('src', 'free', 'Mazzi liberi', f.src === 'free')}${storyOk ? chip('src', 'story', 'Mazzi della storia', f.src === 'story') : '<span class="mute" style="font-size:13px">Mazzi della storia: inizia prima la storia</span>'}</div>
-          <p class="mute" style="font-size:13px">${f.src === 'story' ? 'Con i mazzi della storia vinci cristalli a ogni vittoria, e la coppa dà un pacchetto (Oro con 8 sfidanti, Leggendario con 16).' : 'Con i mazzi liberi i premi sono ridotti: metà cristalli e pacchetti di livello più basso (coppa: Argento con 8 sfidanti, Oro con 16). Puoi usare i tuoi mazzi o quelli pronti.'}</p></div>
+          <p class="mute" style="font-size:13px">${f.src === 'story' ? 'Con i mazzi della storia vinci cristalli a ogni vittoria e un pacchetto in base a dove arrivi: con 16 sfidanti campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti campione Oro, finale Argento, semifinali Bustina.' : 'Con i mazzi liberi i premi sono ridotti: metà cristalli e pacchetti di un livello più basso. Puoi usare i tuoi mazzi o quelli pronti.'}</p></div>
         <div><h3>Formato</h3><div class="row">${chip('bo', 3, 'Al meglio di 3 (3 mazzi)', f.bo === 3)}${chip('bo', 1, 'Partita secca (1 mazzo)', f.bo === 1)}</div></div>
         <div><h3>Sfidanti</h3><div class="row">${chip('size', 8, '8', f.size === 8)}${chip('size', 16, '16', f.size === 16)}</div></div>
         <div><h3>Difficoltà dei tuoi avversari</h3><div class="row">${['easy', 'normal', 'hard', 'expert'].map(d => chip('diff', d, DIFF_IT[d], f.diff === d)).join('')}</div></div>
@@ -1915,7 +2057,7 @@ function startGame(cfg) {
     if (id !== gameId) return;
     await fxIdle(); renderGame();
     const win = winner === HUMAN;
-    const lines = cfg.noReward ? [] : afterGame(win, cfg, G.rules.life, G.P(HUMAN).life, cfg.mine);
+    const lines = cfg.noReward ? [] : afterGame(win, cfg, G.P(HUMAN).maxLife || G.rules.life, G.P(HUMAN).life, cfg.mine);
     if (cfg.onEnd) lines.push(...(cfg.onEnd(win) || []));
     recordGame(win, cfg);
     await modal(`<div class="end"><h2>${cfg.puzzle ? (win ? 'Enigma risolto!' : 'Enigma non risolto') : win ? 'Vittoria!' : 'Sconfitta'}</h2><p class="mute">${cfg.puzzle ? (win ? 'Ottimo lavoro.' : 'Riprova: rileggi il suggerimento.') : `${win ? 'Hai battuto ' : 'Ha vinto '}${esc(cfg.foeName)}${win ? '.' : '. Ritenta!'}`}</p>${save.story.started && lines.length ? `<div class="gains">${lines.map(l => `<p class="gems">◆ ${esc(l)}</p>`).join('')}</div>` : ''}<button class="main" id="mOk">Continua</button></div>`, (b, close) => { $('mOk').onclick = () => close(); $('mOk').focus(); });

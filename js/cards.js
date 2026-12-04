@@ -771,6 +771,12 @@ S2('b97', 'Serpente delle Alghe', 'C', 'Abissale', 3, 'green', L3([1, 3000], [3,
 S2('b98', 'Corazzata degli Abissi', 'R', 'Macchina', 5, 'white', L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [mill(2)])], KW(armor(['red', 'green'])));
 S2('b99', 'Medusa Luminosa', 'C', 'Abissale', 2, 'yellow', L3([1, 2000], [2, 3000], [4, 5000]), [E('summon', [draw(1)], { level: 2 })]);
 
+// Atto II: carte chiave di Selene (Blu/Giallo) e Dario (Viola/Rosso)
+S2('b79', 'Balena delle Memorie', 'X', 'Abissale', 6, 'yellow', L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [weaken(3000)], { level: 2 })]); KEY('b79', 'selene');
+M('y79', 'Pagina Ritrovata', 'X', 3, [E('main', [revive(6), draw(1)])]); CARDS.y79.colors = ['yellow', 'blue']; KEY('y79', 'selene');
+S2('p79', "Drago dell'Eclissi Antica", 'X', 'Drago', 7, 'red', L3([1, 8000], [3, 11000], [5, 14000]), [E('summon', [shoot(2)]), E('attack', [destroy(5000)], { level: 2 })]); KEY('p79', 'dario');
+S2('r79', 'Corona del Primo Portatore', 'X', 'Arma', 3, 'purple', L3([1, 2000], [3, 4000], [5, 5000]), [], { brave: { minCost: 3, bp: 3000, kw: [clash()], effects: [E('attack', [shoot(1)])] } }); KEY('r79', 'dario');
+
 // ritocchi delle nuove carte gialle (più deboli delle altre nelle simulazioni)
 for (const [id, k] of Object.entries({ y91: 1, y92: 1, y94: 1, y96: 1, y98: 1, y93: 2, y95: 2, y97: 2, y99: 2 })) for (const l of CARDS[id].levels) l.bp += k * 1000;
 

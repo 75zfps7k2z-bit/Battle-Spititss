@@ -1,6 +1,6 @@
 # Arena degli Spiriti
 
-Gioco di carte single player in italiano (versione 21.4).
+Gioco di carte single player in italiano (versione 22.0).
 
 ## Installarlo su iPad
 1. Apri l'indirizzo del gioco in **Safari**.

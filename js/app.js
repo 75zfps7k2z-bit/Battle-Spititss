@@ -43,7 +43,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.4';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '22.0';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -144,20 +144,31 @@ function gemsHTML(def, small) {
 const isFlashDef = d => (d.effects || []).some(e => e.trigger === 'flash');
 const FLASH_SVG = '<svg viewBox="0 0 24 24"><path d="M14 2L4 14h7l-2 8 11-13h-7z" fill="currentColor"/></svg>';
 const flashMark = (d, small) => isFlashDef(d) ? `<span class="flashmk${small ? ' sm' : ''}" title="Flash: si può usare durante le battaglie">${FLASH_SVG}</span>` : '';
+// testi della carta divisi per livello: ogni effetto va nella riga del livello da cui si attiva (senza livello = LV1)
+function levelTexts(def) {
+  const n = def.levels ? def.levels.length : 0, rows = Array.from({ length: n }, () => []), plain = [];
+  for (const t of cardTexts(def)) {
+    const m = t.match(/^\[LV(\d)\] (.*)$/);
+    if (!n) plain.push(t); else rows[Math.min(n, m ? +m[1] : 1) - 1].push(m ? m[2] : t);
+  }
+  return { rows, plain };
+}
+// carta grande: costo, nome e rune · illustrazione · tipo e famiglia (lampo se Flash) · una riga per livello con BP, core ed effetti
 function fullCard(def, o = {}) {
   const col = COLORS[def.color].hex, cols = colorsOf(def), col2 = cols[1] ? COLORS[cols[1]].hex : col;
   const red = Object.entries(def.reduction || {}).map(([k, n]) => `${n}×${COLORS[k].it}`).join(' ');
-  const lvs = (def.levels || []).map((l, i) => `<span class="${o.lv === i + 1 ? 'on' : ''}" title="Livello ${i + 1}: servono ${l.core} core${l.bp != null ? ', ' + fmtBP(l.bp) + ' BP' : ''}">LV${i + 1} · ${l.core}◆${l.bp != null ? ' · ' + fmtBP(l.bp) : ''}</span>`).join('');
   const cnt = o.count != null ? `<span class="cnt ${o.count ? '' : 'zero'}">×${o.count}</span>` : '';
-  const full = def.rarity === 'X' || def.rarity === 'K';
-  return `<div class="fc r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${full ? 'full' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
-    ${full ? `<div class="art fa"><div class="fabg">${cardArt(def)}</div><div class="fafg">${cardArt(def)}</div></div>` : ''}
-    <div class="top"><div class="cost">${def.cost}</div>${flashMark(def)}<div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
-    ${full ? '<div class="faspace"></div>' : `<div class="art">${cardArt(def)}</div>`}
-    <div class="ty"><span>${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}">${def.rarity === 'K' ? '★ Chiave' : def.rarity}</span></div>${def.owner ? `<div class="ty"><span>Carta chiave di ${esc(CHARS[def.owner].name)}</span></div>` : ''}
-    <div class="ty"><span>${cols.map(c => COLORS[c].it).join(' / ')}</span><span>${red ? '↓ ' + red : ''}</span></div>
-    ${lvs ? `<div class="lv">${lvs}</div>` : ''}
-    <div class="tx">${cardTexts(def).map(t => `<p>${esc(t)}</p>`).join('') || '<p class="mute">Nessun effetto.</p>'}</div>${def.rarity !== 'C' ? '<div class="holo"></div>' : ''}</div>`;
+  const { rows, plain } = levelTexts(def);
+  const ptxt = t => esc(t).replace(/^((?:\[[^\]]+\] ?)+)/, m => `<b>${m.trim()}</b> `);
+  const body = def.levels
+    ? `<div class="lvrows">${def.levels.map((l, i) => `<div class="lvr ${o.lv === i + 1 ? 'on' : ''}"><div class="lvl"><b>LV${i + 1}</b>${l.bp != null ? `<span>${fmtBP(l.bp)}</span>` : ''}<i>${l.core}◆</i></div><div class="lvt">${rows[i].map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">—</p>'}</div></div>`).join('')}</div>`
+    : `<div class="mgt">${plain.map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">Nessun effetto.</p>'}</div>`;
+  return `<div class="fc v2 r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
+    <div class="top"><div class="cost">${def.cost}</div><div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
+    <div class="art">${cardArt(def)}</div>
+    <div class="ty"><span class="tyl">${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="tyr">${red ? `<small title="Riduzione del costo">↓${red}</small>` : ''}${flashMark(def)}<span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}">${def.rarity === 'K' ? '★' : def.rarity}</span></span></div>
+    ${def.owner ? `<div class="own">Carta chiave di ${esc(CHARS[def.owner].name)}</div>` : ''}
+    ${body}${def.rarity !== 'C' ? '<div class="holo"></div>' : ''}</div>`;
 }
 document.addEventListener('pointermove', e => {
   const el = e.target.closest && e.target.closest('.fc.rR, .fc.rX, .fc.rK'); if (!el) return;
@@ -1618,31 +1629,40 @@ function abilVal(a) {
   return '';
 }
 // riga di icone: una per abilità; spente se non attive (livello o Soul Core); il testo completo resta nella scheda
-function abilIcons(d, inst, pid) {
+// lvF: se indicato, solo le icone delle abilità che si attivano da quel livello ('x' = Brave e effetti temporanei)
+function abilIcons(d, inst, pid, lvF) {
+  const nLv = d.levels ? d.levels.length : 1; let curL = 1; const L = x => { curL = Math.min(nLv, (x && x.level) || 1); };
   const lv = inst ? G.level(inst) : 0, soulHere = inst && pid != null && G.P(pid).soul === inst;
   const dblSym = Object.values(d.symbols || {}).reduce((x, y) => x + y, 0) >= 2;
   const out = [];
-  const tag = (cls, svg, title, val, need, on, trig) => `<span class="ab ${cls} ${on ? '' : 'off'}" title="${esc(title)}">${trig ? `<i class="tg">${ABI.T[trig] || ''}</i>` : ''}${svg}${val ? `<b>${esc(val)}</b>` : ''}${need ? `<sup>${need}</sup>` : ''}</span>`;
+  const tag = (cls, svg, title, val, need, on, trig) => `<span data-l="${curL}" class="ab ${cls} ${on ? '' : 'off'}" title="${esc(title)}">${trig ? `<i class="tg">${ABI.T[trig] || ''}</i>` : ''}${svg}${val ? `<b>${esc(val)}</b>` : ''}${need ? `<sup>${need}</sup>` : ''}</span>`;
   const isOn = x => !inst || (lv >= (x.level || 1) && (!x.soul || soulHere));
   const need = x => (x.level > 1 ? x.level : '') + (x.soul ? '●' : '');
   for (const e of d.effects || []) {
+    L(e);
     const a0 = e.actions[0] || {}, svg = e.actions.length > 1 && e.actions.every(a => a.do === a0.do) ? ABI.A[a0.do] + `<b>×${e.actions.length}</b>` : ABI.A[a0.do] || ABI.A.grant;
     const famOk = !e.ifFam || !inst || pid == null || G.famCount(pid, e.ifFam, inst) > 0;
     out.push(tag('t-' + e.trigger + (e.ifFam ? ' iff' : ''), svg, effectText(e), e.actions.length === 1 ? abilVal(a0) : '', need(e) + (e.ifFam ? '+' : ''), isOn(e) && famOk, e.trigger));
   }
   for (const k of d.kw || []) {
     if (k.k === 'double' && dblSym) continue;
+    L(k);
     const ttl = k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
     const dots = k.k === 'armor' ? `<i class="dots">${k.colors.map(x => `<i style="background:${COLORS[x].hex}"></i>`).join('')}</i>` : '';
     out.push(tag('kw', ABI.K[k.k] + dots, (k.level > 1 ? `[LV${k.level}] ` : '') + ttl, '', need(k), isOn(k)));
   }
+  if (d.aura) L(d.aura);
   if (d.aura && d.aura.family) out.push(tag('kw', ABI.K.fam, `Famiglia: gli altri tuoi spiriti ${d.aura.family} ricevono +${fmtBP(d.aura.bp)} BP`, '+' + shortK(d.aura.bp), need(d.aura), isOn(d.aura)));
   else if (d.aura) out.push(tag('kw', ABI.K.aura, `Aura: gli spiriti ${COLORS[d.aura.color].it} ricevono +${fmtBP(d.aura.bp)} BP`, '+' + shortK(d.aura.bp), need(d.aura), isOn(d.aura)));
+  if (d.pack) L(d.pack);
   if (d.pack) { const n = inst && G ? G.packBP(inst) : 0; out.push(tag('kw', ABI.K.pack, `Branco: +${fmtBP(d.pack.bp)} BP per ogni altro tuo spirito ${d.pack.family} (massimo ${d.pack.max || 3})`, inst ? (n ? '+' + shortK(n) : '') : '+' + shortK(d.pack.bp), need(d.pack), !inst || n > 0)); }
+  L(null);
   if (d.kin) out.push(tag('kw', ABI.K.kin, `Richiamo: costa ${d.kin.n} in meno se hai uno spirito ${d.kin.family} in campo`, '−' + d.kin.n, '', !inst || true));
+  curL = 'x';
   if (inst && inst.brave) for (const e of inst.brave.def.brave.effects || []) out.push(tag('t-' + e.trigger + ' bv', ABI.A[(e.actions[0] || {}).do] || ABI.A.grant, 'Brave: ' + effectText(e), abilVal(e.actions[0] || {}), '', true, e.trigger));
   if (inst && inst.tempKw) for (const k of inst.tempKw) if (ABI.K[k.k]) out.push(tag('kw tmp', ABI.K[k.k], 'Fino a fine turno: ' + (k.k === 'clash' ? 'Scontro' : k.k === 'double' ? 'Doppio colpo' : 'Armatura'), '', '', true));
-  return out.length ? `<div class="abil">${out.join('')}</div>` : '';
+  const list = lvF == null ? out : out.filter(h => h.startsWith(`<span data-l="${lvF}"`));
+  return list.length ? `<div class="abil">${list.join('')}</div>` : '';
 }
 function renderAbiLegend() {
   const el = $('abiLegend'); if (!el || el.dataset.done) return; el.dataset.done = 1;
@@ -1656,18 +1676,19 @@ function renderAbiLegend() {
 function miniCard(c, pid, mode) {
   const d = c.def, col = COLORS[d.color].hex, lv = G.level(c), cols = colorsOf(d), col2 = cols[1] ? COLORS[cols[1]].hex : col;
   const cost = mode === 'hand' ? G.costFor(pid, d) : d.cost;
+  // stesso schema della carta grande, in piccolo: tipo/famiglia, poi una riga per livello con BP, core e icone delle abilità
   let body = '';
-  if (mode === 'field' || mode === 'pick') {
-    if (d.type !== 'nexus') { const bp = G.bp(c), base = lv ? d.levels[lv - 1].bp : 0; body += `<div class="st"><span>LV${lv}</span><span class="bp ${bp > base ? 'up' : bp < base ? 'dn' : ''}">${fmtBP(bp)}</span></div>`; }
-    else body += `<div class="st"><span>Nexus LV${lv}</span></div>`;
-    const soulHere = G.P(pid).soul === c;
-    const cs = shown(pid, c.uid, c.cores);
+  const onField = mode === 'field' || mode === 'pick', inst = onField ? c : null;
+  let right = '';
+  if (onField && d.type !== 'nexus') { const bp = G.bp(c), base = lv ? d.levels[lv - 1].bp : 0; right = `<span class="bp ${bp > base ? 'up' : bp < base ? 'dn' : ''}">${fmtBP(bp)}</span>`; }
+  body += `<div class="mty"><span>${d.type === 'spirit' || d.type === 'brave' ? (d.type === 'brave' ? 'Brave · ' : '') + esc(d.family || '') : TYPE_IT[d.type]}</span>${flashMark(d, true)}${right}</div>`;
+  if (d.levels) body += `<div class="mlvs">${d.levels.map((l, i) => `<div class="mlv ${onField ? (lv === i + 1 ? 'cur' : lv > i ? 'past' : 'off') : ''}"><b>LV${i + 1}</b>${l.bp != null ? `<span>${shortK(l.bp)}</span>` : ''}<i>${l.core}◆</i>${abilIcons(d, inst, pid, i + 1)}</div>`).join('')}</div>`;
+  else body += `<div class="mlvs">${abilIcons(d, null, pid) || ''}</div>`;
+  if (onField) {
+    const soulHere = G.P(pid).soul === c, cs = shown(pid, c.uid, c.cores);
     body += `<div class="cores">${soulHere ? '<i class="core soul" title="Soul Core"></i>' : ''}${'<i class="core"></i>'.repeat(Math.max(0, cs - (soulHere ? 1 : 0)))}</div>`;
-    body += abilIcons(d, c, pid);
+    body += abilIcons(d, c, pid, 'x');
     if (c.brave) body += `<div class="brv" style="--bc:${COLORS[c.brave.def.color].hex}" data-cid="${c.brave.def.id}" data-uid="${c.uid}">Brave: ${esc(c.brave.def.name)} +${fmtBP(c.brave.def.brave.bp)}</div>`;
-  } else {
-    body += `<div class="st"><span>${TYPE_IT[d.type]}</span>${d.levels && d.levels[0].bp != null ? `<span class="bp">${fmtBP(d.levels[0].bp)}</span>` : ''}</div>`;
-    body += abilIcons(d, null, pid);
   }
   let acts = '', ok = false;
   if (pid === HUMAN && G.winner == null && mode !== 'pick') {
@@ -1697,7 +1718,7 @@ function miniCard(c, pid, mode) {
 }
 function miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode) {
   return `<div class="mc r${d.rarity} ${cols[1] ? 'bi' : ''} ${mode === 'hand' ? 'hand' : ''} ${c.exhausted && mode !== 'hand' ? 'ex' : ''} ${ok ? 'ok' : ''} ${d.rarity === 'X' ? 'X' : ''} ${an.cls}" style="--c:${col};--c2:${col2};${an.style}" data-uid="${c.uid}" data-cid="${d.id}" ${mode === 'pick' ? 'tabindex="0" role="button"' : ''}>
-    <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div>${flashMark(d, true)}<div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
+    <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div><div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
     <div class="art">${cardArt(d)}</div>${body}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 const pile = (n, cls, soul) => { const shown = Math.min(n, 14); let h = soul ? '<i class="core soul"></i>' : ''; h += `<i class="core ${cls}"></i>`.repeat(Math.max(0, shown - (soul ? 1 : 0))); if (n > shown) h += `<span class="more">+${n - shown}</span>`; return h; };
@@ -1879,5 +1900,5 @@ function startGame(cfg) {
 // avvio
 show('home');
 // esposto per i test automatici
-window.__arena = { get G() { return G; }, get save() { return save; }, chooseUI: (...a) => chooseUI(...a), revealRare: (...a) => revealRare(...a), CARDS, earn: n => earn(n), grantPacks: (...a) => grantPacks(...a), show: (...a) => show(...a), castNotice: (...a) => castNotice(...a) };
+window.__arena = { fullCard: (...a) => fullCard(...a), get G() { return G; }, get save() { return save; }, chooseUI: (...a) => chooseUI(...a), revealRare: (...a) => revealRare(...a), CARDS, earn: n => earn(n), grantPacks: (...a) => grantPacks(...a), show: (...a) => show(...a), castNotice: (...a) => castNotice(...a) };
 }

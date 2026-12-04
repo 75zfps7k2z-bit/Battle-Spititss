@@ -615,3 +615,61 @@ li .flashmk.sm,.dln .flashmk.sm{margin:0 4px 0 2px;vertical-align:middle}
 .fpfoot{display:flex;justify-content:flex-end}
 .fsec select{min-height:36px;max-width:260px}
 .fseg .chip.on{background:var(--gold);color:#140c00}
+
+/* ===== stile carte v22 (prototipo dell'utente) ===== */
+.fc.v2{display:flex;flex-direction:column;background:linear-gradient(180deg,#121838,#0b0f27);padding:0}
+.fc.v2 .top{position:relative;display:flex;align-items:center;gap:6px;min-height:34px;padding:4px 6px 4px 44px;background:linear-gradient(90deg,var(--c) 0%,color-mix(in srgb,var(--c2) 60%,#0d1230) 75%,#0d1230);border-bottom:2px solid #0006}
+.fc.v2 .cost{position:absolute;left:4px;top:3px;width:36px;height:36px;font-size:20px;z-index:3;box-shadow:0 0 0 2px #0d1230,0 2px 8px #000a}
+.fc.v2 .nm{flex:1;font-size:14.5px;line-height:1.1}
+.fc.v2 .top .gems{margin-left:auto}
+.fc.v2 .art{aspect-ratio:200/150;margin:0 6px;border:2px solid #ffffff2a;border-top:0;border-radius:0 0 6px 6px;overflow:hidden}
+.fc.v2 .ty{align-items:center;padding:5px 8px 4px;margin:0 6px;border-bottom:2px solid color-mix(in srgb,var(--c) 70%,#fff3);font-size:12px;color:#dfe5ff;gap:6px}
+.fc.v2 .ty .tyl{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc.v2 .ty .tyr{display:flex;align-items:center;gap:5px;flex:none}
+.fc.v2 .ty small{color:var(--mute);font-size:10.5px}
+.fc.v2 .ty .flashmk{margin:0;width:20px;height:20px}.fc.v2 .ty .flashmk svg{width:13px;height:13px}
+.fc.v2 .own{font-size:11px;color:var(--gold);padding:2px 8px 0;margin:0 6px}
+.fc.v2 .lvrows{display:flex;flex-direction:column;margin:2px 6px 8px;flex:1}
+.fc.v2 .lvr{display:grid;grid-template-columns:46px 1fr;gap:6px;padding:5px 2px;border-bottom:1px solid #ffffff22;align-items:start}
+.fc.v2 .lvr:last-child{border-bottom:0}
+.fc.v2 .lvr.on{background:#f5c84a1c;border-radius:6px}
+.fc.v2 .lvl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1}
+.fc.v2 .lvl b{font:800 14px "Chakra Petch",sans-serif;color:#fff}
+.fc.v2 .lvl span{font:700 12.5px "Chakra Petch",sans-serif;color:#ffe08a}
+.fc.v2 .lvl i{font-style:normal;font-size:10.5px;color:var(--mute)}
+.fc.v2 .lvt p,.fc.v2 .mgt p{margin:0 0 3px;font-size:11.5px;line-height:1.3;color:#e8ecff}
+.fc.v2 .lvt p b,.fc.v2 .mgt p b{color:#ffe08a;font-weight:700}
+.fc.v2 .lvt p.none{color:#ffffff40}
+.fc.v2 .mgt{margin:6px 6px 10px;padding:8px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff08;flex:1}
+.fc.v2[style*="width:300px"] .lvt p,.fc.v2[style*="width:300px"] .mgt p{font-size:13px}
+.fc.v2[style*="width:300px"] .nm{font-size:17px}
+.fc.v2[style*="width:300px"] .lvl b{font-size:16px}.fc.v2[style*="width:300px"] .lvl span{font-size:14px}
+.fc.v2[style*="width:300px"] .lvr{grid-template-columns:56px 1fr}
+
+/* carte compatte in mano e sul campo */
+.mc .top{position:relative;padding-left:34px;min-height:28px}
+.mc .top .cost{position:absolute;left:3px;top:2px;width:28px;height:28px;font-size:15px;z-index:2;box-shadow:0 0 0 2px #0d1230}
+.mc .top .gems{margin-left:auto}
+.mc .mty{display:flex;align-items:center;gap:4px;padding:3px 6px 2px;margin:0 4px;border-bottom:1px solid color-mix(in srgb,var(--c) 70%,#fff3);font-size:11px;color:#dfe5ff}
+.mc .mty span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc .mty .flashmk{margin:0}
+.mc .mty .bp{font-size:15px}
+.mc .mlvs{display:flex;flex-direction:column;margin:1px 4px 3px}
+.mc .mlv{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:2px 2px;border-bottom:1px solid #ffffff14;min-height:20px}
+.mc .mlv:last-child{border-bottom:0}
+.mc .mlv>b{font:800 10.5px "Chakra Petch",sans-serif;color:#fff;width:24px}
+.mc .mlv>span{font:700 11px "Chakra Petch",sans-serif;color:#ffe08a;min-width:28px}
+.mc .mlv>i{font-style:normal;font-size:9.5px;color:var(--mute)}
+.mc .mlv .abil{padding:0;margin-left:auto;gap:2px}
+.mc .mlv .abil .ab{height:18px;padding:0 3px 0 2px}.mc .mlv .abil .ab svg{width:12px;height:12px}.mc .mlv .abil .ab b{font-size:9px}
+.mc .mlv .abil .ab sup{display:none}
+.mc .mlv.cur{background:#f5c84a26;border-radius:5px}
+.mc .mlv.off{opacity:.5}
+.mc .mlvs>.abil{padding:2px 0}
+.mc .art{aspect-ratio:200/92}
+.fc.v2 .ty{flex-wrap:wrap;row-gap:2px}
+.fc.v2 .ty .tyl{white-space:normal;overflow:visible;flex:1 1 auto}
+.fc.v2 .ty .tyr{margin-left:auto}
+.flip{height:430px}
+.flip .fr .fc{height:430px}
+.flip .fr .fc.v2 .lvrows,.flip .fr .fc.v2 .mgt{overflow:hidden}

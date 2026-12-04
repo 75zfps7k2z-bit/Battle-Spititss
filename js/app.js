@@ -1,0 +1,1785 @@
+{
+// ================= utilità =================
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const HUMAN = 0;
+const COLS = Object.keys(COLORS);
+const PAIRS = []; for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) PAIRS.push([COLS[i], COLS[j]]);
+const FAMN = { red: 'Draghi', purple: 'Spettri', green: 'Bestie', white: 'Macchine', yellow: 'Angeli', blue: 'Abissi' };
+const DIFF_IT = new Proxy({ easy: 'Facile', normal: 'Normale', hard: 'Difficile', expert: 'Esperto' }, { get: (o, k) => o[k] || (String(k).startsWith('casual') ? 'Media' : k) });
+const ALL_IDS = Object.keys(CARDS);
+const RANK = { C: 0, R: 1, X: 2, K: 3 };
+const PACKS = {
+  N: { name: 'Bustina', price: 150, desc: '3 comuni, 1 comune o rara (35% rara), ultima: chiave 4%, X-Rara 8%, altrimenti rara' },
+  S: { name: 'Pacchetto Argento', price: 300, desc: '3 comuni, 1 rara al 70%, ultima: chiave 6%, X-Rara 18%, altrimenti rara' },
+  G: { name: 'Pacchetto Oro', price: 600, desc: '2 comuni, 2 rare, ultima: chiave 10%, X-Rara 35%, altrimenti rara' },
+  L: { name: 'Pacchetto Leggendario', price: 1200, desc: '1 comune, 2 rare, 1 X-Rara garantita, ultima: chiave 20%, X-Rara 30%, altrimenti rara' },
+};
+const PRICE_NOTE = 1;
+const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400 }, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
+const GLOSS = {
+  'Branco': 'Lo spirito riceve i BP indicati per ogni altro tuo spirito della stessa famiglia in campo, fino al massimo scritto.',
+  'Famiglia': 'Finché lo spirito è in campo, gli altri tuoi spiriti della famiglia indicata ricevono BP in più.',
+  'Richiamo': 'La carta costa meno se quando la giochi hai in campo uno spirito della famiglia indicata.',
+  'Con un altro': "L'effetto si attiva solo se hai in campo un altro spirito della famiglia indicata.",
+  'Scontro': "Quando lo spirito attacca, l'avversario deve bloccarlo se ha uno spirito pronto.",
+  'Doppio colpo': "Se l'attacco non viene bloccato, l'avversario perde 1 vita in più. Un attacco toglie al massimo 2 vite.",
+  'Riduzione': 'Finché il Nexus è in campo (al livello indicato), le carte indicate ti costano meno. Due copie dello stesso Nexus non si sommano.',
+  'Quando perdi vite': "L'effetto si attiva subito dopo che un attacco avversario non bloccato ti ha tolto vite.",
+  'Brave': "Un Brave si può evocare da solo come spirito oppure unire a un tuo spirito (con costo almeno quello indicato): lo spirito riceve i suoi BP e le sue abilità. Un Brave già in campo si può unire più tardi, gratis: i suoi core tornano nella Riserva. Uno spirito con Brave può separarlo nella fase principale: il Brave torna in campo come spirito, con i core minimi presi dalla Riserva (resta esaurito se lo spirito aveva già attaccato).",
+  'Barriera': "Finché dura (al massimo fino all'inizio del turno successivo), un attacco non bloccato non ti toglie vite.",
+  'Cimitero': 'Le carte distrutte, usate o scartate finiscono nel Cimitero. Alcune magie riprendono uno spirito dal Cimitero in mano o lo evocano di nuovo.',
+  'Doppio simbolo': "Lo spirito ha 2 simboli: se non viene bloccato toglie 2 vite e riduce di 2 il costo delle carte del suo colore. Il Brave unito non aggiunge vite tolte.",
+  'Armatura': 'Gli effetti avversari dei colori indicati non possono sceglierlo come bersaglio.',
+  'Bonus': 'Finché la carta è in campo (al livello indicato), i tuoi spiriti di quel colore ricevono BP extra.',
+  'Cambio': 'In battaglia rimanda in mano il tuo spirito e mette al suo posto uno spirito dalla mano, che prende i suoi core.',
+  'Flash': "Si può usare nella finestra Flash durante una battaglia (dopo la scelta del blocco), oltre che nella fase principale.",
+  'Soul Core': "Il core azzurro: alcuni effetti funzionano solo se si trova sullo spirito.",
+  'LV': 'Il livello dipende dai core sullo spirito: con più core sale di livello, aumenta i BP e attiva gli effetti [LV2], [LV3].',
+  'Vuoto': 'La scorta di core fuori dal gioco: «metti 1 core dal Vuoto» significa ricevere un core nuovo.',
+};
+let SPEED = 1;
+const ms = n => n / SPEED;
+
+// ================= salvataggio =================
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.2';
+const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
+let save = blankSave(), dbDoc = null;
+function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
+let saveTimer = null;
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const json = JSON.stringify(save);
+    try { localStorage.setItem(SAVE_KEY, json); } catch (e) {}
+    if (dbDoc) { try { await dbDoc.set({ json, at: Date.now() }); } catch (e) {} }
+  }, 300);
+}
+function mergeSave(s) {
+  const b = blankSave(); const m = Object.assign(b, s, { story: Object.assign(b.story, s.story || {}), tour: Object.assign(b.tour, s.tour || {}), free: Object.assign(b.free, s.free || {}) });
+  // pulizia: elimina carte inesistenti e mazzi malformati
+  const clean = list => (Array.isArray(list) ? list : []).filter(d => d && Array.isArray(d.ids)).map(d => ({ name: String(d.name || 'Mazzo'), ids: d.ids.filter(id => CARDS[id]), ...(typeof d.wr === 'number' && d.wrKey ? { wr: d.wr, wrKey: String(d.wrKey) } : {}) }));
+  m.story.decks = clean(m.story.decks); m.free.decks = clean(m.free.decks);
+  if (!m.story.coll || typeof m.story.coll !== 'object') m.story.coll = {};
+  for (const id of Object.keys(m.story.coll)) if (!CARDS[id]) delete m.story.coll[id];
+  if (!Array.isArray(m.story.packs)) m.story.packs = [];
+  if (!(m.story.active >= 0 && m.story.active < m.story.decks.length)) m.story.active = 0;
+  if (!Array.isArray(m.beaten)) m.beaten = [];
+  if (!Array.isArray(m.cupHist)) m.cupHist = [];
+  m.stats = Object.assign(blankSave().stats, s.stats || {}); if (!Array.isArray(m.stats.colors)) m.stats.colors = []; if (!Array.isArray(m.stats.goals)) m.stats.goals = [];
+  return m;
+}
+{ const l = loadLocal(); if (l) save = mergeSave(l); }
+(async () => { // salvataggio sul tuo account, se disponibile
+  try {
+    return; // versione web: salvataggio solo sul dispositivo
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    dbDoc = db.doc(`data/users/${id}/save`);
+    const snap = await Promise.race([dbDoc.get(), sleep(10000).then(() => null)]);
+    const data = snap && (typeof snap.data === 'function' ? snap.data() : snap);
+    if (data && data.json) { const remote = mergeSave(JSON.parse(data.json)); if (JSON.stringify(remote).length >= 10) { save = remote; refreshCurrent(); } }
+    else persist();
+    $('saveState').textContent = 'Salvataggio: sul tuo account';
+  } catch (e) { dbDoc = null; }
+})();
+
+// ================= navigazione =================
+let current = 'home';
+function show(id, opts = {}) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  current = id; window.scrollTo(0, 0);
+  const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
+  if (init) init();
+}
+function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, { tab: b.dataset.tab });
+});
+$('speed').onchange = () => { SPEED = +$('speed').value; save.speed = SPEED; persist(); };
+window.onArtReady = () => { if (current === 'game') scheduleRender(); else if (['coll', 'shop', 'editor'].includes(current)) { if (current === 'coll') drawColl(); else if (current === 'shop') renderShop(); else drawEditor(); } };
+
+
+// ================= modale =================
+// clic (o tocco) fuori dalla finestra = pulsante Chiudi/Annulla, se la finestra ne ha uno
+{ let downOut = false;
+  $('modal').addEventListener('pointerdown', e => { downOut = e.target === $('modal'); });
+  $('modal').addEventListener('click', e => { if (e.target !== $('modal') || !downOut) return; downOut = false; const b = $('box').querySelector('#mNo'); if (b && !b.disabled) b.click(); });
+}
+function modal(html, setup) {
+  return new Promise(res => {
+    $('box').innerHTML = html; $('modal').classList.add('on');
+    const close = v => { $('modal').classList.remove('on'); $('box').innerHTML = ''; $('box').onclick = null; res(v); };
+    setup($('box'), close);
+  });
+}
+const confirmBox = (text, yes = 'Conferma') => modal(`<h2>${esc(text)}</h2><div class="row"><button class="main" id="mYes">${yes}</button><button id="mNo">Annulla</button></div>`,
+  (b, close) => { $('mYes').onclick = () => close(true); $('mNo').onclick = () => close(false); $('mYes').focus(); });
+const zoom = def => modal(`<div class="row" style="justify-content:center;align-items:flex-start">${fullCard(def, { big: true })}${glossFor(def) ? `<div class="pinfo" style="max-width:340px">${glossFor(def)}</div>` : ''}</div><div class="row" style="justify-content:center;margin-top:12px"><button id="mNo">Chiudi</button></div>`,
+  (b, close) => { $('mNo').onclick = () => close(); b.onclick = e => { if (e.target === b) close(); }; $('mNo').focus(); });
+
+const hasActA = (d, act) => (d.effects || []).some(e => e.actions.some(x => x.do === act));
+// ================= carte =================
+// gemme dei simboli: ogni colore ha una pietra con forma propria (rubino, ametista, smeraldo, diamante, topazio, zaffiro)
+const GEM = {
+  red: (c, l) => `<path d="M10 1.5 L17.5 6 V14 L10 18.5 L2.5 14 V6Z" fill="${c}"/><path d="M10 1.5 L17.5 6 L10 9 L2.5 6Z" fill="${l}" opacity=".75"/>`,
+  purple: (c, l) => `<path d="M10 1 L18.5 10 L10 19 L1.5 10Z" fill="${c}"/><path d="M10 1 L18.5 10 L10 10Z" fill="${l}" opacity=".7"/>`,
+  green: (c, l) => `<path d="M6 2 H14 L18 6 V14 L14 18 H6 L2 14 V6Z" fill="${c}"/><path d="M6.5 5.5 H13.5 V14.5 H6.5Z" fill="${l}" opacity=".45"/>`,
+  white: (c, l) => `<path d="M2 7.5 L6 2.5 H14 L18 7.5 L10 18.5Z" fill="${c}"/><path d="M2 7.5 H18 M6 2.5 L8 7.5 L10 18.5 L12 7.5 L14 2.5" stroke="#7a8aa8" stroke-width="1" fill="none"/>`,
+  yellow: (c, l) => `<circle cx="10" cy="10" r="8.2" fill="${c}"/><path d="M10 1.8 L12.4 7.6 L18.2 10 L12.4 12.4 L10 18.2 L7.6 12.4 L1.8 10 L7.6 7.6Z" fill="${l}" opacity=".6"/>`,
+  blue: (c, l) => `<path d="M10 1.5 Q17 10 15.5 13.5 A6 6 0 0 1 4.5 13.5 Q3 10 10 1.5Z" fill="${c}"/><ellipse cx="8" cy="12" rx="2.2" ry="3" fill="${l}" opacity=".7"/>`,
+};
+const GEM_COL = { red: ['#e0263c', '#ffb0b8'], purple: ['#8a3ae0', '#e0b8ff'], green: ['#1fa856', '#b8ffd2'], white: ['#f2f6ff', '#ffffff'], yellow: ['#f2b81e', '#fff3b0'], blue: ['#1e6ae0', '#b8dcff'] };
+function gemsHTML(def, small) {
+  const list = []; for (const [c, n] of Object.entries(def.symbols || {})) for (let i = 0; i < n; i++) list.push(c);
+  // le magie non hanno simboli: mostrano comunque la gemma del loro colore, solo come segno
+  const noSym = !list.length; if (noSym) list.push(...colorsOf(def));
+  if (!list.length) return '';
+  const t = noSym ? `Colore ${colorsOf(def).map(c => COLORS[c].it).join(' / ')} (le magie non hanno simboli)` : Object.entries(def.symbols).map(([c, n]) => `${n} simbol${n === 1 ? 'o' : 'i'} ${COLORS[c].it}`).join(', ');
+  return `<span class="gems${small ? ' sm' : ''}" title="${t}">${list.map(c => `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="#0008" stroke-width=".8">${GEM[c](...GEM_COL[c])}</g><circle cx="7" cy="6" r="1.4" fill="#fff" opacity=".9"/></svg>`).join('')}</span>`;
+}
+function fullCard(def, o = {}) {
+  const col = COLORS[def.color].hex, cols = colorsOf(def), col2 = cols[1] ? COLORS[cols[1]].hex : col;
+  const red = Object.entries(def.reduction || {}).map(([k, n]) => `${n}×${COLORS[k].it}`).join(' ');
+  const lvs = (def.levels || []).map((l, i) => `<span class="${o.lv === i + 1 ? 'on' : ''}" title="Livello ${i + 1}: servono ${l.core} core${l.bp != null ? ', ' + fmtBP(l.bp) + ' BP' : ''}">LV${i + 1} · ${l.core}◆${l.bp != null ? ' · ' + fmtBP(l.bp) : ''}</span>`).join('');
+  const cnt = o.count != null ? `<span class="cnt ${o.count ? '' : 'zero'}">×${o.count}</span>` : '';
+  const full = def.rarity === 'X' || def.rarity === 'K';
+  return `<div class="fc r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${full ? 'full' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
+    ${full ? `<div class="art fa"><div class="fabg">${cardArt(def)}</div><div class="fafg">${cardArt(def)}</div></div>` : ''}
+    <div class="top"><div class="cost">${def.cost}</div><div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
+    ${full ? '<div class="faspace"></div>' : `<div class="art">${cardArt(def)}</div>`}
+    <div class="ty"><span>${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}">${def.rarity === 'K' ? '★ Chiave' : def.rarity}</span></div>${def.owner ? `<div class="ty"><span>Carta chiave di ${esc(CHARS[def.owner].name)}</span></div>` : ''}
+    <div class="ty"><span>${cols.map(c => COLORS[c].it).join(' / ')}</span><span>${red ? '↓ ' + red : ''}</span></div>
+    ${lvs ? `<div class="lv">${lvs}</div>` : ''}
+    <div class="tx">${cardTexts(def).map(t => `<p>${esc(t)}</p>`).join('') || '<p class="mute">Nessun effetto.</p>'}</div>${def.rarity !== 'C' ? '<div class="holo"></div>' : ''}</div>`;
+}
+document.addEventListener('pointermove', e => {
+  const el = e.target.closest && e.target.closest('.fc.rR, .fc.rX, .fc.rK'); if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+  el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+});
+// glossario delle parole che compaiono nella carta
+function glossFor(def) {
+  const t = cardTexts(def).join(' ') + ' ' + TYPE_IT[def.type];
+  const keys = Object.keys(GLOSS).filter(k => t.includes(k === 'Bonus' ? '[Bonus' : k === 'Armatura' ? '[Armatura' : k === 'Soul Core' ? 'Soul Core' : k === 'LV' ? '[LV' : k));
+  if (def.type === 'brave' && !keys.includes('Brave')) keys.push('Brave');
+  return keys.map(k => `<p><b>${k}</b>: ${GLOSS[k]}</p>`).join('');
+}
+function braveInfo(c) {
+  const b = c.brave.def.brave, kws = (b.kw || []).map(k => k.k === 'armor' ? 'Armatura ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro' : 'Doppio colpo');
+  return `<div class="bthumb" data-cid="${c.brave.def.id}">${cardArt(c.brave.def)}</div><p><b>Brave unito: ${esc(c.brave.def.name)}</b> · +${fmtBP(b.bp)} BP${kws.length ? ' · ' + kws.join(', ') : ''}</p>${(b.effects || []).length ? `<ul class="effl">${b.effects.map(e => `<li class="on">✓ ${esc(effectText(e))}</li>`).join('')}</ul>` : ''}`;
+}
+// stato, BP, effetti attivi di una carta in campo
+function infoHTML(def, c) {
+  let h = '';
+  if (c && G) {
+    const owner = G.players.find(p => p.field.includes(c));
+    if (owner) {
+      const lv = G.level(c), L = def.levels || [], soulHere = owner.soul === c;
+      const next = L[lv] ? `${L[lv].core - c.cores} core per il LV${lv + 1}` : 'livello massimo';
+      h += `<p><b>Stato</b>: LV${lv} · ${c.cores} core${soulHere ? ' (con Soul Core)' : ''} · ${next} · ${c.exhausted ? 'esaurito' : 'pronto'}</p>`;
+      if (def.type !== 'nexus' && lv) {
+        const base = L[lv - 1].bp, br = c.brave ? c.brave.def.brave.bp : 0, au = G.auraBP(c);
+        const parts = [`base ${fmtBP(base)}`]; if (c.boost) parts.push(`${c.boost > 0 ? '+' : '−'}${fmtBP(Math.abs(c.boost))} effetti`); if (br) parts.push(`+${fmtBP(br)} Brave`); if (au) parts.push(`+${fmtBP(au)} bonus colore`);
+        h += `<p><b>BP ${fmtBP(G.bp(c))}</b> = ${parts.join(' ')}</p>`;
+      }
+      if (c.brave) h += braveInfo(c);
+      const kws = G.kwList(c);
+      if (kws.length) h += `<p><b>Parole chiave attive</b>: ${kws.map(k => k.k === 'armor' ? 'Armatura ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro' : 'Doppio colpo').join(', ')}</p>`;
+      const effs = [...(def.effects || []).map(e => [e, def]), ...(c.brave ? (c.brave.def.brave.effects || []).map(e => [e, c.brave.def]) : [])];
+      if (effs.length) h += `<p><b>Effetti</b>:</p><ul class="effl">${effs.map(([e]) => { const on = lv >= (e.level || 1) && (!e.soul || soulHere); return `<li class="${on ? 'on' : 'off'}">${on ? '✓' : '✗'} ${esc(effectText(e))}${on ? '' : e.soul && !soulHere ? ' <i>(serve il Soul Core)</i>' : ` <i>(serve LV${e.level})</i>`}</li>`; }).join('')}</ul>`;
+    } else if (G.P(HUMAN).hand.includes(c)) {
+      const cost = G.costFor(HUMAN, def); h += `<p><b>Costo ora</b>: ${cost}${cost < def.cost ? ` (ridotto di ${def.cost - cost} dai simboli in campo)` : ''}${def.levels && def.levels[0] ? ` + ${def.levels[0].core} core da mettere sopra` : ''}</p>`;
+    }
+  }
+  const g = glossFor(def); if (g) h += `<div class="gloss">${g}</div>`;
+  return h;
+}
+// con il dito l'anteprima si aggiorna al tocco (pointerdown) e non al passaggio: così su iPad i pulsanti rispondono al primo tocco
+let lastPtr = 'mouse';
+document.addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; if (lastPtr !== 'mouse') showPreview(e.target); }, true);
+document.addEventListener('mouseover', e => { if (lastPtr === 'mouse') showPreview(e.target); });
+// tenere premuto su una carta (circa mezzo secondo) apre la scheda completa; il tocco che segue viene ignorato
+let lpTimer = null, lpFired = false, lpStart = null;
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  const el = e.target.closest('[data-cid]'); if (!el || el.closest('#modal')) return;
+  lpFired = false; lpStart = [e.clientX, e.clientY]; clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => { lpFired = true; openCardSheet(el); }, 480);
+}, true);
+document.addEventListener('pointermove', e => { if (lpStart && Math.hypot(e.clientX - lpStart[0], e.clientY - lpStart[1]) > 12) { clearTimeout(lpTimer); lpStart = null; } }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { clearTimeout(lpTimer); lpStart = null; }, true));
+document.addEventListener('click', e => { if (lpFired) { lpFired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-cid]') && lastPtr !== 'mouse') e.preventDefault(); });
+function openCardSheet(el) {
+  const def = CARDS[el.dataset.cid]; if (!def) return;
+  const inst = current === 'game' && el.dataset.uid && G ? findCard(el.dataset.uid) : null;
+  if (current !== 'game') return zoom(def);
+  const main = inst && inst.brave && (el.classList.contains('tuck') || el.classList.contains('brv')) ? inst.brave.def : def;
+  // gli stessi pulsanti della carta (Evoca, Usa, Unisci, +◆…) anche nella scheda
+  const origBtns = [...((el.closest('.mc') || el).querySelectorAll('.acts button, button.fuseic'))];
+  const acts = origBtns.map((b, i) => `<button data-proxy="${i}" ${b.disabled ? 'disabled' : ''} ${b.classList.contains('primary') ? 'class="primary"' : ''}>${b.classList.contains('fuseic') ? 'Unisci' : b.innerHTML}</button>`).join('');
+  modal(`<div class="infosheet">${fullCard(main, { big: true, lv: inst ? G.level(inst) : 0 })}<div class="pinfo">${main === def ? infoHTML(def, inst) : braveInfo(inst)}</div></div><div class="row" style="justify-content:center;margin-top:12px;flex-wrap:wrap">${acts}<button id="mNo">Chiudi</button></div>`,
+    (box, close) => {
+      $('mNo').onclick = () => close(); $('mNo').focus();
+      // la plancia può essere ridisegnata mentre la scheda è aperta: si cerca il pulsante attuale con gli stessi attributi
+      const sel = o => { const d = Object.entries(o.dataset); return d.length ? d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${v}"]`).join('') : null; };
+      box.querySelectorAll('[data-proxy]').forEach(b => b.onclick = () => {
+        const o = origBtns[+b.dataset.proxy], s = o && sel(o); close();
+        setTimeout(() => { const cur = (s && document.querySelector('#game ' + s)) || (o && o.isConnected ? o : null); if (cur && !cur.disabled) cur.click(); }, 30);
+      });
+    });
+}
+function showPreview(target) {
+  const el = target && target.closest && target.closest('[data-cid]'); if (!el || current !== 'game' || el.closest('#preview') || el.closest('#modal')) return;
+  const def = CARDS[el.dataset.cid]; if (!def) return;
+  const inst = el.dataset.uid && G ? findCard(el.dataset.uid) : null;
+  const onBrave = el.classList.contains('tuck') || el.classList.contains('brv');
+  if (onBrave && inst && inst.brave) { $('preview').innerHTML = fullCard(inst.brave.def) + `<div class="pinfo"><p><b>Unito a «${esc(inst.def.name)}»</b></p>${braveInfo(inst)}${glossFor(inst.brave.def) ? `<div class="gloss">${glossFor(inst.brave.def)}</div>` : ''}</div>`; return; }
+  $('preview').innerHTML = fullCard(def, { lv: inst ? G.level(inst) : 0 }) + `<div class="pinfo">${infoHTML(def, inst)}</div>`;
+}
+
+// ================= HOME =================
+function renderHome() {
+  SPEED = save.speed || 1; $('speed').value = String(SPEED); initSortSelects();
+}
+
+// ================= COLLEZIONE / FILTRI =================
+const ABIL = [
+  ['clash', 'Scontro', d => hasKwd(d, 'clash')], ['double', 'Doppio colpo', d => hasKwd(d, 'double')], ['armor', 'Armatura', d => hasKwd(d, 'armor')],
+  ['aura', 'Bonus colore', d => !!d.aura && !d.aura.family], ['family', 'Famiglia / Branco / Richiamo', d => !!(d.pack || d.kin || (d.aura && d.aura.family) || (d.effects || []).some(e => e.ifFam))], ['change', 'Cambio', d => hasAct(d, 'change')], ['flash', 'Flash', d => (d.effects || []).some(e => e.trigger === 'flash')],
+  ['soul', 'Soul Core', d => (d.effects || []).some(e => e.soul)], ['bicolor', 'Bicolore', d => !!d.colors],
+  ['destroy', 'Distruggi', d => hasAct(d, 'destroy') || (d.brave && (d.brave.effects || []).some(e => e.actions.some(a => a.do === 'destroy')))],
+  ['coreShoot', 'Togli core', d => hasAct(d, 'coreShoot')], ['exhaust', 'Esaurisci', d => hasAct(d, 'exhaust')], ['bounce', 'Rimanda in mano', d => hasAct(d, 'bounce')],
+  ['boost', 'Potenzia BP', d => hasAct(d, 'boost')], ['weaken', 'Indebolisci', d => hasAct(d, 'weaken')], ['refresh', 'Ripristina', d => hasAct(d, 'refresh')],
+  ['coreCharge', 'Core extra', d => hasAct(d, 'coreCharge')], ['heal', 'Cura vite', d => hasAct(d, 'heal')], ['draw', 'Pesca', d => hasAct(d, 'draw')],
+  ['mill', 'Mazzo avversario', d => hasAct(d, 'mill')], ['grant', 'Dà parole chiave', d => hasAct(d, 'grant')],
+  ['summon', 'Quando evocato', d => (d.effects || []).some(e => e.trigger === 'summon')], ['attackT', 'Quando attacca', d => (d.effects || []).some(e => e.trigger === 'attack')],
+  ['blockT', 'Quando blocca', d => (d.effects || []).some(e => e.trigger === 'block')], ['destroyed', 'Quando distrutto', d => (d.effects || []).some(e => e.trigger === 'destroyed')],
+  ['discount', 'Riduzione costi', d => !!d.discount], ['allyT', 'Quando un tuo spirito attacca/blocca', d => (d.effects || []).some(e => e.trigger === 'allyAttack' || e.trigger === 'allyBlock')],
+  ['lifeLost', 'Quando perdi vite', d => (d.effects || []).some(e => e.trigger === 'lifeLost')], ['allyDestroyed', 'Quando un tuo spirito è distrutto', d => (d.effects || []).some(e => e.trigger === 'allyDestroyed')],
+  ['revive', 'Dal Cimitero', d => hasActA(d, 'revive') || hasActA(d, 'raise')], ['barrier', 'Barriera', d => hasActA(d, 'barrier')], ['smash', 'Distrugge Nexus', d => hasActA(d, 'smashNexus')],
+  ['seek', 'Cerca nel mazzo', d => hasActA(d, 'seek')], ['mass', 'Colpisce tutti', d => hasActA(d, 'destroyAll') || (d.effects || []).some(e => e.actions.some(x => x.target === 'all'))],
+  ['lv1', 'Abilità al LV1', d => d.tier === 1], ['lv2', 'Abilità al LV2', d => d.tier === 2], ['lv3', 'Abilità al LV3 o Soul', d => d.tier === 3],
+];
+const setOf = id => +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
+const FGROUPS = [
+  ['color', 'Colore', COLS.map(c => [c, COLORS[c].it])],
+  ['type', 'Tipo', Object.entries(TYPE_IT)],
+  ['cost', 'Costo', [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => [String(c), c === 8 ? '8+' : String(c)])],
+  ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave']]],
+  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['M', 'Arcani'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
+  ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
+];
+// filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
+function filterUI(root, state, onChange, extra = '') {
+  for (const [k] of FGROUPS) if (!(state[k] instanceof Set)) state[k] = new Set();
+  const draw = () => {
+    root.innerHTML = `<div class="fwrap">${FGROUPS.map(([k, label, opts]) => `<div class="fgrp ${k === 'abil' ? 'wide' : ''}"><span class="flab">${label}</span>${opts.map(([v, t]) => `<button class="chip ${state[k].has(v) ? 'on' : ''}" data-fk="${k}" data-fv="${v}" ${k === 'color' ? `style="--cc:${COLORS[v].hex}"` : ''}>${esc(t)}</button>`).join('')}</div>`).join('')}
+      <div class="fgrp"><input data-k="q" placeholder="Cerca nome o effetto" aria-label="Cerca" value="${esc(state.q || '')}">${extra}<button class="chip clear" data-fclear="1">Azzera filtri</button><span class="mute fcount"></span></div></div>`;
+    const q = root.querySelector('[data-k=q]'); q.oninput = () => { state.q = q.value; onChange(); };
+    for (const el of root.querySelectorAll('input[type=checkbox][data-k]')) { el.checked = !!state[el.dataset.k]; el.onchange = () => { state[el.dataset.k] = el.checked; onChange(); }; }
+  };
+  root.onclick = e => {
+    const b = e.target.closest('[data-fk], [data-fclear]'); if (!b) return;
+    if (b.dataset.fclear) { for (const [k] of FGROUPS) state[k].clear(); state.q = ''; }
+    else { const s = state[b.dataset.fk], v = b.dataset.fv; s.has(v) ? s.delete(v) : s.add(v); }
+    draw(); onChange();
+  };
+  draw();
+}
+function applyFilter(ids, f) {
+  const q = (f.q || '').toLowerCase(), has = k => f[k] instanceof Set && f[k].size;
+  return ids.filter(id => {
+    const d = CARDS[id];
+    if (has('color') && !colorsOf(d).some(c => f.color.has(c))) return false;
+    if (has('type') && !f.type.has(d.type)) return false;
+    if (has('rarity') && !f.rarity.has(d.rarity)) return false;
+    if (has('cost') && !f.cost.has(String(Math.min(8, d.cost)))) return false;
+    if (has('set') && !f.set.has(setOf(id))) return false;
+    if (has('abil') && ![...f.abil].some(k => ABIL.find(x => x[0] === k)[2](d))) return false;
+    if (q && !(d.name.toLowerCase().includes(q) || (d.family || '').toLowerCase().includes(q) || cardTexts(d).join(' ').toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+const collF = { owned: false };
+function renderColl() {
+  filterUI($('collF'), collF, drawColl, save.story.started ? `<label class="row mute" style="font-size:14px"><input type="checkbox" data-k="owned" style="min-height:auto"> Solo possedute nella storia</label>` : '');
+  drawColl();
+}
+function drawColl() {
+  let ids = applyFilter(ALL_IDS, collF);
+  const coll = save.story.coll, st = save.story.started;
+  if (collF.owned) ids = ids.filter(id => coll[id]);
+  const owned = Object.keys(coll).filter(id => coll[id]).length;
+  $('collInfo').textContent = `${ids.length} carte mostrate su ${ALL_IDS.length}.` + (st ? ` Nella storia ne possiedi ${owned} diverse.` : '');
+  $('collGrid').innerHTML = ids.map(id => fullCard(CARDS[id], st ? { count: coll[id] || 0, dim: !coll[id] && collF.owned === false && false } : {})).join('') || '<p class="mute">Nessuna carta con questi filtri.</p>';
+}
+$('collGrid').onclick = e => { const c = e.target.closest('[data-cid]'); if (c) zoom(CARDS[c.dataset.cid]); };
+
+// ================= ORDINAMENTO E % DI VITTORIA =================
+const SORTS = [['default', 'Predefinito'], ['wr-desc', 'Vittorie: dalla più alta'], ['wr-asc', 'Vittorie: dalla più bassa'], ['color', 'Colori'], ['name', 'Nome']];
+const COL_ORDER = ['red', 'purple', 'green', 'white', 'yellow', 'blue'];
+function sortItems(list, get) {
+  const m = save.deckSort || 'default'; if (m === 'default') return list;
+  const ck = x => { const cs = [...new Set(get(x).colors || [])].map(c => COL_ORDER.indexOf(c)).sort((a, b) => a - b); return cs.length ? cs[0] * 100 + (cs.length > 1 ? 10 + cs[1] : 0) + (cs.length > 2 ? 50 : 0) : 999; };
+  const wr = x => get(x).wr;
+  return [...list].sort((x, y) => {
+    if (m === 'name') return get(x).name.localeCompare(get(y).name, 'it');
+    if (m === 'color') return ck(x) - ck(y) || get(x).name.localeCompare(get(y).name, 'it');
+    const a = wr(x), b = wr(y); if (a == null && b == null) return 0; if (a == null) return 1; if (b == null) return -1;
+    return m === 'wr-desc' ? b - a : a - b;
+  });
+}
+function initSortSelects() {
+  for (const el of document.querySelectorAll('.deckSort')) {
+    el.innerHTML = SORTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); el.value = save.deckSort || 'default';
+    el.onchange = () => { save.deckSort = el.value; persist(); for (const o of document.querySelectorAll('.deckSort')) o.value = el.value; if (el.id === 'fSort') renderFree(); else renderDecks(); };
+  }
+}
+// chiave di un mazzo, per sapere se la % calcolata è ancora valida
+const deckKey = ids => { let h = 2166136261; for (const ch of [...ids].sort().join(',')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
+const myWr = d => d.wr != null && d.wrKey === deckKey(d.ids) ? d.wr : null;
+// % di vittoria simulata contro i 50 mazzi competitivi (200 partite tra IA normali)
+let simBusy = false;
+async function simWinRate(ids, onProgress) {
+  const field = COMPETITIVE.map(k => competitiveDeck(k.id)), N = field.length * 4; let w = 0, t = 0;
+  for (let r = 0; r < 4; r++) for (let i = 0; i < field.length; i++) {
+    const sw = (r + i) % 2;
+    const g = new Game(CARDS, sw ? [field[i], ids] : [ids, field[i]], [makeAI('normal'), makeAI('normal')]);
+    if (await g.start() === (sw ? 1 : 0)) w++; t++;
+    if (t % 8 === 0) { if (onProgress) onProgress(t / N); await new Promise(res => setTimeout(res, 0)); }
+  }
+  return Math.round(100 * w / t);
+}
+const wrPill = (wr, label = 'Vittorie') => wr != null ? `<span class="pill wr" title="Contro i 50 mazzi competitivi">${label} ${wr}%</span>` : '';
+
+// ================= MAZZI PRONTI =================
+const CN2 = c => COLORS[c].it;
+function readyDecks() {
+  return [
+    ...COMPETITIVE.map(k => ({ key: 'k' + k.id, group: 'Mazzi competitivi', name: k.name, colors: k.colors, desc: k.desc, wr: k.wr, ids: () => competitiveDeck(k.id) })),
+    ...PAIRS.map(p => ({ key: 'm' + p.join('-'), group: 'Mazzi misti', name: `Misto ${CN2(p[0])} e ${CN2(p[1])}`, colors: p, desc: `Le carte con la valutazione più alta di ${CN2(p[0])} e ${CN2(p[1])}, con una curva dei costi equilibrata. Strategia: ${COLOR_ID[p[0]]}, unita a ${COLOR_ID[p[1]]}.`, wr: DECK_WR['m' + p.join('-')], ids: () => mixedDeck(p) })),
+    ...THEMES.map(t => ({ key: 't' + t.id, group: 'Mazzi a tema', name: t.name, colors: t.colors, desc: t.desc + '.', wr: DECK_WR['t' + t.id], ids: () => themeDeck(t.id) })),
+  ];
+}
+const readyByKey = key => readyDecks().find(d => d.key === key);
+function deckListHTML(ids) {
+  const cnt = {}; ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+  const order = Object.keys(cnt).sort((x, y) => CARDS[x].cost - CARDS[y].cost || x.localeCompare(y));
+  const by = t => order.filter(id => CARDS[id].type === t);
+  return ['spirit', 'brave', 'magic', 'nexus'].filter(t => by(t).length).map(t => `<h3 class="dkh">${TYPE_IT[t]} (${by(t).reduce((s, id) => s + cnt[id], 0)})</h3><div class="dkgrid">${by(t).map(id => `<div class="dli" data-cid="${id}" style="--c:${COLORS[CARDS[id].color].hex}"><div class="dla">${cardArt(CARDS[id])}</div><div class="dln"><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span> ${esc(CARDS[id].name)} ${gemsHTML(CARDS[id], true)}</div><b>×${cnt[id]}</b></div>`).join('')}</div>`).join('');
+}
+function viewDeck(d, opts = {}) {
+  const ids = typeof d.ids === 'function' ? d.ids() : d.ids;
+  return modal(`<h2>${esc(d.name)}</h2><div class="row mute" style="font-size:14px;margin-top:-6px"><span class="dots6">${(d.colors || []).map(c => `<i style="--c:${COLORS[c].hex}" title="${COLORS[c].it}"></i>`).join('')}</span><span>${ids.length} carte</span>${d.wr ? `<span>Vittorie contro i mazzi competitivi: ${d.wr}%</span>` : ''}</div>
+    ${d.desc ? `<p class="ddesc">${esc(d.desc)}</p>` : ''}${opts.note ? `<p class="warn">${esc(opts.note)}</p>` : ''}${deckListHTML(ids)}
+    <div class="row" style="margin-top:12px">${opts.copy ? `<button class="main" id="mCopy">${esc(opts.copy)}</button>` : ''}<button id="mNo">Chiudi</button></div>`,
+    (box, close) => {
+      $('mNo').onclick = () => close(false); if ($('mCopy')) $('mCopy').onclick = () => close(true);
+      box.onclick = e => { const c = e.target.closest('.dli'); if (c) { close(false); setTimeout(() => zoom(CARDS[c.dataset.cid]).then(() => viewDeck(d, opts)), 30); } };
+      $('mNo').focus();
+    }).then(r => { if (r && opts.onCopy) opts.onCopy(ids); return r; });
+}
+
+// ================= MAZZI =================
+let deckTab = 'free';
+const deckStore = tab => tab === 'story' ? save.story.decks : save.free.decks;
+const deckColors = ids => [...new Set(ids.map(id => CARDS[id].color))];
+function validate(ids, tab) {
+  const errs = [], cnt = {};
+  ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+  if (ids.length < 40) errs.push(`Servono almeno 40 carte (ora ${ids.length}).`);
+  if (ids.length > 60) errs.push('Massimo 60 carte.');
+  for (const id in cnt) {
+    if (cnt[id] > 3) errs.push(`Massimo 3 copie di «${CARDS[id].name}».`);
+    if (tab === 'story' && cnt[id] > (save.story.coll[id] || 0)) errs.push(`Possiedi solo ${save.story.coll[id] || 0} copie di «${CARDS[id].name}».`);
+  }
+  return errs;
+}
+function renderDecks(tab) {
+  try { renderDecksInner(tab); }
+  catch (err) { $('deckList').innerHTML = `<div class="item"><span class="warn">Non riesco a mostrare questi mazzi (${esc(err.message)}). Prova a ricaricare la pagina; se il problema resta, dimmi questo messaggio.</span></div>`; console.error(err); }
+}
+let deckView = 'mine';
+function renderDecksInner(tab) {
+  if (tab) deckTab = tab;
+  $('tabFree').className = deckTab === 'free' ? 'main' : '';
+  $('tabStory').className = deckTab === 'story' ? 'main' : '';
+  for (const v of ['mine', 'rec', 'ready']) $('dv-' + v).className = 'chip ' + (deckView === v ? 'on' : '');
+  $('dv-ready').style.display = deckTab === 'free' ? '' : 'none';
+  if (deckView === 'ready' && deckTab !== 'free') deckView = 'mine';
+  if (deckView === 'rec') return renderRecommended();
+  if (deckView === 'ready') return renderReady();
+  $('deckList').onclick = deckListMine;
+  const list = deckStore(deckTab);
+  if (deckTab === 'story' && !save.story.started) { $('deckList').innerHTML = `<div class="item"><span>Inizia la storia per ricevere il mazzo iniziale e la tua collezione.</span><button class="main" data-go="story">Vai alla storia</button></div>`; $('newDeck').disabled = true; return; }
+  $('newDeck').disabled = false;
+  const order = sortItems(list.map((d, i) => ({ d, i })), x => ({ name: x.d.name, colors: deckColors(x.d.ids), wr: myWr(x.d) }));
+  const calcAll = list.some(d => !validate(d.ids, deckTab).length && myWr(d) == null) ? `<div class="item"><span class="mute">La % di vittoria si calcola con 200 partite simulate contro i 50 mazzi competitivi.</span><button data-wrall="1" ${simBusy ? 'disabled' : ''}>Calcola % di tutti</button></div>` : '';
+  $('deckList').innerHTML = calcAll + order.map(({ d, i }) => {
+    const errs = validate(d.ids, deckTab), wr = myWr(d);
+    return `<div class="item"><div><h3>${esc(d.name)}${deckTab === 'story' && save.story.active === i ? ' <span class="pill">in uso</span>' : ''}</h3>
+      <div class="row mute" style="font-size:14px"><span>${d.ids.length} carte</span><span class="dots6">${deckColors(d.ids).map(c => `<i style="--c:${COLORS[c].hex}" title="${COLORS[c].it}"></i>`).join('')}</span>${wrPill(wr)}${errs.length ? `<span class="warn">${esc(errs[0])}</span>` : ''}</div></div>
+      <div class="row">${!errs.length ? `<button class="wrbtn" data-wr="${i}" ${simBusy ? 'disabled' : ''}>${wr == null ? 'Calcola %' : 'Ricalcola %'}</button>` : ''}${deckTab === 'story' ? `<button data-use="${i}" ${save.story.active === i || errs.length ? 'disabled' : ''}>Usa nella storia</button>` : ''}<button data-edit="${i}">Modifica</button><button data-dup="${i}">Duplica</button><button class="danger" data-del="${i}" ${list.length < 2 && deckTab === 'story' ? 'disabled' : ''}>Elimina</button></div></div>`;
+  }).join('') || '<p class="mute">Nessun mazzo salvato. Crea il primo con «Nuovo mazzo».</p>';
+}
+$('decks').addEventListener('click', e => {
+  const b = e.target.closest('#tabFree, #tabStory'); if (b) { e.preventDefault(); renderDecks(b.id === 'tabStory' ? 'story' : 'free'); return; }
+  const v = e.target.closest('[data-dv]'); if (v) { deckView = v.dataset.dv; renderDecks(); }
+});
+// mazzo migliore costruibile per ogni colore e coppia di colori
+const recWr = {};
+function recommendedList() {
+  const story = deckTab === 'story', coll = save.story.coll;
+  const avail = story ? id => Math.min(3, coll[id] || 0) : () => 3;
+  const combos = [...COLS.map(c => [c]), ...PAIRS];
+  return combos.map(cs => {
+    const ids = recommendedDeck(cs, avail);
+    const strength = ids.length ? Math.round(100 * ids.reduce((s, id) => s + (CARD_RATING[id] || .5), 0) / ids.length) : 0;
+    const k = bestRecipe(cs), key = deckKey(ids);
+    const wr = ids.length < 40 ? null : !story && k ? k.wr : recWr[key] ?? null;
+    return { cs, ids, strength, key, wr, colors: cs, name: cs.map(CN2).join(' e ') };
+  });
+}
+function renderRecommended() {
+  const story = deckTab === 'story';
+  if (story && !save.story.started) { $('deckList').innerHTML = `<div class="item"><span>Inizia la storia per avere una collezione.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
+  const base = recommendedList().sort((x, y) => (y.ids.length >= 40) - (x.ids.length >= 40) || y.strength - x.strength);
+  const list = sortItems(base, x => x);
+  $('deckList').innerHTML = `<p class="mute">${story ? 'Il mazzo migliore che puoi costruire con le carte che possiedi' : 'Il mazzo migliore costruibile con tutte le carte'}, per ogni colore e coppia di colori. La forza è la valutazione media delle carte (50 = nella media).</p>` +
+    list.map((r, i) => `<div class="item"><div><h3>${esc(r.name)}</h3><div class="row mute" style="font-size:14px"><span class="dots6">${r.cs.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span><span>Forza ${r.strength}</span>${wrPill(r.wr)}<span>${r.ids.length} carte</span>${r.ids.length < 40 ? '<span class="warn">Ti mancano carte per arrivare a 40</span>' : ''}</div></div>
+      <div class="row">${story && r.ids.length >= 40 && r.wr == null ? `<button class="wrbtn" data-recwr="${i}" ${simBusy ? 'disabled' : ''}>Calcola %</button>` : ''}<button data-recv="${i}">Vedi carte</button><button class="main" data-recs="${i}" ${r.ids.length >= 40 ? '' : 'disabled'}>Salva nei miei mazzi</button></div></div>`).join('');
+  $('deckList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.recwr != null) { const r = list[+b.dataset.recwr]; if (!r || simBusy) return; simBusy = true; b.disabled = true;
+      simWinRate(r.ids, p => { b.textContent = Math.round(p * 100) + '%…'; }).then(w => { recWr[r.key] = w; }).finally(() => { simBusy = false; renderDecks(); }); return; }
+    const r = list[+(b.dataset.recv ?? b.dataset.recs)]; if (!r) return;
+    const saveIt = () => { deckStore(deckTab).push({ name: `Consigliato ${r.name}`, ids: [...r.ids].sort() }); persist(); deckView = 'mine'; renderDecks(); };
+    if (b.dataset.recs) saveIt();
+    else viewDeck({ name: `Consigliato ${r.name}`, colors: r.cs, ids: r.ids, desc: `Forza ${r.strength}. ` + r.cs.map(c => COLOR_ID[c]).join('; ') + '.' }, { copy: r.ids.length >= 40 ? 'Salva nei miei mazzi' : null, onCopy: saveIt, note: r.ids.length < 40 ? 'Ti mancano carte per arrivare a 40.' : '' });
+  };
+}
+function renderReady() {
+  const all = readyDecks(); let grp = ''; const sorted = (save.deckSort || 'default') !== 'default';
+  const order = sortItems(all.map((d, i) => ({ d, i })), x => x.d);
+  $('deckList').innerHTML = order.map(({ d, i }) => { const h = !sorted && d.group !== grp ? `<h3 class="dkh">${d.group}</h3>` : ''; grp = d.group;
+    return h + `<div class="item"><div style="flex:1;min-width:240px"><h3>${esc(d.name)}</h3><div class="row mute" style="font-size:14px"><span class="dots6">${d.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span>${wrPill(d.wr)}${sorted ? `<span class="pill">${d.group.replace('Mazzi ', '')}</span>` : ''}</div><p class="mute" style="font-size:14px;margin:4px 0 0">${esc(d.desc)}</p></div>
+      <div class="row"><button data-rv="${i}">Vedi carte</button><button data-rc="${i}">Copia nei miei mazzi</button></div></div>`; }).join('');
+  $('deckList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const d = all[+(b.dataset.rv ?? b.dataset.rc)]; if (!d) return;
+    const copy = ids => { save.free.decks.push({ name: d.name, ids: [...ids].sort() }); persist(); deckView = 'mine'; renderDecks('free'); };
+    if (b.dataset.rc) copy(d.ids()); else viewDeck(d, { copy: 'Copia nei miei mazzi', onCopy: copy });
+  };
+}
+$('newDeck').onclick = () => openEditor(deckTab, -1);
+const deckListMine = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const list = deckStore(deckTab);
+  if (b.dataset.wr || b.dataset.wrall) {
+    if (simBusy) return; simBusy = true;
+    const todo = b.dataset.wrall ? list.filter(d => !validate(d.ids, deckTab).length && myWr(d) == null) : [list[+b.dataset.wr]];
+    try {
+      for (let k = 0; k < todo.length; k++) {
+        const d = todo[k];
+        b.disabled = true;
+        d.wr = await simWinRate(d.ids, p => { b.textContent = `${todo.length > 1 ? `${k + 1}/${todo.length} · ` : ''}${Math.round(p * 100)}%…`; });
+        d.wrKey = deckKey(d.ids); persist();
+      }
+    } finally { simBusy = false; renderDecks(); }
+    return;
+  }
+  if (b.dataset.edit) openEditor(deckTab, +b.dataset.edit);
+  if (b.dataset.dup) { const d = list[+b.dataset.dup]; list.push({ name: d.name + ' (copia)', ids: [...d.ids] }); persist(); renderDecks(); }
+  if (b.dataset.use) { save.story.active = +b.dataset.use; persist(); renderDecks(); }
+  if (b.dataset.del) {
+    const i = +b.dataset.del;
+    if (await confirmBox(`Eliminare il mazzo «${list[i].name}»? Non si può annullare.`, 'Elimina')) {
+      list.splice(i, 1);
+      if (deckTab === 'story' && save.story.active >= list.length) save.story.active = 0;
+      persist(); renderDecks();
+    }
+  }
+};
+
+// ---- editor ----
+let ED = null; const edF = {};
+function openEditor(tab, idx) {
+  const list = deckStore(tab);
+  ED = { tab, idx, ids: idx >= 0 ? [...list[idx].ids] : [], name: idx >= 0 ? list[idx].name : (tab === 'story' ? 'Mazzo della storia' : 'Nuovo mazzo') };
+  $('edTitle').textContent = idx >= 0 ? 'Modifica mazzo' : 'Nuovo mazzo';
+  $('edName').value = ED.name;
+  filterUI($('edF'), edF, drawEditor);
+  show('editor'); drawEditor();
+}
+function drawEditor() {
+  const cnt = {}; ED.ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+  let pool = applyFilter(ALL_IDS, edF);
+  if (ED.tab === 'story') pool = pool.filter(id => save.story.coll[id]);
+  $('edPool').innerHTML = pool.map(id => {
+    const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3;
+    return fullCard(CARDS[id], { count: ED.tab === 'story' ? `${cnt[id] || 0}/${max}` : (cnt[id] || 0), attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(CARDS[id].name)}"` }).replace('class="cnt ', 'class="cnt ');
+  }).join('') || '<p class="mute">Nessuna carta.</p>';
+  const groups = Object.keys(cnt).sort((a, b) => CARDS[a].cost - CARDS[b].cost || a.localeCompare(b));
+  $('edList').innerHTML = groups.map(id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span><span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`).join('');
+  const curve = Array(8).fill(0); ED.ids.forEach(id => curve[Math.min(7, CARDS[id].cost)]++);
+  const mx = Math.max(1, ...curve);
+  $('edCurve').innerHTML = curve.map((n, c) => `<div style="height:${n / mx * 100}%" title="${n} carte di costo ${c}${c === 7 ? '+' : ''}"><span>${c}${c === 7 ? '+' : ''}</span></div>`).join('');
+  const errs = validate(ED.ids, ED.tab);
+  const types = {}; ED.ids.forEach(id => types[CARDS[id].type] = (types[CARDS[id].type] || 0) + 1);
+  $('edInfo').innerHTML = `<p style="margin:8px 0 4px"><b>${ED.ids.length}</b> carte · ${Object.entries(types).map(([k, n]) => `${n} ${TYPE_IT[k].toLowerCase()}`).join(', ') || 'vuoto'}</p>${errs.map(e => `<div class="warn">${esc(e)}</div>`).join('')}<div style="height:20px"></div>`;
+  $('edSave').disabled = errs.length > 0;
+}
+function edAdd(id) {
+  const n = ED.ids.filter(x => x === id).length;
+  const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3;
+  if (n < max && ED.ids.length < 60) { ED.ids.push(id); drawEditor(); }
+}
+$('edPool').onclick = e => { const c = e.target.closest('[data-cid]'); if (c) edAdd(c.dataset.cid); };
+$('edPool').onkeydown = e => { const c = e.target.closest('[data-cid]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); edAdd(c.dataset.cid); } };
+$('edPool').oncontextmenu = e => { const c = e.target.closest('[data-cid]'); if (c) { e.preventDefault(); zoom(CARDS[c.dataset.cid]); } };
+$('edList').onclick = e => {
+  const b = e.target.closest('button');
+  if (b && b.dataset.add) edAdd(b.dataset.add);
+  if (b && b.dataset.rm) { ED.ids.splice(ED.ids.indexOf(b.dataset.rm), 1); drawEditor(); }
+  const n = e.target.closest('[data-cid]'); if (!b && n) zoom(CARDS[n.dataset.cid]);
+};
+$('edName').oninput = () => ED.name = $('edName').value;
+$('edCancel').onclick = () => show('decks', { tab: ED.tab });
+$('edSave').onclick = () => {
+  const list = deckStore(ED.tab), d = { name: ED.name.trim() || 'Mazzo', ids: ED.ids.slice().sort() };
+  if (ED.idx >= 0) list[ED.idx] = d; else list.push(d);
+  persist(); show('decks', { tab: ED.tab });
+};
+
+// ================= BUSTINE =================
+const keyOwnersUnlocked = () => ['leo', ...save.beaten.map(k => k.replace('2', ''))];
+const unlockedKeys = () => ALL_IDS.filter(id => CARDS[id].rarity === 'K' && keyOwnersUnlocked().includes(CARDS[id].owner));
+const buyable = id => CARDS[id].rarity !== 'K' || unlockedKeys().includes(id);
+// garanzia: se nelle ultime 6 bustine non è uscita una X-Rara, la 7ª ne contiene una
+function rollPack(kind) {
+  const ids = rollPack0(kind), st = save.story;
+  if (ids.some(id => CARDS[id].rarity === 'X')) st.pity = 0;
+  else if ((st.pity || 0) + 1 >= PITY) { const pool = ALL_IDS.filter(id => CARDS[id].rarity === 'X'); ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)]; st.pity = 0; }
+  else st.pity = (st.pity || 0) + 1;
+  return ids;
+}
+function rollPack0(kind) {
+  const pick = r => { const pool = ALL_IDS.filter(id => CARDS[id].rarity === r); return pool[Math.floor(Math.random() * pool.length)]; };
+  const keys = unlockedKeys(), R = Math.random;
+  const last = (k, x) => { const r = R(); return keys.length && r < k ? keys[Math.floor(R() * keys.length)] : r < k + x ? pick('X') : pick('R'); };
+  if (kind === 'X') return [pick('C'), pick('C'), pick('C'), R() < .35 ? pick('R') : pick('C'), pick('X')];
+  if (kind === 'S') return [pick('C'), pick('C'), pick('C'), R() < .7 ? pick('R') : pick('C'), last(.06, .18)];
+  if (kind === 'G') return [pick('C'), pick('C'), pick('R'), pick('R'), last(.10, .35)];
+  if (kind === 'L') return [pick('C'), pick('R'), pick('R'), pick('X'), last(.20, .30)];
+  return [pick('C'), pick('C'), pick('C'), R() < .35 ? pick('R') : pick('C'), last(.04, .08)];
+}
+const GOALS = [
+  ['g1', 'Prima vittoria', 'Vinci una partita', 100, s => s.wins >= 1],
+  ['g2', 'Combattente', 'Vinci 10 partite', 200, s => s.wins >= 10],
+  ['g3', 'Veterano', 'Vinci 50 partite', 600, s => s.wins >= 50],
+  ['g4', 'Campione', 'Vinci 150 partite', 1500, s => s.wins >= 150],
+  ['g5', 'Vittoria perfetta', 'Vinci senza perdere vite', 150, s => s.perfect >= 1],
+  ['g6', 'Imbattibile', 'Vinci 10 partite senza perdere vite', 500, s => s.perfect >= 10],
+  ['g7', 'Prova di forza', 'Vinci 5 partite a difficoltà difficile', 300, s => s.hardWins >= 5],
+  ['g8', 'Cacciatore', 'Distruggi 50 spiriti avversari', 250, s => s.destroyed >= 50],
+  ['g9', 'Sterminatore', 'Distruggi 300 spiriti avversari', 800, s => s.destroyed >= 300],
+  ['g10', 'Fusione', 'Unisci 10 Brave', 200, s => s.braves >= 10],
+  ['g11', 'Cambio di guardia', 'Usa 5 magie Cambio', 200, s => s.changes >= 5],
+  ['g12', 'Colpi a segno', 'Togli 100 vite agli avversari', 300, s => s.lives >= 100],
+  ['g13', 'Sei colori', 'Vinci con mazzi di tutti e sei i colori', 600, s => s.colors.length >= 6],
+  ['g14', 'Collezionista', 'Possiedi 100 carte diverse nella storia', 300, () => Object.keys(save.story.coll).length >= 100],
+  ['g15', 'Grande collezionista', 'Possiedi 250 carte diverse nella storia', 800, () => Object.keys(save.story.coll).length >= 250],
+  ['g16', 'Custode delle chiavi', 'Possiedi 5 carte chiave', 500, () => Object.keys(save.story.coll).filter(id => CARDS[id] && CARDS[id].rarity === 'K').length >= 5],
+  ['g17', 'Eroe di Vael', 'Completa la storia', 1000, () => save.story.done.length >= 10],
+  ['g18', 'Gran Maestro', 'Vinci il torneo', 500, () => save.tour.stage >= TOURNAMENT.length],
+];
+function goalsHTML() {
+  const s = save.stats;
+  return `<p class="mute">Gli obiettivi danno Cristalli una sola volta, appena li raggiungi (serve una storia iniziata). Ogni giorno la prima vittoria dà ◆ 50 in più; ogni vittoria senza perdere vite ◆ 30 in più.</p>
+    <div class="list">${GOALS.map(([id, name, desc, r]) => { const ok = s.goals.includes(id); return `<div class="item ${ok ? '' : 'locked'}" style="opacity:${ok ? 1 : .8}"><div><h3>${ok ? '✓ ' : ''}${name}</h3><span class="mute" style="font-size:14px">${desc}</span></div><span class="gems">◆ ${r}</span></div>`; }).join('')}</div>`;
+}
+// aggiorna le statistiche e assegna bonus e obiettivi; restituisce le righe da mostrare
+function afterGame(win, cfg, startLife, endLife, deckIds) {
+  const s = save.stats, lines = [];
+  if (win) {
+    s.wins++; if (cfg.level === 'hard' || cfg.level === 'expert') s.hardWins++;
+    const perfect = endLife >= startLife; if (perfect) s.perfect++;
+    const col = deckIds && deckIds.length ? Object.entries(deckIds.reduce((m, id) => (m[CARDS[id].color] = (m[CARDS[id].color] || 0) + 1, m), {})).sort((x, y) => y[1] - x[1])[0][0] : null;
+    if (col && !s.colors.includes(col)) s.colors.push(col);
+    const base = Math.round((WIN[cfg.level] || (String(cfg.level).startsWith('casual') ? 55 : WIN.normal)) * (cfg.half ? .5 : 1));
+    if (earn(base)) lines.push(`Vittoria: +${base}`);
+    if (perfect && earn(30)) lines.push('Vittoria senza perdere vite: +30');
+    const today = new Date().toISOString().slice(0, 10);
+    if (s.daily !== today && save.story.started) { s.daily = today; earn(50); lines.push('Prima vittoria del giorno: +50'); }
+    if (cfg.bonus && earn(cfg.bonus)) lines.push(`${cfg.bonusLabel}: +${cfg.bonus}`);
+  }
+  lines.push(...checkGoals());
+  persist(); return lines;
+}
+function checkGoals() {
+  const out = [];
+  if (!save.story.started) return out;
+  for (const [id, name, , r, f] of GOALS) if (!save.stats.goals.includes(id) && f(save.stats)) { save.stats.goals.push(id); earn(r); out.push(`Obiettivo «${name}»: +${r}`); }
+  return out;
+}
+function earn(n) { if (!save.story.started || !n) return 0; save.story.crystals = (save.story.crystals || 0) + n; persist(); return n; }
+// copie necessarie ai mazzi della storia (non si possono vendere)
+function reserved(id) { return Math.max(0, ...save.story.decks.map(d => d.ids.filter(x => x === id).length)); }
+function grantPacks(n, x = 0, kind = 'N') { for (let i = 0; i < n; i++) save.story.packs.push(i < x ? 'X' : kind); persist(); }
+async function openPacks(back) {
+  while (save.story.packs.length) {
+    const kind = save.story.packs.shift();
+    const ids = rollPack(kind);
+    ids.forEach(id => save.story.coll[id] = (save.story.coll[id] || 0) + 1);
+    persist();
+    await new Promise(res => {
+      show('pack');
+      $('packTitle').textContent = (kind === 'X' ? 'Bustina speciale: X-Rara garantita' : (PACKS[kind] || PACKS.N).name) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '');
+      $('packRow').innerHTML = ids.map((id, i) => `<div class="flip" tabindex="0" role="button" aria-label="Scopri la carta ${i + 1}"><div class="bk">✦</div><div class="fr">${fullCard(CARDS[id], { count: save.story.coll[id] })}</div></div>`).join('');
+      $('packRow').querySelectorAll('.flip').forEach(f => { f.onclick = () => f.classList.add('open'); f.onkeydown = e => { if (e.key === 'Enter') f.classList.add('open'); }; });
+      $('packDone').textContent = save.story.packs.length ? `Apri la prossima (${save.story.packs.length})` : 'Continua';
+      $('packDone').onclick = async () => {
+        const closed = [...$('packRow').querySelectorAll('.flip:not(.open)')];
+        if (closed.length) { for (const f of closed) { f.classList.add('open'); await sleep(140); } await sleep(500); }
+        res();
+      };
+    });
+  }
+  show(back || 'story');
+}
+$('openPacks').onclick = () => openPacks('story');
+
+// ================= NEGOZIO =================
+let shopTab = 'packs'; const shopF = {};
+function renderShop(tab) {
+  if (tab) shopTab = tab;
+  const st = save.story;
+  for (const t of ['packs', 'single', 'sell', 'goals']) $('sh-' + t).className = shopTab === t ? 'main' : '';
+  $('shopGems').textContent = `◆ ${st.crystals || 0} Cristalli`;
+  if (!st.started) { $('shopBody').innerHTML = `<div class="item"><span>Il negozio usa la collezione della storia: scegli prima il colore iniziale.</span><button class="main" data-go="story">Vai alla storia</button></div>`; $('shopF').innerHTML = ''; return; }
+  if (shopTab === 'packs') {
+    $('shopF').innerHTML = '';
+    const keys = unlockedKeys();
+    $('shopBody').innerHTML = `<p class="mute">Garanzia: X-Rara sicura entro <b>${PITY - (st.pity || 0)}</b> bustin${PITY - (st.pity || 0) === 1 ? 'a' : 'e'} (si azzera quando ne trovi una).</p><div class="list">${Object.entries(PACKS).map(([k, p]) => `<div class="item pack${k}"><div><h3>${p.name}</h3><span class="mute" style="font-size:14px">${p.desc}${keys.length ? '' : ' (le carte chiave escono dopo aver sbloccato un personaggio)'}</span></div>
+      <div class="row"><button data-buy="${k}" ${st.crystals >= p.price ? '' : 'disabled'}>Compra · ◆ ${p.price}</button></div></div>`).join('')}
+      ${st.packs.length ? `<div class="item"><span>Pacchetti da aprire: ${st.packs.length}</span><button class="main" id="shopOpen">Apri (${st.packs.length})</button></div>` : ''}
+      <div class="item"><div><h3>Prezzi delle carte singole</h3><span class="mute" style="font-size:14px">Comune ◆ ${PRICE.C} · Rara ◆ ${PRICE.R} · X-Rara ◆ ${PRICE.X} · Chiave ◆ ${PRICE.K}. Vendita: un quinto del prezzo.</span></div></div>
+      <div class="item"><div><h3>Carte chiave sbloccate: ${keys.length}/20</h3><span class="mute" style="font-size:14px">Si sbloccano battendo i personaggi della storia; quelle di Leo sono disponibili da subito.</span></div></div></div>`;
+    return;
+  }
+  if (shopTab === 'goals') { $('shopF').innerHTML = ''; $('shopBody').innerHTML = goalsHTML(); return; }
+  filterUI($('shopF'), shopF, drawShop); drawShop();
+}
+function drawShop() {
+  const st = save.story;
+  if (shopTab === 'single') {
+    const ids = applyFilter(ALL_IDS, shopF).filter(buyable);
+    $('shopBody').innerHTML = `<div class="grid">${ids.map(id => `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] || 0 })}<button data-one="${id}" ${st.crystals >= PRICE[CARDS[id].rarity] ? '' : 'disabled'}>Compra · ◆ ${PRICE[CARDS[id].rarity]}</button></div>`).join('') || '<p class="mute">Nessuna carta.</p>'}</div>`;
+  } else {
+    const ids = applyFilter(ALL_IDS, shopF).filter(id => st.coll[id]);
+    const extra = Object.keys(st.coll).reduce((s, id) => s + Math.max(0, st.coll[id] - Math.max(3, reserved(id))) * SELL[CARDS[id].rarity], 0);
+    $('shopBody').innerHTML = `<div class="row" style="margin-bottom:12px"><button class="main" id="sellExtra" ${extra ? '' : 'disabled'}>Vendi tutte le copie oltre la terza · ◆ ${extra}</button><span class="mute" style="font-size:14px">Le copie usate nei mazzi della storia non si possono vendere.</span></div>
+      <div class="grid">${ids.map(id => { const free = st.coll[id] - reserved(id); return `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] })}<button data-sell="${id}" ${free > 0 ? '' : 'disabled'}>${free > 0 ? `Vendi 1 · ◆ ${SELL[CARDS[id].rarity]}` : 'Usata nei mazzi'}</button></div>`; }).join('') || '<p class="mute">Nessuna carta con questi filtri.</p>'}</div>`;
+  }
+}
+$('shopTabs').onclick = e => { const b = e.target.closest('button'); if (b && b.id.startsWith('sh-')) renderShop(b.id.slice(3)); };
+$('shopBody').onclick = async e => {
+  const b = e.target.closest('button'); const st = save.story;
+  if (!b) { const c = e.target.closest('[data-cid]'); if (c) zoom(CARDS[c.dataset.cid]); return; }
+  if (b.dataset.buy) { const p = PACKS[b.dataset.buy]; if (st.crystals >= p.price) { st.crystals -= p.price; grantPacks(1, 0, b.dataset.buy); renderShop(); } }
+  if (b.id === 'shopOpen') openPacks('shop');
+  if (b.dataset.one) { const id = b.dataset.one, p = PRICE[CARDS[id].rarity]; if (st.crystals >= p) { st.crystals -= p; st.coll[id] = (st.coll[id] || 0) + 1; persist(); renderShop(); } }
+  if (b.dataset.sell) { const id = b.dataset.sell; if (st.coll[id] - reserved(id) > 0) { st.coll[id]--; if (!st.coll[id]) delete st.coll[id]; st.crystals += SELL[CARDS[id].rarity]; persist(); renderShop(); } }
+  if (b.id === 'sellExtra') {
+    const plan = Object.keys(st.coll).map(id => [id, Math.max(0, st.coll[id] - Math.max(3, reserved(id)))]).filter(x => x[1]);
+    const tot = plan.reduce((s, [id, n]) => s + n * SELL[CARDS[id].rarity], 0);
+    if (await confirmBox(`Vendere ${plan.reduce((s, x) => s + x[1], 0)} copie oltre la terza per ◆ ${tot}?`, 'Vendi')) { for (const [id, n] of plan) st.coll[id] -= n; st.crystals += tot; persist(); }
+    renderShop();
+  }
+};
+
+// ================= STORIA =================
+const COLOR_DESC = {
+  red: 'Draghi e bestie di fuoco: distruggono gli spiriti con pochi BP.', purple: 'Spettri e non morti: tolgono i core agli avversari.',
+  green: 'Bestie e insetti: core extra ed esaurimento degli avversari.', white: 'Macchine e golem: difese solide e ritorno in mano.',
+  yellow: 'Angeli e fate: pescano carte, potenziano e curano.', blue: 'Abissi e giganti: svuotano il mazzo e indeboliscono.',
+};
+const STARTER_ART = { red: 'r05', purple: 'p05', green: 'g05', white: 'w05', yellow: 'y05', blue: 'b05' };
+function renderStory() {
+  const st = save.story;
+  $('openPacks').style.display = st.packs.length ? '' : 'none';
+  $('openPacks').textContent = `Apri bustine (${st.packs.length})`;
+  if (!st.started) {
+    $('storyBody').innerHTML = `<p style="font-size:17px;max-width:70ch">Un ragazzo trova una carta luminosa nella soffitta del nonno e si risveglia nel mondo di Vael, dove i colori stanno scomparendo. Scegli il colore del tuo primo mazzo: riceverai 40 carte e potrai sbloccarne altre vincendo.</p>
+      <div class="colorpick">${COLS.map(c => `<button style="--c:${COLORS[c].hex}" data-start="${c}">${cardArt(CARDS[STARTER_ART[c]])}<b>${COLORS[c].it} · ${FAMN[c]}</b><span>${COLOR_DESC[c]}</span></button>`).join('')}</div>`;
+    return;
+  }
+  const doneN = st.done.length;
+  $('storyBody').innerHTML = `<p class="mute"><span class="gems">◆ ${save.story.crystals || 0} Cristalli</span> · Mazzo in uso: <b style="color:var(--ink)">${esc(st.decks[st.active]?.name || '—')}</b> · Carte diverse possedute: ${Object.keys(st.coll).length}/${ALL_IDS.length} · Capitoli completati: ${doneN}/10</p>
+    <div class="list">${CHAPTERS.map(ch => {
+      const done = st.done.includes(ch.id), open = ch.id === 1 || st.done.includes(ch.id - 1);
+      const foe = CHARS[ch.foe.replace('2', '')];
+      return `<div class="item ${open ? '' : 'locked'}"><div class="who">${portrait(foe)}<div><span class="mute" style="font-size:13px">Capitolo ${ch.id} · ${esc(ch.place)}</span><h3>${esc(ch.title)}</h3>
+        <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span></div></div>
+        <div class="row">${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Completato</span>' : ''}<button class="${open && !done ? 'main' : ''}" data-ch="${ch.id}" ${open ? '' : 'disabled'}>${done ? 'Rigioca' : 'Gioca'}</button></div></div>`;
+    }).join('')}</div>
+    <div class="row" style="margin-top:16px"><button class="danger" id="resetStory">Ricomincia la storia da capo</button></div>`;
+}
+$('storyBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.start) {
+    const c = b.dataset.start, deck = starterDeck(c), coll = {};
+    deck.forEach(id => coll[id] = (coll[id] || 0) + 1);
+    Object.assign(save.story, { started: true, color: c, done: [], coll, decks: [{ name: `Mazzo iniziale ${COLORS[c].it}`, ids: deck }], active: 0, packs: [] });
+    persist(); renderStory();
+  }
+  if (b.dataset.ch) playChapter(CHAPTERS.find(c => c.id === +b.dataset.ch));
+  if (b.id === 'resetStory' && await confirmBox('Ricominciare la storia? Perdi collezione, mazzi della storia e progressi del torneo.', 'Ricomincia')) {
+    save.story = blankSave().story; save.tour = blankSave().tour; save.beaten = []; persist(); renderStory();
+  }
+};
+function storyDeck() {
+  const d = save.story.decks[save.story.active];
+  if (!d || validate(d.ids, 'story').length) return null;
+  return d.ids;
+}
+async function dialog(ch, lines) {
+  show('dialog');
+  $('scene').innerHTML = `<div class="place">Capitolo ${ch.id} · ${esc(ch.place)}</div><h2>${esc(ch.title)}</h2>`;
+  for (const [who, text] of lines) {
+    const c = CHARS[who], left = who === 'leo' || who === 'mira';
+    const box = $('dbox');
+    box.className = 'dbox' + (left ? '' : ' right');
+    box.innerHTML = `<div class="pt">${portrait(c)}</div><div><div class="sp">${esc(c.name)}</div><div class="tl" id="tl"></div><div class="nx">Clicca o premi Invio per continuare</div></div>`;
+    box.focus();
+    let skip = false, done = false;
+    const advance = new Promise(res => { box.onclick = () => { if (done) res(); else skip = true; }; box.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.onclick(); } }; });
+    const tl = $('tl');
+    for (let i = 1; i <= text.length; i++) { if (skip) { tl.textContent = text; break; } tl.textContent = text.slice(0, i); await sleep(ms(16)); }
+    done = true;
+    await advance;
+  }
+}
+async function playChapter(ch) {
+  const mine = storyDeck();
+  if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
+  await dialog(ch, ch.intro);
+  const foe = CHARS[ch.foe.replace('2', '')];
+  const firstTime = !save.story.done.includes(ch.id);
+  const win = await startGame({ mine, foe: RIVAL_DECKS[ch.foe](), foeName: foe.name, level: ch.diff, rules: ch.rules, mode: 'story', deckName: (save.story.decks[save.story.active] || {}).name, bonus: firstTime ? (ch.reward === 'X' ? 300 : 150) : 0, bonusLabel: 'Primo completamento del capitolo' });
+  if (win == null) return show('story');
+  if (win) {
+    const first = !save.story.done.includes(ch.id);
+    if (first) save.story.done.push(ch.id);
+    if (!save.beaten.includes(ch.foe)) save.beaten.push(ch.foe);
+    grantPacks(first ? (ch.reward === 'X' ? 2 : 1) : 1, first && ch.reward === 'X' ? 1 : 0);
+    persist();
+    await dialog(ch, ch.outro);
+    await openPacks('story');
+  } else {
+    await dialog(ch, [[ch.foe.replace('2', ''), 'Non è bastato. Torna quando sarai più forte!'], ['mira', 'Ripensa al mazzo e riprova: possiamo farcela.']]);
+    show('story');
+  }
+}
+
+// ================= TORNEO =================
+function renderTour() {
+  const t = save.tour;
+  if (!save.story.started) { $('tourBody').innerHTML = `<div class="item"><span>Il torneo usa il mazzo e la collezione della storia. Scegli prima il colore iniziale.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
+  $('tourBody').innerHTML = `<p class="mute">Vittorie totali: ${t.wins}. Ogni vittoria dà una bustina; il campione finale dà una X-Rara. Se perdi, puoi ritentare la stessa tappa.</p>
+    <div class="list">${TOURNAMENT.map((s, i) => `<div class="item ${i > t.stage ? 'locked' : ''}"><div><span class="mute" style="font-size:13px">Tappa ${i + 1}</span><h3>${esc(s.name)}</h3>
+      <span class="row mute" style="font-size:14px"><span class="dots6">${s.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span>${FAMN[s.colors[0]]} e ${FAMN[s.colors[1]]} · ${DIFF_IT[s.diff]}${s.rules ? ` · ${s.rules.life} vite` : ''}</span></div>
+      <div class="row">${i < t.stage ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Superata</span>' : ''}${i === t.stage ? `<button class="main" data-st="${i}">Combatti</button>` : ''}</div></div>`).join('')}</div>
+    ${t.stage >= TOURNAMENT.length ? `<div class="item" style="margin-top:12px"><b>Sei il campione di Vael!</b><button class="main" id="tourReset">Ricomincia il torneo</button></div>` : ''}`;
+}
+$('tourBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'tourReset') { save.tour.stage = 0; persist(); renderTour(); return; }
+  if (b.dataset.st == null) return;
+  const s = TOURNAMENT[+b.dataset.st], mine = storyDeck();
+  if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
+  const champ = +b.dataset.st === TOURNAMENT.length - 1;
+  const win = await startGame({ mine, foe: presetDeck(s.colors), foeName: s.name, level: s.diff, rules: s.rules, mode: 'tour', deckName: (save.story.decks[save.story.active] || {}).name, bonus: champ ? 500 : 0, bonusLabel: 'Campione del torneo' });
+  if (win == null) return show('tour');
+  if (win) { save.tour.stage++; save.tour.wins++; grantPacks(1, s.reward === 'X' ? 1 : 0); persist(); await openPacks('tour'); }
+  else show('tour');
+};
+
+// ================= SALVATAGGIO SU FILE =================
+// Esporta tutto il salvataggio in un file .json e lo reimporta (copia di sicurezza o passaggio a un altro dispositivo).
+function exportSave() {
+  const json = JSON.stringify({ game: 'arena-degli-spiriti', version: GAME_VERSION, at: new Date().toISOString(), save }, null, 1);
+  const name = `arena-salvataggio-${new Date().toISOString().slice(0, 10)}.json`;
+  const blob = new Blob([json], { type: 'application/json' }), file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+  // su iPad il foglio di condivisione permette «Salva in File»; altrove si scarica il file
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name }).catch(() => {});
+  const url = URL.createObjectURL(blob), aEl = document.createElement('a'); aEl.href = url; aEl.download = name; document.body.appendChild(aEl); aEl.click(); aEl.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function importSaveFile(file) {
+  return new Promise(res => { const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); const s = o && o.game === 'arena-degli-spiriti' ? o.save : o; if (!s || typeof s !== 'object' || !s.story) throw 0; res(s); } catch (e) { res(null); } }; r.onerror = () => res(null); r.readAsText(file); });
+}
+async function saveMenu() {
+  const st = save.story, n = (save.games || []).length;
+  await modal(`<h2>Salvataggio</h2><p class="mute">Il gioco salva da solo su questo dispositivo. Qui puoi farne una copia su file o caricarne una.</p>
+    <div class="list">
+      <div class="item"><div><b>Esporta salvataggio</b><div class="mute" style="font-size:13px">Storia ${st.started ? `iniziata (${st.done.length} capitoli), ${Object.keys(st.coll).length} carte diverse, ${st.crystals || 0} cristalli` : 'non iniziata'} · ${save.free.decks.length} mazzi liberi · ${n} partite registrate. Su iPad scegli «Salva in File».</div></div><button class="main" id="svExp">Esporta</button></div>
+      <div class="item"><div><b>Importa salvataggio</b><div class="mute" style="font-size:13px">Sostituisce i progressi attuali con quelli del file. Prima viene scaricata una copia di quelli attuali.</div></div><button id="svImp">Importa</button><input type="file" id="svFile" accept="application/json,.json" hidden></div>
+    </div><p class="mute" style="font-size:12px">Versione del gioco ${GAME_VERSION}</p><div class="row"><button id="mNo">Chiudi</button></div>`,
+    (box, close) => {
+      $('mNo').onclick = () => close();
+      $('svExp').onclick = () => exportSave();
+      $('svImp').onclick = () => $('svFile').click();
+      $('svFile').onchange = async () => {
+        const f = $('svFile').files[0]; if (!f) return;
+        const s = await importSaveFile(f);
+        if (!s) { toast('Il file non è un salvataggio di Arena degli Spiriti.'); return; }
+        close();
+        if (!(await confirmBox(`Caricare il salvataggio «${f.name}»? I progressi attuali verranno sostituiti (ne scarico prima una copia).`, 'Carica'))) return;
+        exportSave();
+        save = mergeSave(s); persist(); toast('Salvataggio caricato.'); show('home');
+      };
+    });
+}
+
+// ================= MODALITÀ SVILUPPATORE =================
+// Nascosta: 5 tocchi sul titolo entro 3 secondi, poi il codice. Prima di attivarla si salva una copia dei progressi.
+const DEV_CODE = 'PALLE';
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.classList.add('out'), 2200); setTimeout(() => d.remove(), 2700); }
+{ let taps = [];
+  $('gameTitle').addEventListener('click', () => { const now = Date.now(); taps = [...taps.filter(t => now - t < 3000), now]; if (taps.length >= 5) { taps = []; devOpen(); } });
+}
+async function devOpen() {
+  if (!save.devOk) {
+    const ok = await modal(`<h2>Codice sviluppatore</h2><p class="mute">Inserisci il codice per sbloccare le opzioni.</p><input id="devCode" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font-size:18px;padding:8px 10px;width:100%;max-width:280px"><p class="warn" id="devErr" style="display:none">Codice errato.</p><div class="row" style="margin-top:12px"><button class="main" id="mYes">Sblocca</button><button id="mNo">Annulla</button></div>`,
+      (box, close) => { const go = () => { if ($('devCode').value.trim().toUpperCase() === DEV_CODE) close(true); else $('devErr').style.display = ''; };
+        $('mYes').onclick = go; $('devCode').onkeydown = e => { if (e.key === 'Enter') go(); }; $('mNo').onclick = () => close(false); setTimeout(() => $('devCode').focus(), 50); });
+    if (!ok) return;
+    save.devOk = true; persist();
+  }
+  const bk = save.devBackup;
+  await modal(`<h2>Opzioni sviluppatore</h2>
+    <div class="list">
+      <div class="item"><div><b>Sblocca tutto</b><div class="mute" style="font-size:13px">Storia finita (tutti i capitoli e i personaggi battuti), 3 copie di tutte le carte, cristalli al massimo (999.999). Prima viene salvata una copia dei progressi attuali.</div></div><button class="main" id="devAll">Sblocca</button></div>
+      <div class="item"><div><b>Ripristina i progressi</b><div class="mute" style="font-size:13px">${bk ? `Torna ai progressi salvati il ${esc(bk.date)}.` : 'Nessuna copia salvata.'}</div></div><button id="devBack" ${bk ? '' : 'disabled'}>Ripristina</button></div>
+      <div class="item"><div><b>Nascondi le opzioni</b><div class="mute" style="font-size:13px">Alla prossima apertura servirà di nuovo il codice.</div></div><button id="devLock">Blocca</button></div>
+    </div><div class="row" style="margin-top:12px"><button id="mNo">Chiudi</button></div>`,
+    (box, close) => {
+      $('mNo').onclick = () => close();
+      $('devAll').onclick = () => { devUnlockAll(); close(); };
+      $('devBack').onclick = () => { devRestore(); close(); };
+      $('devLock').onclick = () => { save.devOk = false; persist(); close(); };
+    });
+  refreshCurrent();
+}
+function devUnlockAll() {
+  if (!save.devBackup) save.devBackup = { date: new Date().toLocaleString('it-IT'), story: JSON.parse(JSON.stringify(save.story)), beaten: [...save.beaten], tour: { ...save.tour }, stats: JSON.parse(JSON.stringify(save.stats)) };
+  const st = save.story;
+  if (!st.started) { const c = 'red', deck = starterDeck(c); Object.assign(st, { started: true, color: c, decks: [{ name: `Mazzo iniziale ${COLORS[c].it}`, ids: deck }], active: 0, packs: [] }); }
+  st.done = CHAPTERS.map(ch => ch.id);
+  for (const id of Object.keys(CARDS)) st.coll[id] = Math.max(3, st.coll[id] || 0);
+  st.crystals = 999999;
+  save.beaten = [...new Set([...save.beaten, ...Object.keys(RIVAL_DECKS)])];
+  persist(); toast('Modalità sviluppatore: tutto sbloccato.');
+}
+function devRestore() {
+  const b = save.devBackup; if (!b) return;
+  save.story = b.story; save.beaten = b.beaten; save.tour = b.tour; save.stats = b.stats; save.devBackup = null;
+  persist(); toast('Progressi ripristinati.');
+}
+
+// ================= STATISTICHE =================
+const MODE_IT = { story: 'Storia', tour: 'Torneo delle Sei Terre', cup: 'Coppa', free: 'Sfida libera', daily: 'Sfida del giorno', draft: 'Draft', puzzle: 'Enigmi', tutorial: 'Tutorial' };
+function recordGame(win, cfg) {
+  if (!G || cfg.mode === 'puzzle' || cfg.mode === 'tutorial') return;
+  const cols = deckColors(cfg.mine);
+  save.games = save.games || [];
+  save.games.push({ d: new Date().toISOString().slice(0, 10), m: cfg.mode || 'free', deck: cfg.deckName || cols.map(c => COLORS[c].it).join('/'), cols, foe: cfg.foeName, lv: cfg.level, w: win ? 1 : 0, t: G.turn, f: G.first === HUMAN ? 1 : 0, life: G.P(HUMAN).life, p: [...new Set(playedIds)] });
+  if (save.games.length > 300) save.games = save.games.slice(-300);
+  persist();
+}
+function renderStats() {
+  const gs = save.games || [], el = $('statsBody');
+  if (!gs.length) { el.innerHTML = '<p class="mute">Ancora nessuna partita registrata: le statistiche compaiono dopo la prima partita (gli enigmi e il tutorial non contano).</p>'; return; }
+  const pct = (w, n) => n ? Math.round(100 * w / n) + '%' : '—';
+  const group = (key, label, minN = 1) => { const m = {}; for (const g of gs) { const k = key(g); if (k == null) continue; (m[k] = m[k] || { n: 0, w: 0, t: 0 }); m[k].n++; m[k].w += g.w; m[k].t += g.t; }
+    const rows = Object.entries(m).filter(([, v]) => v.n >= minN).sort((x, y) => y[1].n - x[1].n);
+    if (!rows.length) return '';
+    return `<h3>${label}</h3><table class="stt"><tr><th></th><th>Partite</th><th>Vittorie</th><th>Turni medi</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.n}</td><td><span class="bar" style="--p:${Math.round(100 * v.w / v.n)}%"></span>${pct(v.w, v.n)}</td><td>${(v.t / v.n).toFixed(1)}</td></tr>`).join('')}</table>`; };
+  const W = gs.reduce((s, g) => s + g.w, 0), first = gs.filter(g => g.f), second = gs.filter(g => !g.f);
+  // carte giocate: quante partite e con quale percentuale di vittoria
+  const cm = {}; for (const g of gs) for (const id of g.p || []) { if (!CARDS[id]) continue; (cm[id] = cm[id] || { n: 0, w: 0 }); cm[id].n++; cm[id].w += g.w; }
+  const cards = Object.entries(cm).filter(([, v]) => v.n >= 3).sort((x, y) => y[1].n - x[1].n).slice(0, 15);
+  el.innerHTML = `<div class="statgrid">
+      <div class="kpi"><b>${gs.length}</b><span>partite</span></div><div class="kpi"><b>${pct(W, gs.length)}</b><span>vittorie</span></div>
+      <div class="kpi"><b>${pct(first.reduce((s, g) => s + g.w, 0), first.length)}</b><span>quando inizi (${first.length})</span></div><div class="kpi"><b>${pct(second.reduce((s, g) => s + g.w, 0), second.length)}</b><span>quando giochi per secondo (${second.length})</span></div>
+      <div class="kpi"><b>${(gs.reduce((s, g) => s + g.t, 0) / gs.length).toFixed(1)}</b><span>turni medi</span></div></div>
+    ${group(g => MODE_IT[g.m] || g.m, 'Per modalità')}${group(g => DIFF_IT[g.lv] || g.lv, 'Per difficoltà')}${group(g => g.deck, 'Per mazzo')}${group(g => g.foe, 'Per avversario', 2)}
+    ${cards.length ? `<h3>Carte che giochi di più</h3><table class="stt"><tr><th></th><th>Partite</th><th>Vittorie</th></tr>${cards.map(([id, v]) => `<tr><td><span class="cardlink" data-cid="${id}">${esc(CARDS[id].name)}</span></td><td>${v.n}</td><td><span class="bar" style="--p:${Math.round(100 * v.w / v.n)}%"></span>${pct(v.w, v.n)}</td></tr>`).join('')}</table>` : ''}
+    <p class="mute" style="font-size:13px">Sono tenute le ultime 300 partite (enigmi e tutorial esclusi). Le partite abbandonate non sono registrate.</p>
+    <div class="row"><button class="ghost" id="statsReset">Azzera le statistiche</button></div>`;
+}
+$('statsBody').onclick = async e => {
+  const c = e.target.closest('.cardlink'); if (c) return zoom(CARDS[c.dataset.cid]);
+  if (e.target.id === 'statsReset' && await confirmBox('Azzerare tutte le statistiche delle partite?', 'Azzera')) { save.games = []; persist(); renderStats(); }
+};
+
+// ================= TUTORIAL =================
+function tutorialTip() {
+  if (!tutOn || !G || G.winner != null) return '';
+  const me = G.P(HUMAN), mine = G.active === HUMAN;
+  if (G.flashWindow === HUMAN) return 'Finestra Flash: durante una battaglia puoi usare le magie con [Flash] (pulsante «Flash» sulla carta). Se non ti servono, premi «Continua».';
+  if (!mine) return "È il turno dell'avversario. Se attacca, potrai scegliere se bloccare con uno spirito pronto: vince il BP più alto, a parità si distruggono entrambi. Se non blocchi perdi vite.";
+  if (G.phase === 'main') {
+    const sp = G.spirits(HUMAN);
+    if (!sp.length) return 'Evoca uno spirito: tocca «Evoca» sotto una carta in mano. Si paga con i core della Riserva (in alto a sinistra); i simboli dei colori che hai in campo riducono il costo.';
+    const canLv = sp.some(c => { const lv = c.def.levels, l = G.level(c); return lv && l < lv.length && lv[l].core - c.cores <= me.reserve; });
+    if (me.reserve > 0 && canLv) return 'Hai core in Riserva: con «+◆» li metti su uno spirito. Più core = livello più alto, più BP e abilità che si attivano (le icone spente diventano accese).';
+    if (me.hand.some(c => G.canPlay(HUMAN, c))) return 'Puoi ancora giocare carte dalla mano. Le magie si usano con «Usa». Quando hai finito, premi «Fase d\'attacco».';
+    return 'Hai finito la fase principale: premi «Fase d\'attacco».';
+  }
+  if (G.phase === 'attack') {
+    if (G.turn === 1) return 'Nel primo turno della partita non si attacca: premi «Fine turno».';
+    if (G.spirits(HUMAN).some(c => G.canAttack(HUMAN, c))) return "Premi «Attacca» sotto uno spirito: l'avversario può bloccare. Se non blocca perde 1 vita per ogni simbolo dello spirito. Togli tutte le vite per vincere!";
+    return 'Nessuno spirito può più attaccare: premi «Fine turno».';
+  }
+  return '';
+}
+async function startTutorial() {
+  const intro = [
+    ['Benvenuto nell\'Arena', 'In questa partita guidata impari le basi. Vince chi toglie tutte le vite all\'avversario (o se l\'avversario non può più pescare).'],
+    ['I core', 'I core (◆) sono la tua risorsa: con quelli della Riserva paghi le carte e alzi il livello degli spiriti. Ogni turno ne ricevi uno in più e quelli spesi tornano.'],
+    ['Il turno', 'Ogni turno: pesca, fase principale (giochi carte e sposti core), fase d\'attacco. Durante le battaglie si aprono le finestre Flash.'],
+    ['Pronto?', 'Giochi con un mazzo rosso contro un avversario facile. Segui i suggerimenti in basso: puoi abbandonare quando vuoi.'],
+  ];
+  for (let i = 0; i < intro.length; i++) {
+    const ok = await modal(`<h2>${intro[i][0]}</h2><p>${intro[i][1]}</p><p class="mute">${i + 1} / ${intro.length}</p><div class="row"><button class="main" id="mYes">${i < intro.length - 1 ? 'Avanti' : 'Inizia la partita'}</button><button id="mNo">Esci</button></div>`,
+      (box, close) => { $('mYes').onclick = () => close(true); $('mNo').onclick = () => close(false); $('mYes').focus(); });
+    if (!ok) return;
+  }
+  const win = await startGame({ mine: starterDeck('red'), foe: starterDeck('green'), foeName: 'Allenatore Bram', level: 'easy', tutorial: true, noReward: true, mode: 'tutorial' });
+  if (win != null) { if (!save.tutDone) { save.tutDone = true; persist(); } }
+  show('home');
+}
+
+// ================= ENIGMI =================
+function renderPuz() {
+  const done = save.puz || [];
+  $('puzBody').innerHTML = `<p class="mute">Ogni enigma è una posizione già pronta: devi togliere tutte le vite all'avversario <b>in questo turno</b>. Premi al primo completamento: 60 cristalli, e una Bustina ogni 3 enigmi risolti${save.story.started ? '' : ' (i premi arrivano quando avrai iniziato la storia)'}. Risolti: ${done.length}/${PUZZLES.length}.</p>
+    <div class="list">${PUZZLES.map(z => `<div class="item"><div><span class="mute" style="font-size:13px">Enigma ${z.id} · ${'★'.repeat(z.diff)}${'☆'.repeat(5 - z.diff)}</span><h3>${esc(z.name)}</h3><span class="mute" style="font-size:13px">Vite avversarie: ${z.foe.life} · Riserva: ${z.me.reserve} core</span></div>
+      <div class="row">${done.includes(z.id) ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Risolto</span>' : ''}<button class="main" data-puz="${z.id}">${done.includes(z.id) ? 'Rigioca' : 'Gioca'}</button></div></div>`).join('')}</div>`;
+}
+$('tutGo').onclick = () => startTutorial();
+$('saveGo').onclick = () => saveMenu();
+$('puzBody').onclick = async e => {
+  const b = e.target.closest('[data-puz]'); if (!b) return;
+  const z = PUZZLES.find(x => x.id === +b.dataset.puz);
+  const go = await modal(`<h2>Enigma ${z.id}: ${esc(z.name)}</h2><p>Togli all'avversario le sue ${z.foe.life} vite in questo turno.</p><p class="mute">Suggerimento: ${esc(z.hint)}</p><div class="row"><button class="main" id="mYes">Inizia</button><button id="mNo">Annulla</button></div>`,
+    (box, close) => { $('mYes').onclick = () => close(true); $('mNo').onclick = () => close(false); $('mYes').focus(); });
+  if (!go) return;
+  const win = await startGame({ mine: [], foe: [], foeName: 'Enigma', level: 'normal', puzzle: z, noReward: true, mode: 'puzzle',
+    onEnd: w => { const out = []; if (!w) return out; save.puz = save.puz || [];
+      if (!save.puz.includes(z.id)) { save.puz.push(z.id); if (earn(60)) out.push('Primo completamento: +60'); if (save.story.started && save.puz.length % 3 === 0) { grantPacks(1); out.push(`${save.puz.length} enigmi risolti: una Bustina in regalo`); } persist(); }
+      return out; } });
+  if (win && save.story.packs.length) await openPacks('puz'); else show('puz');
+};
+
+// ================= SFIDA DEL GIORNO =================
+const DAILY_RULES = [
+  { name: 'Battaglia breve', desc: 'Si parte con 6 vite a testa.', rules: { life: 6 } },
+  { name: 'Riserva ricca', desc: 'Si parte con 6 core in Riserva.', rules: { reserve: 6 } },
+  { name: 'Mano piena', desc: 'Si parte con 6 carte in mano.', rules: { hand: 6 } },
+  { name: 'Assedio lungo', desc: 'Si parte con 10 vite a testa.', rules: { life: 10 } },
+  { name: 'Pochi core', desc: 'Si parte con 3 core in Riserva.', rules: { reserve: 3 } },
+  { name: 'Tutto o niente', desc: '5 vite e 6 core in Riserva.', rules: { life: 5, reserve: 6 } },
+];
+const today = () => new Date().toISOString().slice(0, 10);
+function dailyOf(date) {
+  let h = 7; for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
+  const k = COMPETITIVE[h % COMPETITIVE.length], r = DAILY_RULES[(h >>> 8) % DAILY_RULES.length], name = CUP_NAMES[(h >>> 4) % CUP_NAMES.length];
+  return { k, r, name: `${name}, sfidante del giorno` };
+}
+function renderDaily() {
+  const d = dailyOf(today()), done = save.dailyDone === today();
+  const ch = cupChoices('free').concat(save.story.started ? cupOwnDecks('story').map(x => ({ key: 's' + x.i, name: x.d.name + ' (storia)', ids: () => [...x.d.ids] })) : []);
+  $('dailyBody').innerHTML = `<div class="item"><div><span class="mute" style="font-size:13px">${today()} · Difficile</span><h3>${esc(d.name)}</h3><span class="mute">Mazzo: ${esc(d.k.name)} · Regola: <b>${esc(d.r.name)}</b> (${esc(d.r.desc)})</span></div>
+    <div>${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Premio di oggi già vinto</span>' : '<span class="pill">Premio: 150 cristalli e una Bustina</span>'}</div></div>
+    <div class="row" style="margin-top:12px"><label class="f">Il tuo mazzo <select id="dMine">${ch.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('')}</select></label><button class="main" id="dGo">Sfida</button></div>
+    <p class="mute" style="font-size:13px">La sfida cambia ogni giorno. Puoi rigiocarla quante volte vuoi, ma il premio si vince una volta al giorno${save.story.started ? '' : ' (serve aver iniziato la storia)'}.</p>`;
+  $('dGo').onclick = async () => {
+    const key = $('dMine').value, c = ch.find(x => x.key === key); if (!c) return;
+    await startGame({ mine: c.ids(), foe: competitiveDeck(d.k.id), foeName: d.name, level: 'hard', rules: d.r.rules, noReward: true, mode: 'daily', deckName: c.name,
+      onEnd: w => { if (!w || save.dailyDone === today() || !save.story.started) return []; save.dailyDone = today(); earn(150); grantPacks(1); persist(); return ['Sfida del giorno: +150 e una Bustina']; } });
+    if (save.story.packs.length && save.dailyDone === today()) await openPacks('daily'); else show('daily');
+  };
+}
+
+// ================= DRAFT =================
+const DRAFT_COST = 300, DRAFT_MIN = 20;
+function draftAutoDeck(pool) {
+  const ids = [...pool].sort((x, y) => (CARD_RATING[y] || .5) - (CARD_RATING[x] || .5));
+  // si tengono i 2 colori più presenti tra le carte migliori, poi le carte migliori di quei colori
+  const cnt = {}; ids.slice(0, 18).forEach(id => (CARDS[id].colors || [CARDS[id].color]).forEach(c => cnt[c] = (cnt[c] || 0) + 1));
+  const cols = Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]);
+  const inC = id => (CARDS[id].colors || [CARDS[id].color]).some(c => cols.includes(c));
+  let deck = ids.filter(inC); if (deck.length < 22) deck = deck.concat(ids.filter(id => !inC(id))).slice(0, 22);
+  return deck.slice(0, Math.max(DRAFT_MIN, Math.min(26, deck.length)));
+}
+function renderDraft() {
+  const d = save.draft, body = $('draftBody'), st = save.story;
+  if (!st.started) { body.innerHTML = `<div class="item"><span>Le carte del draft finiscono nella collezione della storia: inizia prima la storia.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
+  if (!d) {
+    const free = save.draftFree !== today();
+    body.innerHTML = `<p class="mute">Apri 6 bustine, costruisci un mazzo di almeno ${DRAFT_MIN} carte con quello che trovi e affronta 3 avversari che hanno fatto lo stesso. Tutte le carte aperte restano nella tua collezione. Premi: 50 cristalli per vittoria, e con 3 vittorie su 3 un Pacchetto Argento.</p>
+      <div class="item"><div><b>${free ? 'Il draft di oggi è gratis' : `Ingresso: ${DRAFT_COST} cristalli`}</b><div class="mute" style="font-size:13px">${free ? 'Il prossimo, fino a domani, costerà ' + DRAFT_COST + ' cristalli.' : 'Domani il primo draft torna gratis. Hai ' + (st.crystals || 0) + ' cristalli.'}</div></div>
+      <button class="main" id="drStart" ${free || (st.crystals || 0) >= DRAFT_COST ? '' : 'disabled'}>Inizia il draft</button></div>`;
+    return;
+  }
+  if (d.stage === 'build') {
+    const inDeck = id => d.deck.filter(x => x === id).length, uniq = [...new Set(d.pool)].sort((x, y) => CARDS[x].color.localeCompare(CARDS[y].color) || CARDS[x].cost - CARDS[y].cost);
+    body.innerHTML = `<p>Scegli le carte del mazzo: tocca una carta per aggiungerla o toglierla. Nel mazzo: <b>${d.deck.length}</b> (minimo ${DRAFT_MIN}).</p>
+      <div class="row"><button id="drAuto">Scegli per me</button><button id="drClear">Svuota</button><button class="main" id="drGo" ${d.deck.length >= DRAFT_MIN ? '' : 'disabled'}>Conferma il mazzo</button></div>
+      <div class="grid drgrid">${uniq.map(id => { const n = d.pool.filter(x => x === id).length, k = inDeck(id); return `<div class="drc ${k ? 'in' : ''}" data-dr="${id}">${fullCard(CARDS[id], { count: n > 1 ? n : undefined })}<span class="drn">${k ? `Nel mazzo: ${k}/${n}` : 'Fuori'}</span></div>`; }).join('')}</div>`;
+    return;
+  }
+  // fase degli incontri
+  const next = d.round < 3 ? d.opps[d.round] : null;
+  body.innerHTML = `<p class="mute">Il tuo mazzo: ${d.deck.length} carte · ${deckColors(d.deck).map(c => COLORS[c].it).join(', ')} · Vittorie: <b>${d.wins}</b> su ${d.round}</p>
+    <div class="list">${d.opps.map((o, i) => `<div class="item ${i === d.round ? 'mine' : ''}"><div><span class="mute" style="font-size:13px">Incontro ${i + 1}</span><h3>${esc(o.name)}</h3><span class="mute" style="font-size:13px">${deckColors(o.deck).map(c => COLORS[c].it).join(', ')}</span></div>
+      <div>${d.res[i] != null ? `<span class="pill" style="${d.res[i] ? 'color:var(--ok);border-color:var(--ok)' : ''}">${d.res[i] ? 'Vinto' : 'Perso'}</span>` : i === d.round ? '<button class="main" id="drPlay">Gioca</button>' : ''}</div></div>`).join('')}</div>
+    ${next ? '' : `<div class="item" style="margin-top:12px"><b>Draft concluso: ${d.wins} vittori${d.wins === 1 ? 'a' : 'e'} su 3.</b><button class="main" id="drEnd">Chiudi il draft</button></div>`}
+    <div class="row" style="margin-top:10px"><button id="drView">Guarda il tuo mazzo</button>${next ? '<button class="ghost" id="drQuit">Abbandona il draft</button>' : ''}</div>`;
+}
+$('draftBody').onclick = async e => {
+  const st = save.story, d = save.draft, t = e.target;
+  const card = t.closest('[data-dr]');
+  if (card && d && d.stage === 'build') { const id = card.dataset.dr, n = d.pool.filter(x => x === id).length, k = d.deck.filter(x => x === id).length;
+    if (k < n) d.deck.push(id); else d.deck = d.deck.filter(x => x !== id); persist(); renderDraft(); return; }
+  const b = t.closest('button'); if (!b) return;
+  if (b.id === 'drStart') {
+    const free = save.draftFree !== today();
+    if (!free) { if ((st.crystals || 0) < DRAFT_COST) return; st.crystals -= DRAFT_COST; } else save.draftFree = today();
+    const pool = []; for (let i = 0; i < 6; i++) pool.push(...rollPack('N'));
+    pool.forEach(id => st.coll[id] = (st.coll[id] || 0) + 1);
+    const names = cupShuffle([...CUP_NAMES]);
+    const opps = [0, 1, 2].map(i => { const p = []; for (let k = 0; k < 6; k++) p.push(...rollPack0('N')); return { name: names[i], deck: draftAutoDeck(p) }; });
+    save.draft = { stage: 'build', pool, deck: [], opps, round: 0, wins: 0, res: [] }; persist();
+    await modal(`<h2>Le tue 30 carte</h2><p class="mute">Sono già nella tua collezione. Ora costruisci il mazzo.</p><div class="grid gygrid">${pool.map(id => fullCard(CARDS[id])).join('')}</div><div class="row" style="margin-top:12px"><button class="main" id="mYes">Costruisci il mazzo</button></div>`, (box, close) => { $('mYes').onclick = () => close(); });
+    renderDraft(); return;
+  }
+  if (b.id === 'drAuto') { d.deck = draftAutoDeck(d.pool); persist(); renderDraft(); return; }
+  if (b.id === 'drClear') { d.deck = []; persist(); renderDraft(); return; }
+  if (b.id === 'drGo') { if (d.deck.length >= DRAFT_MIN) { d.stage = 'play'; persist(); renderDraft(); } return; }
+  if (b.id === 'drView') return viewDeck({ name: 'Mazzo del draft', colors: deckColors(d.deck), ids: d.deck });
+  if (b.id === 'drQuit') { if (await confirmBox('Abbandonare il draft? Le carte restano nella collezione, gli incontri non giocati sono persi.', 'Abbandona')) { save.draft = null; persist(); renderDraft(); } return; }
+  if (b.id === 'drEnd') { const w = d.wins; save.draft = null; persist(); if (w === 3) { await openPacks('draft'); } renderDraft(); return; }
+  if (b.id === 'drPlay') {
+    const o = d.opps[d.round];
+    const win = await startGame({ mine: [...d.deck], foe: o.deck, foeName: o.name, level: 'normal', noReward: true, mode: 'draft', deckName: 'Mazzo del draft',
+      onEnd: w => { const out = []; if (w) { earn(50); out.push('Vittoria nel draft: +50'); } return out; } });
+    if (win == null) { show('draft'); return; }
+    d.res[d.round] = win ? 1 : 0; if (win) d.wins++; d.round++;
+    if (d.round === 3 && d.wins === 3) { grantPacks(1, 0, 'S'); }
+    persist(); show('draft');
+  }
+};
+
+// ================= COPPA A ELIMINAZIONE =================
+// Tabellone da 8 o 16. Al meglio di 3: ognuno ha 3 mazzi e in ogni partita ne usa uno diverso. Partita secca: un mazzo.
+const CUP_NAMES = ['Lysa', 'Doran', 'Ilia', 'Feno', 'Marek', 'Saya', 'Teodor', 'Vesna', 'Kiro', 'Nalo', 'Aris', 'Brina', 'Orsola', 'Tarek', 'Ylva', 'Cassio', 'Mirto', 'Elan', 'Runa', 'Gaspar'];
+const CUP_ROUND = n => n === 2 ? 'Finale' : n === 4 ? 'Semifinali' : n === 8 ? 'Quarti di finale' : 'Ottavi di finale';
+const cupShuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let cupForm = { src: 'free', size: 8, bo: 3, diff: 'normal', comp: true, chars: true, mine: true };
+function cupOwnDecks(src) {
+  const list = src === 'story' ? save.story.decks : save.free.decks;
+  return list.map((d, i) => ({ d, i })).filter(x => !validate(x.d.ids, src).length);
+}
+// i mazzi tra cui scegliere: i tuoi (storia o liberi); per i liberi anche i mazzi pronti
+function cupChoices(src) {
+  const own = cupOwnDecks(src).map(x => ({ key: 'o' + x.i, name: x.d.name, ids: () => [...x.d.ids], colors: deckColors(x.d.ids) }));
+  if (src === 'story') return own;
+  return [...own, ...COMPETITIVE.map(k => ({ key: 'k' + k.id, name: k.name + ' (pronto)', ids: () => competitiveDeck(k.id), colors: k.colors }))];
+}
+const compSharing = (colors, n, avoid = []) => cupShuffle(COMPETITIVE.filter(k => k.colors.some(c => colors.includes(c)) && !avoid.includes(k.id))).slice(0, n);
+function cupEntrants(f, myKeys) {
+  const need = f.size - 1, out = [], names = cupShuffle([...CUP_NAMES]);
+  const nDecks = f.bo === 3 ? 3 : 1;
+  const add = (name, kind, decks, deckNames) => out.push({ name, kind, decks, deckNames, colors: [...new Set(decks.flatMap(ids => deckColors(ids)))].slice(0, 3) });
+  const pools = [];
+  if (f.chars) for (const k of save.beaten.filter(k => RIVAL_DECKS[k] && !k.endsWith('2') && CHARS[k])) pools.push(() => {
+    const main = RIVAL_DECKS[k](), cols = deckColors(main), extra = compSharing(cols, nDecks - 1);
+    add(CHARS[k].name, 'Personaggio', [main, ...extra.map(e => competitiveDeck(e.id))], ['Mazzo di ' + CHARS[k].name, ...extra.map(e => e.name)]);
+  });
+  if (f.mine) for (const x of cupOwnDecks(f.src)) if (!myKeys.includes('o' + x.i)) pools.push(() => {
+    const cols = deckColors(x.d.ids), extra = compSharing(cols, nDecks - 1);
+    add(`IA con «${x.d.name}»`, 'Tuo mazzo', [[...x.d.ids], ...extra.map(e => competitiveDeck(e.id))], [x.d.name, ...extra.map(e => e.name)]);
+  });
+  const compN = () => {
+    const k = COMPETITIVE[Math.floor(Math.random() * COMPETITIVE.length)], extra = compSharing(k.colors, nDecks - 1, [k.id]);
+    add(names.pop() || 'Sfidante', 'Competitivo', [competitiveDeck(k.id), ...extra.map(e => competitiveDeck(e.id))], [k.name, ...extra.map(e => e.name)]);
+  };
+  cupShuffle(pools);
+  // metà circa dai personaggi e dai tuoi mazzi, il resto competitivi (o tutto ciò che è disponibile)
+  const special = f.comp ? Math.min(pools.length, Math.ceil(need / 2)) : Math.min(pools.length, need);
+  for (let i = 0; i < special; i++) pools[i]();
+  while (out.length < need && f.comp) compN();
+  for (let i = special; out.length < need && i < pools.length; i++) pools[i]();
+  while (out.length < need) compN(); // riempimento se le fonti scelte non bastano
+  return out;
+}
+function cupStart(f, myPicks) {
+  const ch = cupChoices(f.src), myDecks = myPicks.map(k => ch.find(c => c.key === k));
+  const me = { name: 'Tu', kind: 'Tu', me: true, decks: myDecks.map(c => c.ids()), deckNames: myDecks.map(c => c.name), colors: [...new Set(myDecks.flatMap(c => c.colors))].slice(0, 3) };
+  const players = [me, ...cupEntrants(f, myPicks)];
+  const order = [0, ...cupShuffle(players.slice(1).map((_, i) => i + 1))];
+  // il giocatore umano finisce in una posizione a caso del tabellone
+  const seat = Math.floor(Math.random() * f.size); [order[0], order[seat]] = [order[seat], order[0]];
+  const first = []; for (let i = 0; i < f.size; i += 2) first.push({ a: order[i], b: order[i + 1], w: [0, 0], used: [[], []], winner: null });
+  save.cup = { ...f, players, rounds: [first], date: new Date().toISOString().slice(0, 10), out: null };
+  persist();
+}
+function cupMyMatch() { const c = save.cup, r = c.rounds[c.rounds.length - 1]; return r.find(m => m.winner == null && (c.players[m.a].me || c.players[m.b].me)); }
+const cupNeed = c => c.bo === 3 ? 2 : 1;
+// un incontro tra due IA, simulato senza animazioni
+async function cupSimMatch(c, m) {
+  const A = c.players[m.a], B = c.players[m.b];
+  for (let g = 0; m.winner == null && g < 3; g++) {
+    const ia = c.bo === 3 ? g : 0, ib = c.bo === 3 ? g : 0;
+    const game = new Game(CARDS, [A.decks[ia], B.decks[ib]], [makeAI('normal'), makeAI('normal')], { names: [A.name, B.name] });
+    let w = 0; try { w = await game.start(); } catch (e) { w = Math.random() < .5 ? 0 : 1; }
+    m.w[w === 0 ? 0 : 1]++; m.used[0].push(ia); m.used[1].push(ib);
+    if (m.w[0] >= cupNeed(c)) m.winner = m.a; else if (m.w[1] >= cupNeed(c)) m.winner = m.b;
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
+async function cupAdvance() {
+  const c = save.cup;
+  while (true) {
+    const r = c.rounds[c.rounds.length - 1];
+    for (const m of r) if (m.winner == null && !c.players[m.a].me && !c.players[m.b].me) await cupSimMatch(c, m);
+    if (r.some(m => m.winner == null)) break; // tocca a te
+    if (r.length === 1) { c.champion = r[0].winner; break; }
+    const next = []; for (let i = 0; i < r.length; i += 2) next.push({ a: r[i].winner, b: r[i + 1].winner, w: [0, 0], used: [[], []], winner: null });
+    c.rounds.push(next);
+    const meIn = next.some(m => c.players[m.a].me || c.players[m.b].me);
+    if (!meIn && c.out == null) c.out = c.rounds.length - 2;
+  }
+  persist();
+}
+function cupResultText(c) {
+  if (c.champion != null && c.players[c.champion].me) return 'Campione';
+  const lastIn = c.rounds.findLastIndex ? c.rounds.findLastIndex(r => r.some(m => c.players[m.a].me || c.players[m.b].me)) : c.rounds.map(r => r.some(m => c.players[m.a].me || c.players[m.b].me)).lastIndexOf(true);
+  const size = c.rounds[lastIn].length * 2;
+  return size === 2 ? 'Finalista' : 'Eliminato in ' + CUP_ROUND(size).toLowerCase().replace('finale', 'finale');
+}
+async function cupFinish() {
+  const c = save.cup;
+  const res = cupResultText(c), champ = c.players[c.champion];
+  save.cupHist.unshift({ date: c.date, src: c.src, size: c.size, bo: c.bo, diff: c.diff, res, champion: champ.me ? 'Tu' : champ.name, decks: c.players[0] && c.players.find(p => p.me).deckNames });
+  save.cupHist = save.cupHist.slice(0, 30);
+  const lines = [];
+  if (save.story.started) {
+    const st = c.src === 'story', pk = k => (PACKS[k] || PACKS.N).name;
+    if (res === 'Campione') { const cr = (c.size === 16 ? 400 : 200) / (st ? 1 : 2), k = st ? (c.size === 16 ? 'L' : 'G') : (c.size === 16 ? 'G' : 'S'); earn(cr); grantPacks(1, 0, k); lines.push(`Coppa vinta: +${cr} cristalli e un ${pk(k)}`); }
+    else if (res === 'Finalista') { const cr = st ? 100 : 50, k = st ? 'S' : 'N'; earn(cr); grantPacks(1, 0, k); lines.push(`Finale raggiunta: +${cr} cristalli e una ${k === 'N' ? 'Bustina' : pk(k)}`); }
+  }
+  save.cup = null; persist();
+  await modal(`<div class="end"><h2>${res === 'Campione' ? 'Hai vinto la coppa!' : 'Coppa conclusa'}</h2><p class="mute">${res === 'Campione' ? 'Sei il campione del tabellone.' : `Risultato: ${esc(res)}. Ha vinto ${esc(champ.name)}.`}</p>${lines.map(l => `<p>${esc(l)}</p>`).join('')}${!save.story.started ? '<p class="mute">I premi in cristalli e pacchetti arrivano quando avrai iniziato la storia.</p>' : ''}<div class="row"><button class="main" id="mYes">Continua</button></div></div>`, (box, close) => { $('mYes').onclick = () => close(); $('mYes').focus(); });
+  if (save.story.packs.length) await openPacks('cup'); else show('cup');
+}
+function cupDots(colors) { return `<span class="dots6">${(colors || []).map(cc => `<i style="--c:${COLORS[cc].hex}"></i>`).join('')}</span>`; }
+function cupBracketHTML(c) {
+  const total = Math.log2(c.size);
+  const cols = [];
+  for (let ri = 0; ri < total; ri++) {
+    const r = c.rounds[ri], n = c.size / Math.pow(2, ri + 1);
+    const ms = r || Array.from({ length: n }, () => null);
+    cols.push(`<div class="cupr"><div class="cuprt">${CUP_ROUND(n * 2)}</div><div class="cupb">${ms.map(m => {
+      if (!m) return `<div class="cupm empty"><div class="cupp">—</div><div class="cupp">—</div></div>`;
+      const row = (pi, side) => { const p = c.players[pi], won = m.winner === pi, lost = m.winner != null && !won;
+        return `<div class="cupp ${p.me ? 'me' : ''} ${won ? 'won' : ''} ${lost ? 'lost' : ''}" title="${esc(p.kind)}: ${esc(p.deckNames.join(' · '))}">${cupDots(p.colors)}<span class="cn">${esc(p.name)}</span><b>${c.bo === 3 || m.winner != null ? m.w[side] : ''}</b></div>`; };
+      return `<div class="cupm ${c.players[m.a].me || c.players[m.b].me ? 'mine' : ''}">${row(m.a, 0)}${row(m.b, 1)}</div>`;
+    }).join('')}</div></div>`);
+  }
+  const champ = c.champion != null ? c.players[c.champion] : null;
+  cols.push(`<div class="cupr"><div class="cuprt">Campione</div><div class="cupb"><div class="cupm champ"><div class="cupp ${champ && champ.me ? 'me won' : champ ? 'won' : ''}">${champ ? cupDots(champ.colors) + `<span class="cn">${esc(champ.name)}</span>🏆` : '?'}</div></div></div></div>`);
+  return `<div class="bracket">${cols.join('')}</div>`;
+}
+function renderCup() {
+  const c = save.cup, body = $('cupBody');
+  if (!c) {
+    const f = cupForm, storyOk = save.story.started;
+    if (f.src === 'story' && !storyOk) f.src = 'free';
+    const ch = cupChoices(f.src), n = f.bo === 3 ? 3 : 1;
+    const sel = i => `<select class="cupdeck" data-i="${i}">${ch.map((x, k) => `<option value="${x.key}" ${k === Math.min(i, ch.length - 1) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+    const chip = (k, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-cf="${k}" data-v="${v}">${label}</button>`;
+    body.innerHTML = `<p class="mute">Tabellone a eliminazione diretta: chi perde un incontro è fuori. Gli incontri tra gli altri sfidanti vengono simulati. ${f.bo === 3 ? 'Al meglio di 3: vince chi arriva a 2 vittorie; in ogni partita usi un mazzo diverso, scelto prima di ogni partita.' : 'Partita secca: una sola partita per incontro.'}</p>
+      <div class="cupform">
+        <div><h3>Mazzi</h3><div class="row">${chip('src', 'free', 'Mazzi liberi', f.src === 'free')}${storyOk ? chip('src', 'story', 'Mazzi della storia', f.src === 'story') : '<span class="mute" style="font-size:13px">Mazzi della storia: inizia prima la storia</span>'}</div>
+          <p class="mute" style="font-size:13px">${f.src === 'story' ? 'Con i mazzi della storia vinci cristalli a ogni vittoria, e la coppa dà un pacchetto (Oro con 8 sfidanti, Leggendario con 16).' : 'Con i mazzi liberi i premi sono ridotti: metà cristalli e pacchetti di livello più basso (coppa: Argento con 8 sfidanti, Oro con 16). Puoi usare i tuoi mazzi o quelli pronti.'}</p></div>
+        <div><h3>Formato</h3><div class="row">${chip('bo', 3, 'Al meglio di 3 (3 mazzi)', f.bo === 3)}${chip('bo', 1, 'Partita secca (1 mazzo)', f.bo === 1)}</div></div>
+        <div><h3>Sfidanti</h3><div class="row">${chip('size', 8, '8', f.size === 8)}${chip('size', 16, '16', f.size === 16)}</div></div>
+        <div><h3>Difficoltà dei tuoi avversari</h3><div class="row">${['easy', 'normal', 'hard', 'expert'].map(d => chip('diff', d, DIFF_IT[d], f.diff === d)).join('')}</div></div>
+        <div><h3>Avversari</h3><div class="row">${chip('comp', 'x', 'Mazzi competitivi', f.comp)}${chip('chars', 'x', `Personaggi della storia (${save.beaten.filter(k => RIVAL_DECKS[k] && !k.endsWith('2') && CHARS[k]).length} già battuti)`, f.chars)}${chip('mine', 'x', 'I tuoi altri mazzi (giocati dall\'IA)', f.mine)}</div></div>
+        <div><h3>${n === 3 ? 'I tuoi 3 mazzi' : 'Il tuo mazzo'}</h3>${ch.length ? `<div class="row">${Array.from({ length: n }, (_, i) => sel(i)).join('')}</div>${n === 3 && ch.length < 3 ? '<p class="mute" style="font-size:13px">Hai meno di 3 mazzi validi: puoi usare lo stesso mazzo più volte.</p>' : ''}` : `<p class="warn">Non hai mazzi validi ${f.src === 'story' ? 'per la storia' : 'liberi'}: creane uno in «Mazzi».</p>`}</div>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="main" id="cupGo" ${ch.length ? '' : 'disabled'}>Inizia la coppa</button></div>
+      ${save.cupHist.length ? `<h3 style="margin-top:22px">Albo d'oro</h3><div class="list">${save.cupHist.map(h => `<div class="item"><div><b>${esc(h.res)}</b> <span class="mute">· ${h.size} sfidanti · ${h.bo === 3 ? 'al meglio di 3' : 'partita secca'} · ${DIFF_IT[h.diff]} · ${h.src === 'story' ? 'mazzi della storia' : 'mazzi liberi'}</span><div class="mute" style="font-size:13px">${esc(h.date)} · Campione: ${esc(h.champion)}${h.decks ? ' · I tuoi mazzi: ' + esc(h.decks.join(', ')) : ''}</div></div>${h.res === 'Campione' ? '<span style="font-size:22px">🏆</span>' : ''}</div>`).join('')}</div>` : ''}`;
+    return;
+  }
+  const mm = cupMyMatch(), me = c.players.findIndex(p => p.me);
+  let action = '';
+  if (c.champion != null) action = `<button class="main" id="cupEnd">Concludi la coppa</button>`;
+  else if (mm) {
+    const side = c.players[mm.a].me ? 0 : 1, foe = c.players[side ? mm.a : mm.b];
+    action = `<div class="item mine"><div><span class="mute" style="font-size:13px">${CUP_ROUND(c.rounds[c.rounds.length - 1].length * 2)} · ${c.bo === 3 ? `partita ${mm.w[0] + mm.w[1] + 1} · ${mm.w[side]}–${mm.w[1 - side]}` : 'partita secca'}</span><h3>Tu contro ${esc(foe.name)}</h3><span class="mute" style="font-size:13px">${esc(foe.kind)} · ${cupDots(foe.colors)} ${esc(foe.deckNames.join(' · '))}</span></div><button class="main" id="cupPlay">Gioca</button></div>`;
+  } else action = `<div class="item"><span>Sei stato eliminato. Puoi vedere come va a finire.</span><button class="main" id="cupSim">Simula il resto</button></div>`;
+  body.innerHTML = `<p class="mute">${c.size} sfidanti · ${c.bo === 3 ? 'al meglio di 3' : 'partita secca'} · ${DIFF_IT[c.diff]} · ${c.src === 'story' ? 'mazzi della storia' : 'mazzi liberi'} · I tuoi mazzi: ${esc(c.players[me].deckNames.join(', '))}</p>
+    ${action}${cupBracketHTML(c)}<p class="mute" style="font-size:13px">Tocca o passa sopra un nome per vedere i suoi mazzi.</p>
+    ${c.champion == null ? '<div class="row" style="margin-top:10px"><button class="ghost" id="cupQuit">Abbandona la coppa</button></div>' : ''}`;
+}
+$('cupBody').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) {
+    const p = e.target.closest('.cupp[title]'); if (p) await modal(`<h2>${esc(p.querySelector('.cn') ? p.querySelector('.cn').textContent : '')}</h2><p>${esc(p.title)}</p><div class="row"><button id="mNo">Chiudi</button></div>`, (box, close) => { $('mNo').onclick = () => close(); });
+    return; }
+  if (b.dataset.cf) { const k = b.dataset.cf, v = b.dataset.v; if (['comp', 'chars', 'mine'].includes(k)) cupForm[k] = !cupForm[k]; else cupForm[k] = ['size', 'bo'].includes(k) ? +v : v; renderCup(); return; }
+  if (b.id === 'cupGo') {
+    const picks = [...document.querySelectorAll('.cupdeck')].map(s => s.value);
+    b.disabled = true; b.textContent = 'Preparo il tabellone…';
+    cupStart({ ...cupForm }, picks); await cupAdvance(); renderCup(); return;
+  }
+  if (b.id === 'cupQuit') { if (await confirmBox('Abbandonare la coppa? Il tabellone andrà perso.', 'Abbandona')) { save.cup = null; persist(); renderCup(); } return; }
+  if (b.id === 'cupSim') { b.disabled = true; b.textContent = 'Simulo…'; await cupAdvance(); renderCup(); if (save.cup.champion != null) await cupFinish(); return; }
+  if (b.id === 'cupEnd') { await cupFinish(); return; }
+  if (b.id === 'cupPlay') {
+    const c = save.cup, m = cupMyMatch(); if (!m) return;
+    const side = c.players[m.a].me ? 0 : 1, meP = c.players[side ? m.b : m.a], foe = c.players[side ? m.a : m.b];
+    // scelta del mazzo tra quelli non ancora usati in questo incontro
+    let my = 0;
+    if (c.bo === 3) {
+      const free = [0, 1, 2].filter(i => !m.used[side].includes(i));
+      my = free.length === 1 ? free[0] : await new Promise(res => modal(`<h2>Con quale mazzo giochi?</h2><p class="mute">In ogni partita dell'incontro usi un mazzo diverso.</p><div class="list">${[0, 1, 2].map(i => `<div class="item"><div>${cupDots(deckColors(meP.decks[i]))} <b>${esc(meP.deckNames[i])}</b></div><button class="main" data-pick="${i}" ${free.includes(i) ? '' : 'disabled'}>${free.includes(i) ? 'Gioca' : 'Già usato'}</button></div>`).join('')}</div><div class="row"><button id="mNo">Annulla</button></div>`,
+        (box, close) => { $('mNo').onclick = () => { close(); res(null); }; box.querySelectorAll('[data-pick]').forEach(x => x.onclick = () => { close(); res(+x.dataset.pick); }); }));
+      if (my == null) return;
+    }
+    const foeFree = c.bo === 3 ? [0, 1, 2].filter(i => !m.used[1 - side].includes(i)) : [0], fi = foeFree[Math.floor(Math.random() * foeFree.length)];
+    const win = await startGame({ mine: meP.decks[my], foe: foe.decks[fi], foeName: foe.name, level: c.diff, half: c.src !== 'story', mode: 'cup', deckName: meP.deckNames[my] });
+    if (win == null) { show('cup'); return; } // partita abbandonata: l'incontro resta da giocare
+    m.used[side].push(my); m.used[1 - side].push(fi); m.w[win ? side : 1 - side]++;
+    if (m.w[side] >= cupNeed(c)) { m.winner = side ? m.b : m.a; earn((c.bo === 3 ? 60 : 40) / (c.src === 'story' ? 1 : 2)); }
+    else if (m.w[1 - side] >= cupNeed(c)) m.winner = side ? m.a : m.b;
+    persist(); show('cup');
+    if (m.winner != null) { renderCup(); await cupAdvance(); renderCup(); if (save.cup && save.cup.champion != null && save.cup.players[save.cup.champion].me) await cupFinish(); }
+  }
+};
+
+// ================= SFIDA LIBERA =================
+
+function renderFree() {
+  const keepMine = $('fMine').value, keepFoe = $('fFoe').value;
+  const pc = wr => wr != null ? ` (${wr}%)` : '';
+  const fd = sortItems(save.free.decks.map((d, i) => ({ d, i })).filter(x => !validate(x.d.ids, 'free').length), x => ({ name: x.d.name, colors: deckColors(x.d.ids), wr: myWr(x.d) }));
+  const comp = `<optgroup label="Mazzi competitivi">${sortItems(COMPETITIVE, k => k).map(k => `<option value="k${k.id}">${esc(k.name)}${pc(k.wr)}</option>`).join('')}</optgroup>`;
+  const mixed = `<optgroup label="Mazzi misti a due colori">${sortItems(PAIRS.map(p => ({ p, name: `${FAMN[p[0]]} e ${FAMN[p[1]]}`, colors: p, wr: DECK_WR['m' + p.join('-')] })), x => x).map(x => `<option value="m${x.p.join('-')}">${x.name}${pc(x.wr)}</option>`).join('')}</optgroup>`;
+  const themes = `<optgroup label="Mazzi a tema">${sortItems(THEMES.map(t => ({ t, name: t.name, colors: t.colors, wr: DECK_WR['t' + t.id] })), x => x).map(x => `<option value="t${x.t.id}">${esc(x.t.name)}${pc(x.wr)}: ${esc(x.t.desc)}</option>`).join('')}</optgroup>`;
+  $('fMine').innerHTML = `<optgroup label="I tuoi mazzi">${fd.map(x => `<option value="d${x.i}">${esc(x.d.name)}${pc(myWr(x.d))}</option>`).join('') || '<option disabled>Nessun mazzo valido</option>'}</optgroup>${comp}${mixed}${themes}`;
+  const beaten = save.beaten.filter(k => RIVAL_DECKS[k]);
+  $('fFoe').innerHTML = `<option value="random">Mazzo a caso</option>${comp}${mixed}${themes}
+    <optgroup label="Personaggi della storia">${sortItems(beaten.map(k => ({ k, name: CHARS[k.replace('2', '')].name + (k.endsWith('2') ? ' (rivincita)' : ''), colors: (RIVAL_DECKS[k]() || []).map(id => CARDS[id].color).filter((c, i, a) => a.indexOf(c) === i && a.filter(x => x === c).length >= 8), wr: DECK_WR['c' + k] })), x => x).map(x => `<option value="c${x.k}">${esc(x.name)}${pc(x.wr)}</option>`).join('') || '<option disabled>Battili nella storia per sbloccarli</option>'}</optgroup>`;
+  if ([...$('fMine').options].some(o => o.value === keepMine)) $('fMine').value = keepMine;
+  if ([...$('fFoe').options].some(o => o.value === keepFoe)) $('fFoe').value = keepFoe;
+  const opt = (id, from, to, def) => { $(id).innerHTML = Array.from({ length: to - from + 1 }, (_, i) => `<option ${from + i === def ? 'selected' : ''}>${from + i}</option>`).join(''); };
+  opt('fLife', 1, 12, 8); opt('fRes', 2, 10, 4); opt('fHand', 2, 8, 4);
+}
+function viewSelected(sel) {
+  const v = $(sel).value;
+  if (v.startsWith('d')) { const d = save.free.decks[+v.slice(1)]; return viewDeck({ name: d.name, colors: deckColors(d.ids), ids: d.ids }); }
+  if (v.startsWith('c')) { const k = v.slice(1); return viewDeck({ name: CHARS[k.replace('2', '')].name, colors: [], ids: RIVAL_DECKS[k](), desc: 'Mazzo del personaggio, con le sue carte chiave.' }); }
+  if (v === 'random') return;
+  const d = readyByKey(v); if (d) viewDeck(d, { copy: 'Copia nei miei mazzi', onCopy: ids => { save.free.decks.push({ name: d.name, ids: [...ids].sort() }); persist(); renderFree(); } });
+}
+$('fViewMine').onclick = () => viewSelected('fMine');
+$('fViewFoe').onclick = () => viewSelected('fFoe');
+$('fStart').onclick = async () => {
+  const m = $('fMine').value, f = $('fFoe').value;
+  const parseP = v => {
+    if (v.startsWith('k')) { const k = COMPETITIVE.find(x => x.id === v.slice(1)); return { deck: competitiveDeck(k.id), name: `IA · ${k.name}` }; }
+    if (v.startsWith('t')) { const t = THEMES.find(x => x.id === v.slice(1)); return { deck: themeDeck(t.id), name: `IA · ${t.name}` }; }
+    const [c1, c2] = v.slice(1).split('-'); return { deck: mixedDeck([c1, c2]), name: `IA · ${FAMN[c1]} e ${FAMN[c2]}` };
+  };
+  const mine = m.startsWith('d') ? save.free.decks[+m.slice(1)].ids : parseP(m).deck;
+  let foe, foeName;
+  if (f === 'random') { const opts = [...COMPETITIVE.map(k => 'k' + k.id), ...PAIRS.map(p => 'm' + p.join('-')), ...THEMES.map(t => 't' + t.id)]; ({ deck: foe, name: foeName } = parseP(opts[Math.floor(Math.random() * opts.length)])); }
+  else if (f.startsWith('m') || f.startsWith('t') || f.startsWith('k')) ({ deck: foe, name: foeName } = parseP(f));
+  else { const k = f.slice(1); foe = RIVAL_DECKS[k](); foeName = CHARS[k.replace('2', '')].name; }
+  await startGame({ mine, foe, foeName, level: $('fDiff').value, half: true, mode: 'free', deckName: $('fMine').selectedOptions[0] ? $('fMine').selectedOptions[0].textContent.replace(/ \(\d+%\)$/, '') : '', rules: { life: +$('fLife').value, reserve: +$('fRes').value, hand: +$('fHand').value } });
+  show('free');
+};
+
+// ================= PARTITA =================
+let undoStack = [], playedIds = [], tutOn = false;
+let G = null, gameId = 0, mainDone = null, attackDone = null, flashDone = null, busy = false, flashBusy = false, endResolve = null;
+const anims = new Map(); // uid -> {cls, t0, dur}
+const fxq = []; let fxRunning = null;
+function setAnim(uid, cls, dur) { anims.set(String(uid), { cls, t0: performance.now(), dur: ms(dur) }); scheduleRender(); }
+function animAttr(uid) {
+  const a = anims.get(String(uid)); if (!a) return { cls: '', style: '' };
+  const el = performance.now() - a.t0; if (el > a.dur) { anims.delete(String(uid)); return { cls: '', style: '' }; }
+  return { cls: a.cls, style: `animation-delay:-${Math.round(el)}ms;animation-duration:${Math.round(a.dur)}ms;` };
+}
+function zoneRect(pid, where) {
+  if (typeof where === 'number' || /^\d+$/.test(String(where))) { const el = document.querySelector(`.mc[data-uid="${where}"]`); if (el) return el.getBoundingClientRect(); return $('f' + pid).getBoundingClientRect(); }
+  if (where === 'void') { const r = $('f' + pid).getBoundingClientRect(); return { left: r.left + r.width / 2, top: pid === HUMAN ? window.innerHeight : -20, width: 0, height: 0 }; }
+  const el = $(`z${pid}-${where}`); return el ? el.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+}
+const center = r => [r.left + r.width / 2, r.top + r.height / 2];
+// i core volano uno alla volta: ognuno lascia la sua zona (il numero scende) e arriva nell'altra (il numero sale)
+async function flyCores(fromFn, toFn, n, cls, onArrive, onLeave) {
+  const layer = $('fx'), dur = ms(520), gap = ms(170), shownN = Math.min(n, 12), jobs = [];
+  if (!n) { if (onArrive) onArrive(0); return; }
+  for (let i = 0; i < shownN; i++) {
+    const last = i === shownN - 1, m = last ? n - i : 1;
+    jobs.push((async () => {
+      await sleep(i * gap);
+      if (onLeave) onLeave(m);
+      const fr = center(fromFn()), to = center(toFn());
+      const d = document.createElement('div'); d.className = 'fly ' + (cls || ''); layer.appendChild(d); d.style.left = '0'; d.style.top = '0';
+      const mx = (fr[0] + to[0]) / 2 + (Math.random() - .5) * 50, my = Math.min(fr[1], to[1]) - 40 - Math.random() * 30;
+      await d.animate([{ transform: `translate(${fr[0]}px,${fr[1]}px) scale(.6)` }, { transform: `translate(${mx}px,${my}px) scale(1.3)`, offset: .5 }, { transform: `translate(${to[0]}px,${to[1]}px) scale(1)` }],
+        { duration: dur, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }).finished;
+      d.remove(); if (onArrive) onArrive(m);
+    })());
+  }
+  await Promise.all(jobs);
+}
+// una carta (dorso o fronte in miniatura) vola da una zona all'altra
+async function flyCard(fromRect, toRect, html, d0 = 0) {
+  const d = document.createElement('div'); d.className = 'flycard'; d.innerHTML = html; $('fx').appendChild(d);
+  const [fx, fy] = center(fromRect), [tx, ty] = center(toRect);
+  await d.animate([{ transform: `translate(${fx - 30}px,${fy - 42}px) scale(.7) rotate(-8deg)`, opacity: .2 }, { transform: `translate(${(fx + tx) / 2 - 30}px,${Math.min(fy, ty) - 70}px) scale(1.1) rotate(4deg)`, opacity: 1, offset: .5 }, { transform: `translate(${tx - 30}px,${ty - 42}px) scale(.8)`, opacity: 1 }],
+    { duration: ms(560), delay: d0, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }).finished;
+  d.remove();
+}
+const BACK = '<div class="cback"></div>', miniFace = id => `<div class="mini">${fullCard(CARDS[id])}</div>`;
+const rectOf = id => { const el = $(id); return el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }; };
+const handRect = pid => pid === HUMAN ? rectOf('hand') : rectOf(`z${pid}-hand`);
+// core in volo: il numero di arrivo cresce solo quando ogni core finisce l'animazione
+// pend = core in arrivo non ancora atterrati, pout = core che devono ancora partire: i numeri cambiano un core alla volta
+let pend = {}, pout = {}, pdraw = { 0: 0, 1: 0 }, ptrash = { 0: 0, 1: 0 };
+const pkey = (pid, z) => pid + ':' + z;
+const shown = (pid, z, real) => Math.max(0, real - (pend[pkey(pid, z)] || 0) + (pout[pkey(pid, z)] || 0));
+// magie usate da ciascun giocatore, impilate a destra del campo
+let magicPile = { 0: [], 1: [] };
+// overlay saltabile con un tocco: resta per `dur` ms oppure finché non si tocca
+function fxOverlay(cls, html, dur) {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'fxov ' + cls; d.innerHTML = html + '<div class="fxskip">Tocca per continuare</div>';
+    let done = false; const end = () => { if (done) return; done = true; d.classList.add('out'); setTimeout(() => { d.remove(); res(); }, ms(260)); };
+    d.addEventListener('pointerdown', e => { e.preventDefault(); end(); });
+    document.body.appendChild(d); setTimeout(end, ms(dur));
+  });
+}
+function castNotice(pid, def) {
+  return fxOverlay('castov', `<div class="caststripe"><span>Magia</span></div><div class="castwho">${esc(G.P(pid).name)} usa</div><div class="castcard">${fullCard(def, { big: true })}</div>`, 1900);
+}
+function sparks(n, cls) { let h = ''; for (let i = 0; i < n; i++) { const a = (i / n) * 360 + Math.random() * 12, dist = 180 + Math.random() * 260, dl = Math.random() * 300, sz = 4 + Math.random() * 7; h += `<i class="${cls}" style="--a:${a.toFixed(0)}deg;--d:${dist.toFixed(0)}px;--dl:${dl.toFixed(0)}ms;--s:${sz.toFixed(1)}px"></i>`; } return h; }
+function revealRare(def, pid) {
+  const who = pid === HUMAN ? 'Evochi' : esc(G.P(pid).name) + ' evoca';
+  if (def.rarity === 'K') {
+    let motes = ''; for (let i = 0; i < 26; i++) motes += `<i class="mote" style="left:${(Math.random() * 100).toFixed(1)}%;--dl:${(Math.random() * 1600).toFixed(0)}ms;--s:${(3 + Math.random() * 6).toFixed(1)}px;--dur:${(1800 + Math.random() * 1400).toFixed(0)}ms"></i>`;
+    const runes = Array.from({ length: 16 }, (_, i) => { const t = i / 16 * Math.PI * 2; return `<text x="${(200 + Math.cos(t) * 168).toFixed(1)}" y="${(200 + Math.sin(t) * 168 + 6).toFixed(1)}" text-anchor="middle" transform="rotate(${(i / 16 * 360 + 90).toFixed(0)} ${(200 + Math.cos(t) * 168).toFixed(1)} ${(200 + Math.sin(t) * 168).toFixed(1)})">${'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ'[i]}</text>`; }).join('');
+    const circle = `<svg class="kcircle" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190"/><circle cx="200" cy="200" r="146"/><polygon points="${Array.from({ length: 6 }, (_, i) => { const t = i / 6 * Math.PI * 2 - Math.PI / 2; return (200 + Math.cos(t) * 146).toFixed(1) + ',' + (200 + Math.sin(t) * 146).toFixed(1); }).join(' ')}"/><polygon points="${Array.from({ length: 6 }, (_, i) => { const t = i / 6 * Math.PI * 2 + Math.PI / 2; return (200 + Math.cos(t) * 146).toFixed(1) + ',' + (200 + Math.sin(t) * 146).toFixed(1); }).join(' ')}"/>${runes}</svg>`;
+    return fxOverlay('kreveal', `<div class="kveil"></div>${circle}<div class="kpillar"></div>${motes}<div class="kcap"><small>${who}</small>Carta chiave</div><div class="kcard">${fullCard(def, { big: true })}</div><div class="kname">${esc(def.name)}</div>`, 3000);
+  }
+  return fxOverlay('xreveal2', `<div class="xflash"></div><div class="xrays"></div><div class="xring"></div><div class="xring r2"></div>${sparks(30, 'spark')}<div class="xcap2"><small>${who}</small>X-Rara</div><div class="xcard2">${fullCard(def, { big: true })}</div><div class="xname">${esc(def.name)}</div>`, 2400);
+}
+function onFx(e) {
+  if (!G) return;
+  if (e.pid === HUMAN && (e.k === 'enter' || e.k === 'magic' || e.k === 'brave')) { const id = e.id || (findCard(e.uid) || {}).def && findCard(e.uid).def.id; if (id) playedIds.push(id); }
+  const st = save.stats;
+  if (e.k === 'destroy' && e.pid !== HUMAN) st.destroyed++;
+  if (e.k === 'braveFly' && e.pid === HUMAN) st.braves++;
+  if (e.k === 'change' && e.pid === HUMAN) st.changes++;
+  if (e.k === 'lifeLoss' && e.pid !== HUMAN) st.lives += e.n;
+  if (e.k === 'cores') {
+    const from0 = zoneRect(e.pid, e.from), k = e.to !== 'void' ? pkey(e.pid, e.to) : null, kf = e.from !== 'void' ? pkey(e.pid, e.from) : null;
+    if (k) pend[k] = (pend[k] || 0) + e.n;
+    if (kf) pout[kf] = (pout[kf] || 0) + e.n;
+    fxq.push(async () => {
+      await flyCores(() => { const r = zoneRect(e.pid, e.from); return r.width ? r : from0; }, () => zoneRect(e.pid, e.to), e.n, e.soul ? 'soul' : e.hit || e.from === 'life' || e.to === 'life' ? 'hit' : '',
+        k ? m => { pend[k] = Math.max(0, (pend[k] || 0) - m); scheduleRender(); } : null,
+        kf ? m => { pout[kf] = Math.max(0, (pout[kf] || 0) - m); scheduleRender(); } : null);
+      if (e.hit) { const z = $(`z${e.pid}-life`); z && z.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300 }); }
+    });
+  } else if (e.k === 'destroy') {
+    const el = document.querySelector(`.mcwrap:has(.mc[data-uid="${e.uid}"]), .mc[data-uid="${e.uid}"]`);
+    if (el) { const r = el.getBoundingClientRect(), html = el.outerHTML; fxq.push(async () => {
+      const g = document.createElement('div'); g.className = 'shatterfx'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.animationDuration = ms(700) + 'ms';
+      g.innerHTML = html; $('fx').appendChild(g); await sleep(ms(500)); g.remove();
+      await flyCard(r, rectOf(`z${e.pid}-gy`), e.id ? miniFace(e.id) : BACK); ptrash[e.pid] = Math.max(0, ptrash[e.pid] - 1); scheduleRender(); });
+      ptrash[e.pid]++; }
+  } else if (e.k === 'lifeLoss') { fxq.push(() => banner(e.pid === HUMAN ? `Perdi ${e.n} vit${e.n === 1 ? 'a' : 'e'}!` : `${G.P(e.pid).name}: −${e.n} vit${e.n === 1 ? 'a' : 'e'}`));
+  } else if (e.k === 'attack') { setAnim(e.uid, e.pid === HUMAN ? 'lungeUp' : 'lungeDown', 650); fxq.push(() => sleep(ms(550))); }
+  else if (e.k === 'block') { setAnim(e.uid, 'guard', 520); fxq.push(() => sleep(ms(420))); }
+  else if (e.k === 'enter') {
+    const c = findCard(e.uid);
+    if (c && (c.def.rarity === 'X' || c.def.rarity === 'K')) fxq.push(async () => { await revealRare(c.def, e.pid); setAnim(e.uid, 'enter', 620); });
+    else setAnim(e.uid, 'enter', 620);
+  }
+  else if (e.k === 'brave') { setAnim(e.uid, 'braved', 750); fxq.push(() => sleep(ms(500))); }
+  else if (e.k === 'magic') {
+    // le tue magie volano dalla mano alla pila; quelle dell'avversario mostrano prima un avviso al centro
+    const el = e.pid === HUMAN && e.uid != null ? document.querySelector(`#hand .mc[data-uid="${e.uid}"]`) : null, from = el ? el.getBoundingClientRect() : null;
+    fxq.push(async () => {
+      if (e.pid !== HUMAN) await castNotice(e.pid, CARDS[e.id]);
+      await flyCard(from || { left: innerWidth / 2 - 60, top: innerHeight / 2 - 80, width: 120, height: 160 }, rectOf(`mp${e.pid}`), miniFace(e.id));
+      magicPile[e.pid].push(e.id); scheduleRender();
+    });
+  }
+  else if (e.k === 'draw') { pdraw[e.pid]++; fxq.push(async () => { await flyCard(rectOf(`z${e.pid}-deck`), handRect(e.pid), BACK); pdraw[e.pid] = Math.max(0, pdraw[e.pid] - 1); scheduleRender(); }); }
+  else if (e.k === 'toTrash') {
+    const el = e.uid != null ? document.querySelector(`.mc[data-uid="${e.uid}"]`) : null, fr = el ? el.getBoundingClientRect() : handRect(e.pid);
+    ptrash[e.pid]++; fxq.push(async () => { await flyCard(fr, rectOf(`z${e.pid}-gy`), miniFace(e.id)); ptrash[e.pid] = Math.max(0, ptrash[e.pid] - 1); scheduleRender(); });
+  }
+  else if (e.k === 'mill') { ptrash[e.pid] += e.n; fxq.push(async () => { const jobs = []; for (let i = 0; i < Math.min(e.n, 6); i++) jobs.push(flyCard(rectOf(`z${e.pid}-deck`), rectOf(`z${e.pid}-gy`), BACK, i * ms(120)).then(() => { ptrash[e.pid] = Math.max(0, ptrash[e.pid] - (i === Math.min(e.n, 6) - 1 ? e.n - i : 1)); scheduleRender(); })); await Promise.all(jobs); }); }
+  else if (e.k === 'fromTrash') fxq.push(() => flyCard(rectOf(`z${e.pid}-gy`), handRect(e.pid), miniFace(e.id)));
+  else if (e.k === 'barrier') fxq.push(() => banner(`Barriera di ${G.P(e.pid).name}!`));
+  else if (e.k === 'braveFly') {
+    const from = e.from ? zoneRect(e.pid, e.from) : null;
+    fxq.push(async () => {
+      const t = document.querySelector(`.mc[data-uid="${e.uid}"]`); if (!t) return;
+      const tr = t.getBoundingClientRect(), d = document.createElement('div'); d.className = 'braveFly';
+      d.innerHTML = fullCard(CARDS[e.id]); $('fx').appendChild(d);
+      const sx = from ? from.left + from.width / 2 : window.innerWidth / 2, sy = from ? from.top : window.innerHeight / 2;
+      await d.animate([{ transform: `translate(${sx - 75}px,${sy - 100}px) scale(.9) rotate(-8deg)`, opacity: 0 }, { transform: `translate(${window.innerWidth / 2 - 100}px,${window.innerHeight / 2 - 160}px) scale(1.25)`, opacity: 1, offset: .45 }, { transform: `translate(${tr.left - 10}px,${tr.top - 30}px) scale(.75) rotate(8deg)`, opacity: .9 }], { duration: ms(1300), easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).finished;
+      d.remove(); setAnim(e.uid, 'braved', 800); await sleep(ms(600));
+    });
+  }
+  runFx();
+}
+function runFx() {
+  if (fxRunning || !fxq.length) return;
+  let p; p = fxRunning = (async () => { await null; while (fxq.length) { try { await fxq.shift()(); } catch (err) {} } if (fxRunning === p) fxRunning = null; })();
+}
+async function fxIdle() { for (let i = 0; fxRunning && i < 200; i++) await fxRunning; }
+async function banner(text) { const d = document.createElement('div'); d.className = 'banner'; d.textContent = text; d.style.animationDuration = ms(1300) + 'ms'; $('fx').appendChild(d); await sleep(ms(1250)); d.remove(); }
+
+let rq = false;
+function scheduleRender() { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; renderGame(); }); }
+const findCard = uid => { if (!G) return null; for (const p of G.players) for (const c of [...p.hand, ...p.field]) if (String(c.uid) === String(uid)) return c; return null; };
+
+
+// ================= icone delle abilità (carte piccole) =================
+const ABI = (() => {
+  const s = (p, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${p}</svg>`;
+  const A = {
+    destroy: s('<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-9z" fill="currentColor" fill-opacity=".35"/>'),
+    destroyAll: s('<path d="M7 9c.5 2 3 3 3 5.5a3 3 0 0 1-6 0C4 12 6 11 7 9zM17 9c.5 2 3 3 3 5.5a3 3 0 0 1-6 0c0-2.5 2-3.5 3-5.5zM12 3c.5 2 3 3 3 5.5a3 3 0 0 1-6 0C9 6 11 5 12 3z"/>'),
+    coreShoot: s('<circle cx="9" cy="14" r="5" fill="currentColor" fill-opacity=".3"/><path d="M13 10l7-7M15 3h5v5"/>'),
+    coreCharge: s('<circle cx="10" cy="14" r="6" fill="currentColor" fill-opacity=".3"/><path d="M19 3v6M16 6h6"/>'),
+    exhaust: s('<path d="M4 6h6L4 13h6M14 11h6l-6 8h6"/>'),
+    bounce: s('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
+    boost: s('<path d="M12 20V5M5 11l7-7 7 7"/>'),
+    weaken: s('<path d="M12 4v15M5 13l7 7 7-7"/>'),
+    refresh: s('<path d="M20 11a8 8 0 0 0-14-5L4 8M4 3v5h5M4 13a8 8 0 0 0 14 5l2-2M20 21v-5h-5"/>'),
+    rally: s('<path d="M20 11a8 8 0 0 0-14-5L4 8M4 3v5h5M4 13a8 8 0 0 0 14 5l2-2M20 21v-5h-5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>'),
+    heal: s('<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" fill="currentColor" fill-opacity=".35"/>'),
+    draw: s('<rect x="4" y="6" width="10" height="14" rx="2" transform="rotate(-10 9 13)"/><rect x="10" y="4" width="10" height="14" rx="2" fill="currentColor" fill-opacity=".3"/>'),
+    discard: s('<rect x="6" y="3" width="10" height="14" rx="2"/><path d="M4 21l16-6"/>'),
+    seek: s('<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>'),
+    mill: s('<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>'),
+    revive: s('<path d="M7 21V10a5 5 0 0 1 10 0v11z"/><path d="M12 18v-6M9.5 14.5L12 12l2.5 2.5"/>'),
+    raise: s('<path d="M7 12a5 5 0 0 1 10 0c0 2-1 3-2 3.5V18H9v-2.5C8 15 7 14 7 12z"/><circle cx="10" cy="12" r=".8" fill="currentColor"/><circle cx="14" cy="12" r=".8" fill="currentColor"/><path d="M4 21h16"/>'),
+    barrier: s('<path d="M3 19a9 9 0 0 1 18 0z" fill="currentColor" fill-opacity=".3"/>'),
+    smashNexus: s('<path d="M7 21l1-14h8l1 14zM12 3l-2 6 3 2-2 6"/>'),
+    change: s('<path d="M4 8h14l-4-4M20 16H6l4 4"/>'),
+    grant: s('<path d="M12 3l2.6 5.6 6 .7-4.5 4 1.3 6L12 16.3 6.6 19.3l1.3-6-4.5-4 6-.7z" fill="currentColor" fill-opacity=".3"/>'),
+    steal: s('<path d="M4 12h12M12 8l4 4-4 4M20 5v14"/>'),
+  };
+  const K = {
+    clash: s('<path d="M4 4l10 10M14 20l6-6M17 17l3 3M20 4L10 14M4 14l6 6M7 17l-3 3"/>'),
+    armor: s('<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="currentColor" fill-opacity=".3"/>'),
+    double: s('<path d="M5 7l6 5-6 5M13 7l6 5-6 5"/>'),
+    pack: s('<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 18c0-3 2-6 4-6s4 3 4 6c0 2-8 2-8 0z" fill="currentColor" fill-opacity=".35"/>'),
+    kin: s('<path d="M12 21V8M7 13l5-5 5 5"/><circle cx="12" cy="4" r="2"/><path d="M4 21h16"/>'),
+    fam: s('<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-6 5-6s5 3 5 6M11 20c0-3 2-6 5-6s5 3 5 6"/>'),
+    aura: s('<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),
+  };
+  const T = { summon: s('<path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z" fill="currentColor"/>'), attack: s('<path d="M14 4h6v6L9 21l-6-6z" fill="currentColor"/>'), block: s('<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="currentColor"/>'),
+    destroyed: s('<path d="M6 11a6 6 0 0 1 12 0c0 2.5-1 3.5-2 4v3H8v-3c-1-.5-2-1.5-2-4z" fill="currentColor"/>'), flash: s('<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/>'), turnStart: s('<circle cx="12" cy="12" r="6" fill="currentColor"/>'), main: s('<circle cx="12" cy="12" r="6" fill="currentColor"/>') };
+  return { A, K, T };
+})();
+const shortK = n => n >= 1000 ? (n / 1000) + 'k' : String(n);
+function abilVal(a) {
+  if (a.maxBP != null) return '≤' + shortK(a.maxBP);
+  if (a.maxCost != null) return '≤' + a.maxCost + '◆';
+  if (a.bp != null) return (a.do === 'weaken' ? '−' : '+') + shortK(a.bp);
+  if (a.n != null && a.n > 1) return '×' + a.n;
+  return '';
+}
+// riga di icone: una per abilità; spente se non attive (livello o Soul Core); il testo completo resta nella scheda
+function abilIcons(d, inst, pid) {
+  const lv = inst ? G.level(inst) : 0, soulHere = inst && pid != null && G.P(pid).soul === inst;
+  const dblSym = Object.values(d.symbols || {}).reduce((x, y) => x + y, 0) >= 2;
+  const out = [];
+  const tag = (cls, svg, title, val, need, on, trig) => `<span class="ab ${cls} ${on ? '' : 'off'}" title="${esc(title)}">${trig ? `<i class="tg">${ABI.T[trig] || ''}</i>` : ''}${svg}${val ? `<b>${esc(val)}</b>` : ''}${need ? `<sup>${need}</sup>` : ''}</span>`;
+  const isOn = x => !inst || (lv >= (x.level || 1) && (!x.soul || soulHere));
+  const need = x => (x.level > 1 ? x.level : '') + (x.soul ? '●' : '');
+  for (const e of d.effects || []) {
+    const a0 = e.actions[0] || {}, svg = e.actions.length > 1 && e.actions.every(a => a.do === a0.do) ? ABI.A[a0.do] + `<b>×${e.actions.length}</b>` : ABI.A[a0.do] || ABI.A.grant;
+    const famOk = !e.ifFam || !inst || pid == null || G.famCount(pid, e.ifFam, inst) > 0;
+    out.push(tag('t-' + e.trigger + (e.ifFam ? ' iff' : ''), svg, effectText(e), e.actions.length === 1 ? abilVal(a0) : '', need(e) + (e.ifFam ? '+' : ''), isOn(e) && famOk, e.trigger));
+  }
+  for (const k of d.kw || []) {
+    if (k.k === 'double' && dblSym) continue;
+    const ttl = k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
+    const dots = k.k === 'armor' ? `<i class="dots">${k.colors.map(x => `<i style="background:${COLORS[x].hex}"></i>`).join('')}</i>` : '';
+    out.push(tag('kw', ABI.K[k.k] + dots, (k.level > 1 ? `[LV${k.level}] ` : '') + ttl, '', need(k), isOn(k)));
+  }
+  if (d.aura && d.aura.family) out.push(tag('kw', ABI.K.fam, `Famiglia: gli altri tuoi spiriti ${d.aura.family} ricevono +${fmtBP(d.aura.bp)} BP`, '+' + shortK(d.aura.bp), need(d.aura), isOn(d.aura)));
+  else if (d.aura) out.push(tag('kw', ABI.K.aura, `Aura: gli spiriti ${COLORS[d.aura.color].it} ricevono +${fmtBP(d.aura.bp)} BP`, '+' + shortK(d.aura.bp), need(d.aura), isOn(d.aura)));
+  if (d.pack) { const n = inst && G ? G.packBP(inst) : 0; out.push(tag('kw', ABI.K.pack, `Branco: +${fmtBP(d.pack.bp)} BP per ogni altro tuo spirito ${d.pack.family} (massimo ${d.pack.max || 3})`, inst ? (n ? '+' + shortK(n) : '') : '+' + shortK(d.pack.bp), need(d.pack), !inst || n > 0)); }
+  if (d.kin) out.push(tag('kw', ABI.K.kin, `Richiamo: costa ${d.kin.n} in meno se hai uno spirito ${d.kin.family} in campo`, '−' + d.kin.n, '', !inst || true));
+  if (inst && inst.brave) for (const e of inst.brave.def.brave.effects || []) out.push(tag('t-' + e.trigger + ' bv', ABI.A[(e.actions[0] || {}).do] || ABI.A.grant, 'Brave: ' + effectText(e), abilVal(e.actions[0] || {}), '', true, e.trigger));
+  if (inst && inst.tempKw) for (const k of inst.tempKw) if (ABI.K[k.k]) out.push(tag('kw tmp', ABI.K[k.k], 'Fino a fine turno: ' + (k.k === 'clash' ? 'Scontro' : k.k === 'double' ? 'Doppio colpo' : 'Armatura'), '', '', true));
+  return out.length ? `<div class="abil">${out.join('')}</div>` : '';
+}
+function renderAbiLegend() {
+  const el = $('abiLegend'); if (!el || el.dataset.done) return; el.dataset.done = 1;
+  const T = [['summon', 'Quando evocato', '#ffd75a'], ['attack', 'Quando attacca', '#ff6b5a'], ['block', 'Quando blocca', '#6ab8ff'], ['destroyed', 'Quando distrutto', '#b48cff'], ['flash', 'Flash', '#fff36b'], ['main', 'Magia / Nexus', '#8fe3a0']];
+  const A = [['destroy', 'Distruggi'], ['destroyAll', 'Distruggi tutti'], ['coreShoot', 'Togli core'], ['coreCharge', 'Core extra'], ['exhaust', 'Esaurisci'], ['bounce', 'Torna in mano'], ['boost', '+BP'], ['weaken', '−BP'], ['refresh', 'Ripristina'], ['rally', 'Ripristina alleati'], ['heal', 'Cura vite'], ['draw', 'Pesca'], ['discard', 'Scarta'], ['seek', 'Cerca nel mazzo'], ['mill', 'Macina il mazzo'], ['revive', 'Riprendi dal Cimitero'], ['raise', 'Rianima'], ['barrier', 'Barriera'], ['smashNexus', 'Distruggi Nexus'], ['change', 'Cambio'], ['grant', 'Conferisci abilità'], ['steal', 'Ruba']];
+  const K = [['clash', 'Scontro'], ['armor', 'Armatura'], ['double', 'Doppio colpo'], ['aura', 'Aura di colore'], ['fam', 'Famiglia'], ['pack', 'Branco'], ['kin', 'Richiamo']];
+  el.innerHTML = `<div class="mc" style="width:auto;border:0;background:none;cursor:default"><div class="abil">${T.map(([k, n, c]) => `<span class="ab" style="--tc:${c}"><i class="tg" style="position:static;width:12px;height:12px">${ABI.T[k]}</i>&nbsp;${n}</span>`).join('')}</div>
+    <div class="abil">${A.map(([k, n]) => `<span class="ab">${ABI.A[k]}&nbsp;${n}</span>`).join('')}${K.map(([k, n]) => `<span class="ab kw">${ABI.K[k]}&nbsp;${n}</span>`).join('')}</div>
+    <p class="mute" style="font-size:13px">Il bordo indica quando si attiva; il segno piccolo in alto è il livello richiesto (● = serve il Soul Core, + = serve un altro spirito della stessa famiglia). Le icone spente non sono ancora attive.</p></div>`;
+}
+function miniCard(c, pid, mode) {
+  const d = c.def, col = COLORS[d.color].hex, lv = G.level(c), cols = colorsOf(d), col2 = cols[1] ? COLORS[cols[1]].hex : col;
+  const cost = mode === 'hand' ? G.costFor(pid, d) : d.cost;
+  let body = '';
+  if (mode === 'field' || mode === 'pick') {
+    if (d.type !== 'nexus') { const bp = G.bp(c), base = lv ? d.levels[lv - 1].bp : 0; body += `<div class="st"><span>LV${lv}</span><span class="bp ${bp > base ? 'up' : bp < base ? 'dn' : ''}">${fmtBP(bp)}</span></div>`; }
+    else body += `<div class="st"><span>Nexus LV${lv}</span></div>`;
+    const soulHere = G.P(pid).soul === c;
+    const cs = shown(pid, c.uid, c.cores);
+    body += `<div class="cores">${soulHere ? '<i class="core soul" title="Soul Core"></i>' : ''}${'<i class="core"></i>'.repeat(Math.max(0, cs - (soulHere ? 1 : 0)))}</div>`;
+    body += abilIcons(d, c, pid);
+    if (c.brave) body += `<div class="brv" style="--bc:${COLORS[c.brave.def.color].hex}" data-cid="${c.brave.def.id}" data-uid="${c.uid}">Brave: ${esc(c.brave.def.name)} +${fmtBP(c.brave.def.brave.bp)}</div>`;
+  } else {
+    body += `<div class="st"><span>${TYPE_IT[d.type]}</span>${d.levels && d.levels[0].bp != null ? `<span class="bp">${fmtBP(d.levels[0].bp)}</span>` : ''}</div>`;
+    body += abilIcons(d, null, pid);
+  }
+  let acts = '', ok = false;
+  if (pid === HUMAN && G.winner == null && mode !== 'pick') {
+    if (mode === 'hand' && G.flashWindow === HUMAN && G.isFlash(d)) {
+      const can = G.canPlay(HUMAN, c); ok = can; acts += `<button data-flash="${c.uid}" ${can ? '' : 'disabled'}>Flash</button>`;
+    } else if (!busy && G.active === HUMAN && G.flashWindow == null) {
+      if (mode === 'hand' && G.phase === 'main') {
+        const can = G.canPlay(HUMAN, c); ok = can;
+        const full = (d.type === 'spirit' || d.type === 'brave') && G.spirits(HUMAN).length >= MAX_SPIRITS, curNx = d.type === 'nexus' && G.P(HUMAN).field.find(x => x.def.type === 'nexus');
+        acts += `<button data-play="${c.uid}" ${can ? '' : 'disabled'} ${full ? `title="Hai già ${MAX_SPIRITS} spiriti in campo"` : curNx ? `title="Sostituisce «${esc(curNx.def.name)}», che va nel Cimitero"` : ''}>${d.type === 'magic' ? 'Usa' : d.type === 'nexus' ? (curNx ? 'Sostituisci' : 'Schiera') : 'Evoca'}</button>`;
+        if (d.type === 'brave') { const cb = G.canPlay(HUMAN, c, 'brave'); ok = ok || cb; if (cb) acts += `<button data-brave="${c.uid}" title="Evoca unendolo a un tuo spirito">Unisci</button>`; }
+      }
+      if (mode === 'field' && G.phase === 'main') {
+        const me = G.P(HUMAN), soulHere = me.soul === c, soulFree = me.soul === 'reserve' || (me.soul && me.soul.def);
+        if (d.type === 'brave' && G.canFuseField(HUMAN, c)) body += `<button class="fuseic" data-fusef="${c.uid}" title="Unisci questo Brave a un tuo spirito: i suoi core tornano nella Riserva" aria-label="Unisci a uno spirito"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>`;
+        if (c.brave) { const cs2 = G.canSeparate(HUMAN, c); acts += `<button data-sep="${c.uid}" ${cs2 ? '' : 'disabled'} title="Separa il Brave: torna in campo come spirito con ${G.minCores(c.brave.def)} core dalla Riserva">Separa</button>`; }
+        acts += `<button data-core="${c.uid}" data-d="-1" ${c.cores ? '' : 'disabled'} aria-label="Togli un core">−◆</button><button data-core="${c.uid}" data-d="1" ${me.reserve ? '' : 'disabled'} aria-label="Aggiungi un core">+◆</button>`;
+        acts += `<button data-soul="${c.uid}" ${soulHere || soulFree ? '' : 'disabled'} title="${soulHere ? 'Togli il Soul Core' : 'Metti il Soul Core'}" aria-label="${soulHere ? 'Togli il Soul Core' : 'Metti il Soul Core'}">${soulHere ? '−' : '+'}<i class="core soul" style="display:inline-block;vertical-align:middle"></i></button>`;
+      }
+      if (mode === 'field' && G.phase === 'attack' && d.type !== 'nexus') { const can = G.canAttack(HUMAN, c); ok = can; acts += `<button data-atk="${c.uid}" ${can ? '' : 'disabled'}>Attacca</button>`; }
+    }
+  }
+  const an = animAttr(c.uid);
+  const tuck = c.brave && mode === 'field' ? `<div class="tuck" style="--c:${COLORS[c.brave.def.color].hex}" data-cid="${c.brave.def.id}" data-uid="${c.uid}" title="Brave unito: ${esc(c.brave.def.name)}"><div class="art">${cardArt(c.brave.def)}</div><div class="tn">${esc(c.brave.def.name)}</div></div>` : '';
+  if (tuck) return `<div class="mcwrap ${c.exhausted ? 'ex' : ''}">${tuck}${miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode)}</div>`;
+  return miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode);
+}
+function miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode) {
+  return `<div class="mc r${d.rarity} ${cols[1] ? 'bi' : ''} ${mode === 'hand' ? 'hand' : ''} ${c.exhausted && mode !== 'hand' ? 'ex' : ''} ${ok ? 'ok' : ''} ${d.rarity === 'X' ? 'X' : ''} ${an.cls}" style="--c:${col};--c2:${col2};${an.style}" data-uid="${c.uid}" data-cid="${d.id}" ${mode === 'pick' ? 'tabindex="0" role="button"' : ''}>
+    <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div><div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
+    <div class="art">${cardArt(d)}</div>${body}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+const pile = (n, cls, soul) => { const shown = Math.min(n, 14); let h = soul ? '<i class="core soul"></i>' : ''; h += `<i class="core ${cls}"></i>`.repeat(Math.max(0, shown - (soul ? 1 : 0))); if (n > shown) h += `<span class="more">+${n - shown}</span>`; return h; };
+function sideColHTML(pid) {
+  const p = G.P(pid), nx = p.field.find(c => c.def.type === 'nexus'), pileIds = magicPile[pid], top = pileIds[pileIds.length - 1];
+  const layers = Array.from({ length: Math.min(3, Math.max(0, pileIds.length - 1)) }, (_, i) => `<div class="layer" style="transform:translate(${(i + 1) * 3}px,${(i + 1) * 3}px) rotate(${(i % 2 ? 3 : -3)}deg)"></div>`).reverse().join('');
+  return `<div class="lbl">Nexus</div><div class="nxslot">${nx ? miniCard(nx, pid, 'field') : '<div class="empty">Nessun Nexus<br>(massimo 1)</div>'}</div>
+    <div class="lbl">Magie usate</div><button class="mpile" id="mp${pid}" data-mpile="${pid}" ${pileIds.length ? '' : 'disabled'} title="${pileIds.length ? 'Guarda tutte le magie usate' : ''}">${top ? layers + `<div class="mtop">${fullCard(CARDS[top])}</div><span class="n">${pileIds.length}</span>` : '<span class="empty">Nessuna</span>'}</button>`;
+}
+function zonesHTML(pid) {
+  const p = G.P(pid);
+  return `<div class="who2">${esc(p.name)}</div>
+    <div class="zn">Vite <b>${shown(pid, 'life', p.life)}</b></div><div class="pile life" id="z${pid}-life">${pile(shown(pid, 'life', p.life), 'life')}</div>
+    <div class="zn">Riserva <b>${shown(pid, 'reserve', p.reserve)}</b></div><div class="pile" id="z${pid}-reserve">${pile(shown(pid, 'reserve', p.reserve), '', p.soul === 'reserve')}</div>
+    <div class="zn">Cimitero core <b>${shown(pid, 'ctrash', p.coreTrash)}</b></div><div class="pile" id="z${pid}-ctrash">${pile(shown(pid, 'ctrash', p.coreTrash), '', p.soul === 'trash')}</div>
+    <div class="zn2"><div class="zn" id="z${pid}-deck">Mazzo&nbsp;<b>${p.deck.length}</b></div><button class="gy" id="z${pid}-gy" data-gy="${pid}" ${p.trash.length ? '' : 'disabled'} title="Guarda il Cimitero">Cimitero&nbsp;<b>${Math.max(0, p.trash.length - ptrash[pid])}</b></button>${pid !== HUMAN ? `<div class="zn" id="z${pid}-hand">Mano&nbsp;<b>${Math.max(0, p.hand.length - pdraw[pid])}</b></div>` : ''}</div>`;
+}
+const PH = { start: 'Inizio', main: 'Principale', attack: 'Attacco', end: 'Fine' };
+function renderGame() {
+  if (!G || current !== 'game') return;
+  for (const pid of [0, 1]) {
+    $(`z${pid}w`).innerHTML = zonesHTML(pid);
+    const f = $('f' + pid), p = G.P(pid);
+    const sp = p.field.filter(c => c.def.type !== 'nexus');
+    f.innerHTML = sp.map(c => miniCard(c, pid, 'field')).join('');
+    f.classList.toggle('empty', !sp.length);
+    $('x' + pid).innerHTML = sideColHTML(pid);
+  }
+  const hv = G.P(HUMAN).hand.slice(0, Math.max(0, G.P(HUMAN).hand.length - pdraw[HUMAN])); // le carte in volo compaiono quando arrivano
+  $('hand').innerHTML = hv.map(c => miniCard(c, HUMAN, 'hand')).join('') || '<p class="mute">Nessuna carta in mano</p>';
+  const mine = G.active === HUMAN;
+  let title = G.winner != null ? (G.winner === HUMAN ? 'Vittoria!' : 'Sconfitta') : `Turno ${G.turn} · ${mine ? 'Tocca a te' : 'Tocca a ' + G.P(1).name}`;
+  $('steps').innerHTML = ['start', 'main', 'attack', 'end'].map(k => `<span class="${G.phase === k ? 'on' : ''}">${PH[k]}</span>`).join('');
+  let b = '', hint = '';
+  if (G.flashWindow === HUMAN) { title = 'Finestra Flash'; b = `<button class="main" id="flashOk">Continua</button>`; hint = 'Puoi usare le magie con [Flash] prima che la battaglia si risolva.'; }
+  else if (G.winner == null && mine && !busy) {
+    if (G.phase === 'main') { b = `${undoStack.length ? '<button id="undo" title="Annulla l\'ultima mossa">↶ Annulla</button>' : ''}<button class="main" id="toAtk">Fase d'attacco ›</button>`; hint = 'Gioca carte dalla mano e sposta i core (◆) tra Riserva e spiriti per alzarne il livello.'; }
+    if (G.phase === 'attack') { b = `<button class="main" id="endT">Fine turno ›</button>`; hint = "Scegli gli spiriti da mandare all'attacco."; }
+  }
+  $('ph').textContent = title; $('pbtn').innerHTML = b; $('hint').textContent = hint;
+  const tip = tutorialTip(); $('tutTip').innerHTML = tip ? `<b>Tutorial</b> ${tip}` : ''; $('tutTip').classList.toggle('on', !!tip);
+  const log = $('log'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  log.innerHTML = G.logLines.slice(-120).map(l => `<div class="${l.s.startsWith('—') ? 't' : ''}">${esc(l.s)}</div>`).join('');
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+// Annulla: si torna allo stato prima dell'ultima mossa (core, Soul Core, Brave, carte senza effetti all'evocazione).
+// Magie e carte con effetti quando evocate non si possono annullare: azzerano la cronologia.
+function remember(card) {
+  if (!G || G.phase !== 'main' || G.active !== HUMAN) return;
+  const d = card && card.def;
+  if (d && (d.type === 'magic' || (d.effects || []).some(e => e.trigger === 'summon'))) { undoStack = []; return; }
+  undoStack.push(G.snapshot()); if (undoStack.length > 30) undoStack.shift();
+}
+function doUndo() {
+  if (busy || !undoStack.length || !G || G.phase !== 'main') return;
+  G.restore(undoStack.pop()); pend = {}; pout = {}; pdraw = { 0: 0, 1: 0 }; ptrash = { 0: 0, 1: 0 }; anims.clear(); renderGame();
+}
+// avviso tra fase principale e fase d'attacco se restano cose da fare
+async function beforeAttack() {
+  const me = G.P(HUMAN), notes = [];
+  const playable = me.hand.filter(c => G.canPlay(HUMAN, c) && !G.isFlash(c.def));
+  if (playable.length) notes.push(`${playable.length === 1 ? 'una carta che puoi' : playable.length + ' carte che puoi'} giocare`);
+  const lvUp = me.field.filter(c => { const lv = c.def.levels, l = G.level(c); return lv && l < lv.length && lv[l].bp != null && lv[l].core - c.cores <= me.reserve; });
+  if (me.reserve > 0 && lvUp.length) notes.push(`${me.reserve} core in Riserva che possono alzare di livello ${lvUp.length === 1 ? 'uno spirito' : lvUp.length + ' spiriti'}`);
+  if (notes.length && !save.noAtkWarn) {
+    const r = await modal(`<h2>Passare alla fase d'attacco?</h2><p>Hai ancora ${notes.join(' e ')}.</p><label class="row mute" style="font-size:14px"><input type="checkbox" id="mNever" style="min-height:auto"> Non chiedermelo più</label>
+      <div class="row" style="margin-top:12px"><button class="main" id="mYes">Vai all'attacco</button><button id="mNo">Resta</button></div>`,
+      (box, close) => { $('mYes').onclick = () => { if ($('mNever').checked) { save.noAtkWarn = true; persist(); } close(true); }; $('mNo').onclick = () => close(false); $('mYes').focus(); });
+    if (!r) return;
+  }
+  if (mainDone) { const r = mainDone; mainDone = null; undoStack = []; r(); }
+}
+async function act(fn) { if (busy) return; busy = true; renderGame(); try { await fn(); } finally { busy = false; renderGame(); } }
+$('game').addEventListener('click', e => {
+  // tocco sulla carta (non sui suoi pulsanti): apre la scheda con tutte le specifiche quando la colonna delle informazioni non è visibile o si usa il dito
+  if (!e.target.closest('button') && G) {
+    const card = e.target.closest('[data-cid]');
+    if (card && !card.closest('#preview') && !card.closest('#modal') && (lastPtr !== 'mouse' || getComputedStyle($('preview')).display === 'none')) { openCardSheet(card); return; }
+  }
+  const t = e.target.closest('button'); if (!t || !G) return;
+  if (t.dataset.play) { const c = findCard(t.dataset.play); remember(c); act(() => G.play(HUMAN, c, 'summon')); }
+  else if (t.dataset.brave) { const c = findCard(t.dataset.brave); remember(c); act(() => G.play(HUMAN, c, 'brave')); }
+  else if (t.dataset.fusef) { remember(); act(() => G.fuseField(HUMAN, findCard(t.dataset.fusef))); }
+  else if (t.dataset.sep) { remember(); G.separate(HUMAN, findCard(t.dataset.sep)); renderGame(); }
+  else if (t.dataset.core) { remember(); G.moveCore(HUMAN, findCard(t.dataset.core), +t.dataset.d); }
+  else if (t.dataset.soul) { remember(); G.moveSoul(HUMAN, findCard(t.dataset.soul)); }
+  else if (t.id === 'undo') doUndo();
+  else if (t.dataset.atk) act(() => G.attack(HUMAN, findCard(t.dataset.atk)));
+  else if (t.dataset.flash && !flashBusy) { flashBusy = true; G.play(HUMAN, findCard(t.dataset.flash)).finally(() => { flashBusy = false; renderGame(); }); }
+  else if (t.dataset.mpile != null) { const pid = +t.dataset.mpile, list = [...magicPile[pid]].reverse();
+    modal(`<h2>Magie usate da ${pid === HUMAN ? 'te' : esc(G.P(pid).name)} (${list.length})</h2><p class="mute" style="margin-top:-6px">Dalla più recente. Clic su una carta per ingrandirla.</p><div class="grid gygrid">${list.map(id => fullCard(CARDS[id])).join('')}</div><div class="row" style="margin-top:12px"><button id="mNo">Chiudi</button></div>`,
+      (box, close) => { $('mNo').onclick = () => close(); box.onclick = ev => { const c = ev.target.closest('.gygrid [data-cid]'); if (c) { const id = c.dataset.cid; close(); setTimeout(() => zoom(CARDS[id]), 50); } }; $('mNo').focus(); }); }
+  else if (t.id === 'flashOk' && flashDone && !flashBusy) { const r = flashDone; flashDone = null; r(); }
+  else if (t.id === 'toAtk' && mainDone) beforeAttack();
+  else if (t.id === 'endT' && attackDone) { const r = attackDone; attackDone = null; r(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-gy]'); if (!b || !G) return;
+  const p = G.P(+b.dataset.gy);
+  modal(`<h2>${+b.dataset.gy === HUMAN ? 'Il tuo Cimitero' : 'Cimitero di ' + esc(p.name)} (${p.trash.length} carte)</h2><p class="mute" style="margin-top:-6px">Dalla più recente alla più vecchia. Clic su una carta per ingrandirla.</p>
+    <div class="grid gygrid">${[...p.trash].reverse().map(c => fullCard(c.def)).join('')}</div><div class="row" style="margin-top:12px"><button id="mNo">Chiudi</button></div>`,
+    (box, close) => { $('mNo').onclick = () => close(); box.onclick = ev => { const c = ev.target.closest('.gygrid [data-cid]'); if (c) { const id = c.dataset.cid; close(); setTimeout(() => zoom(CARDS[id]), 50); } }; $('mNo').focus(); });
+});
+$('quit').onclick = async () => { if (await confirmBox('Abbandonare la partita? Conta come una resa.', 'Abbandona')) { const r = endResolve; endGame(); r && r(null); } };
+
+function chooseUI(g, pid, prompt, options, optional, ctx = {}) {
+  return new Promise(async res => {
+    await fxIdle(); // lascia finire l'animazione della magia prima di aprire la scelta
+    const owner = c => g.players.find(p => p.field.includes(c))?.id ?? pid;
+    const att = ctx.attacker;
+    const dmg = att ? Math.min(g.damageOf(att), g.P(pid).life) : 0;
+    const warn = att ? `<div class="lifewarn">Se non blocchi perdi <b>${dmg} vit${dmg === 1 ? 'a' : 'e'}</b>${g.hasKw(att, 'double') ? ' (Doppio colpo)' : ''}: ti ${g.P(pid).life - dmg === 1 ? 'resterebbe 1 vita' : 'resterebbero ' + (g.P(pid).life - dmg) + ' vite'}.${g.P(pid).life - dmg <= 0 ? ' <b>Perderesti la partita!</b>' : ''}</div>` : '';
+    const attPanel = att ? warn + `<div class="attp"><div>${miniCard(att, owner(att), 'pick').replace('tabindex="0" role="button"', '').replace('data-uid=', 'data-x=')}</div><div class="pinfo"><p><b>Attaccante: ${esc(att.def.name)}</b></p>${infoHTML(att.def, att)}</div></div><h3 style="margin:10px 0 4px">${ctx.forced ? 'Scegli con chi bloccare (Scontro: il blocco è obbligatorio)' : 'Scegli con chi bloccare'}</h3>` : '';
+    $('box').innerHTML = `<h2>${esc(prompt)}</h2>${attPanel}<div class="opts">${ctx.discard || ctx.cards ? options.map(c => fullCard(c.def, { attrs: `data-uid="${c.uid}" tabindex="0" role="button"` })).join('') : options.map(c => miniCard(c, owner(c), 'pick')).join('')}</div>${optional ? `<button id="none">${att ? `Non bloccare (−${dmg} vit${dmg === 1 ? 'a' : 'e'})` : 'Nessuno'}</button>` : ''}`;
+    $('modal').classList.add('on');
+    const done = i => { $('modal').classList.remove('on'); $('box').innerHTML = ''; $('box').onclick = null; $('box').onkeydown = null; res(i); };
+    $('box').onclick = e => { const el = e.target.closest('[data-uid]'); if (el) done(options.findIndex(c => String(c.uid) === el.dataset.uid)); else if (e.target.id === 'none') done(-1); };
+    $('box').onkeydown = e => { const el = e.target.closest('[data-uid]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
+    ($('box').querySelector('[data-uid]') || $('box').querySelector('button'))?.focus();
+  });
+}
+function summonCoresUI(g, pid, card, need, opts, sumLv) {
+  return new Promise(async res => {
+    await fxIdle();
+    const eff = (card.def.effects || []).filter(e => e.trigger === 'summon').map(e => `<li>${esc(effectText(e))}</li>`).join('');
+    $('box').innerHTML = `<h2>Con quanti core evochi «${esc(card.def.name)}»?</h2><div class="pinfo"><p>Il suo effetto all'evocazione richiede il LV${sumLv}:</p><ul class="effl">${eff}</ul><p>Riserva disponibile: ${g.P(pid).reserve} core.</p></div>
+      <div class="row" style="margin-top:12px"><button id="sc0">${need} core (LV1, senza effetto)</button>${opts.map(o => `<button class="${o.lv >= sumLv ? 'main' : ''}" data-sc="${o.core - need}">${o.core} core (LV${o.lv}${o.lv >= sumLv ? ', effetto attivo' : ''})</button>`).join('')}</div>`;
+    $('modal').classList.add('on');
+    const done = v => { $('modal').classList.remove('on'); $('box').innerHTML = ''; $('box').onclick = null; res(v); };
+    $('box').onclick = e => { const b = e.target.closest('button'); if (!b) return; done(b.id === 'sc0' ? 0 : +b.dataset.sc); };
+    $('box').querySelector('button.main, button')?.focus();
+  });
+}
+const Human = {
+  mulligan: g => new Promise(res => { renderGame();
+    modal(`<h2>La tua mano iniziale</h2><p class="mute">Puoi cambiarla una volta: le carte tornano nel mazzo e ne peschi altrettante.</p><div class="grid gygrid">${g.P(HUMAN).hand.map(c => fullCard(c.def)).join('')}</div>
+      <div class="row" style="margin-top:12px"><button class="main" id="mYes">Tieni la mano</button><button id="mMul">Cambia mano</button></div>`,
+      (box, close) => { $('mYes').onclick = () => { close(); res(false); }; $('mMul').onclick = () => { close(); res(true); }; $('mYes').focus(); }); }),
+  summonCores: summonCoresUI,
+  choose: chooseUI,
+  main: () => new Promise(r => { mainDone = r; undoStack = []; renderGame(); }),
+  attack: g => new Promise(r => { attackDone = r; renderGame(); }),
+  flash: g => g.P(HUMAN).hand.some(c => g.canPlay(HUMAN, c)) ? new Promise(r => { flashDone = r; renderGame(); }) : Promise.resolve(),
+};
+function botFor(level) {
+  const base = makeAI(level);
+  const origChoose = base.choose;
+  base.choose = async function (...a) { await fxIdle(); await sleep(ms(380)); return origChoose.apply(this, a); };
+  return base;
+}
+function endGame() { gameId++; G = null; document.querySelectorAll('.fxov').forEach(x => x.remove()); mainDone = attackDone = flashDone = null; busy = flashBusy = false; $('modal').classList.remove('on'); fxq.length = 0; $('fx').innerHTML = ''; endResolve = null; }
+function startGame(cfg) {
+  return new Promise(async resolve => {
+    endGame(); const id = gameId; endResolve = resolve;
+    show('game');
+    $('preview').innerHTML = '<p class="mute"><span class="hv">Passa sopra una carta per vederla per intero</span><span class="tc">Tocca una carta per vedere tutte le sue specifiche</span></p>';
+    let lastTurn = -1;
+    pend = {}; pout = {}; pdraw = { 0: 0, 1: 0 }; ptrash = { 0: 0, 1: 0 }; magicPile = { 0: [], 1: [] }; playedIds = []; tutOn = !!cfg.tutorial;
+    G = new Game(CARDS, [cfg.mine, cfg.foe], [Human, botFor(cfg.level)], {
+      names: ['Tu', cfg.foeName], rules: cfg.rules,
+      onChange: () => { if (id !== gameId) return; scheduleRender(); if (G && G.winner != null) for (const k of ['mainDone', 'attackDone', 'flashDone']) { const r = { mainDone, attackDone, flashDone }[k]; if (r) { if (k === 'mainDone') mainDone = null; if (k === 'attackDone') attackDone = null; if (k === 'flashDone') flashDone = null; setTimeout(r); } } if (G && G.turn !== lastTurn && G.phase === 'start') { lastTurn = G.turn; fxq.push(() => banner(G.active === HUMAN ? 'Il tuo turno' : `Turno di ${G.P(1).name}`)); runFx(); } },
+      fx: e => { if (id === gameId) onFx(e); },
+      pause: async pid => { if (id !== gameId) return; await fxIdle(); if (pid !== HUMAN) await sleep(ms(420)); },
+    });
+    renderGame();
+    let winner = null;
+    try { winner = await (cfg.puzzle ? G.startPuzzle(cfg.puzzle) : G.start()); } catch (e) { if (id !== gameId) return; console.error(e); }
+    if (id !== gameId) return;
+    await fxIdle(); renderGame();
+    const win = winner === HUMAN;
+    const lines = cfg.noReward ? [] : afterGame(win, cfg, G.rules.life, G.P(HUMAN).life, cfg.mine);
+    if (cfg.onEnd) lines.push(...(cfg.onEnd(win) || []));
+    recordGame(win, cfg);
+    await modal(`<div class="end"><h2>${cfg.puzzle ? (win ? 'Enigma risolto!' : 'Enigma non risolto') : win ? 'Vittoria!' : 'Sconfitta'}</h2><p class="mute">${cfg.puzzle ? (win ? 'Ottimo lavoro.' : 'Riprova: rileggi il suggerimento.') : `${win ? 'Hai battuto ' : 'Ha vinto '}${esc(cfg.foeName)}${win ? '.' : '. Ritenta!'}`}</p>${save.story.started && lines.length ? `<div class="gains">${lines.map(l => `<p class="gems">◆ ${esc(l)}</p>`).join('')}</div>` : ''}<button class="main" id="mOk">Continua</button></div>`, (b, close) => { $('mOk').onclick = () => close(); $('mOk').focus(); });
+    endGame(); resolve(win);
+  });
+}
+
+// avvio
+show('home');
+// esposto per i test automatici
+window.__arena = { get G() { return G; }, get save() { return save; }, chooseUI: (...a) => chooseUI(...a), revealRare: (...a) => revealRare(...a), CARDS, castNotice: (...a) => castNotice(...a) };
+}

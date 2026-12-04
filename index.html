@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arena Spiriti">
+<meta name="theme-color" content="#0d1230">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Arena degli Spiriti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=21.2">
+</head>
+<body>
+<!-- HOME -->
+<section class="screen on" id="home">
+  <div class="hero">
+    <div>
+      <h1 id="gameTitle">Arena <span>degli Spiriti</span></h1>
+      <p>Evoca spiriti, sposta i core per farli salire di livello, unisci i Brave e rispondi con le magie Flash. Sei colori, 554 carte, una storia da vivere nel mondo di Vael.</p>
+      <div class="row" style="margin-top:12px"><span class="pill" id="saveState">Salvataggio: su questo dispositivo</span>
+        <label class="row mute" style="font-size:14px">Animazioni <select id="speed"><option value="1">Normali</option><option value="1.8">Veloci</option></select></label></div>
+    </div>
+  </div>
+  <h2 class="msec">Gioca</h2>
+  <div class="menu">
+    <button class="tile big" data-go="story"><b>Storia</b><span>Le Cronache di Vael: 10 capitoli con dialoghi. Parti con un mazzo di un colore e sblocca carte vincendo.</span></button>
+    <button class="tile" data-go="tour"><b>Torneo delle Sei Terre</b><span>8 sfidanti sempre più forti. Usa il mazzo e la collezione della storia.</span></button>
+    <button class="tile" data-go="cup"><b>Coppa a eliminazione</b><span>Tabellone da 8 o 16: al meglio di 3 con tre mazzi, o partita secca. Con i mazzi della storia o quelli liberi.</span></button>
+    <button class="tile" data-go="daily"><b>Sfida del giorno</b><span>Ogni giorno un avversario difficile con una regola speciale. Premio: 150 cristalli e una Bustina.</span></button>
+    <button class="tile" data-go="draft"><b>Draft</b><span>Apri 6 bustine, costruisci un mazzo e affronta 3 avversari. Le carte restano tue.</span></button>
+    <button class="tile" data-go="puz"><b>Enigmi</b><span>20 posizioni da vincere in un solo turno, dalle più facili alle più difficili.</span></button>
+    <button class="tile" data-go="free"><b>Sfida libera</b><span>Scegli avversario, difficoltà e regole speciali. Tutte le carte disponibili.</span></button>
+  </div>
+  <h2 class="msec">Collezione</h2>
+  <div class="menu">
+    <button class="tile" data-go="coll"><b>Elenco carte</b><span>Tutte le 554 carte, con filtri per colore, tipo, rarità e set.</span></button>
+    <button class="tile" data-go="decks"><b>Mazzi</b><span>Crea e modifica i mazzi per la sfida libera e per la storia.</span></button>
+    <button class="tile" data-go="shop"><b>Negozio</b><span>Compra bustine e carte singole con i Cristalli, vendi le copie in più.</span></button>
+  </div>
+  <h2 class="msec">Altro</h2>
+  <div class="menu">
+    <button class="tile" id="tutGo"><b>Tutorial</b><span>Una prima partita guidata, passo per passo, con i suggerimenti a schermo.</span></button>
+    <button class="tile" id="saveGo"><b>Salvataggio</b><span>Esporta i progressi in un file o caricali da un file: copia di sicurezza o passaggio a un altro dispositivo.</span></button>
+    <button class="tile" data-go="stats"><b>Statistiche</b><span>Vittorie per modalità, difficoltà, mazzo e avversario, carte più giocate.</span></button>
+  </div>
+  <details class="rules">
+    <summary>Regole in breve</summary>
+    <p>Si parte con 8 vite, 4 core in Riserva (uno è il Soul Core, azzurro) e 4 carte; chi inizia pesca 1 carta in più. Prima di cominciare puoi cambiare la mano iniziale una volta. Ogni turno: un core in più, pesca, i core spesi tornano dal Cimitero dei core alla Riserva e le carte si ripristinano. Poi fase principale e fase d'attacco.</p>
+    <p>Per giocare una carta paghi il costo con i core della Riserva; ogni simbolo del colore giusto sul tuo campo riduce il costo fino al limite indicato sulla carta. Uno spirito ha bisogno di almeno 1 core: aggiungendone sale di livello e di BP. I Brave si possono evocare da soli o unire a uno spirito di costo sufficiente.</p>
+    <p>In attacco esaurisci uno spirito; l'avversario può bloccare. Dopo la scelta del blocco c'è la finestra Flash (prima il difensore, poi l'attaccante). Vince il BP più alto, a parità si distruggono entrambi. Se non viene bloccato, l'avversario perde 1 vita per simbolo.</p><p>Parole chiave: Scontro (l'avversario deve bloccare se può), Doppio colpo (1 vita in più se non bloccato), Armatura (immune agli effetti avversari dei colori indicati), Cambio (in battaglia sostituisci un tuo spirito con uno dalla mano), Bonus di colore (BP extra ai tuoi spiriti di quel colore). Le carte bicolore contano come entrambi i colori. Chi resta senza vite o senza carte da pescare perde. Nel primo turno della partita non si attacca.</p>
+    <p><b>Icone delle abilità</b> (sulle carte piccole; tocca o passa sopra la carta per il testo completo):</p>
+    <div id="abiLegend" class="abil-legend"></div>
+  </details>
+</section>
+
+<!-- STORIA -->
+<section class="screen" id="story">
+  <div class="bar"><h2>Le Cronache di Vael</h2><div class="row"><button data-go="decks" data-tab="story">Mazzo della storia</button><button data-go="shop">Negozio</button><button id="openPacks" class="main"></button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="storyBody"></div>
+</section>
+
+<!-- DIALOGO -->
+<section class="screen" id="dialog"><div class="dlg"><div class="scene" id="scene"></div><div class="dbox" id="dbox" tabindex="0" role="button" aria-label="Continua il dialogo"></div></div></section>
+
+<!-- TORNEO -->
+<section class="screen" id="puz">
+  <div class="bar"><h2>Enigmi</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="puzBody"></div>
+</section>
+<section class="screen" id="daily">
+  <div class="bar"><h2>Sfida del giorno</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="dailyBody"></div>
+</section>
+<section class="screen" id="draft">
+  <div class="bar"><h2>Draft</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="draftBody"></div>
+</section>
+<section class="screen" id="stats">
+  <div class="bar"><h2>Statistiche</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="statsBody"></div>
+</section>
+<section class="screen" id="cup">
+  <div class="bar"><h2>Coppa a eliminazione</h2><div class="row"><button data-go="decks">Mazzi</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="cupBody"></div>
+</section>
+<section class="screen" id="tour">
+  <div class="bar"><h2>Torneo delle Sei Terre</h2><div class="row"><button data-go="decks" data-tab="story">Mazzo</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="tourBody"></div>
+</section>
+
+<!-- SFIDA LIBERA -->
+<section class="screen" id="free">
+  <div class="bar"><h2>Sfida libera</h2><div class="row"><button data-go="decks" data-tab="free">Mazzi</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div class="form">
+    <label class="f">Ordina i mazzi<select class="deckSort" id="fSort"></select></label>
+    <div class="f"><label class="f" for="fMine">Il tuo mazzo</label><div class="row" style="flex-wrap:nowrap"><select id="fMine" style="flex:1"></select><button id="fViewMine" title="Vedi le carte del mazzo">Vedi</button></div></div>
+    <div class="f"><label class="f" for="fFoe">Avversario</label><div class="row" style="flex-wrap:nowrap"><select id="fFoe" style="flex:1"></select><button id="fViewFoe" title="Vedi le carte del mazzo">Vedi</button></div></div>
+    <label class="f">Difficoltà<select id="fDiff"><option value="easy">Facile</option><option value="normal" selected>Normale</option><option value="hard">Difficile</option><option value="expert">Esperto</option></select></label>
+    <label class="f">Vite iniziali<select id="fLife"></select></label>
+    <label class="f">Core iniziali<select id="fRes"></select></label>
+    <label class="f">Carte iniziali<select id="fHand"></select></label>
+  </div>
+  <button class="main" id="fStart">Inizia la sfida</button>
+  <p class="mute" style="font-size:14px">I personaggi della storia compaiono tra gli avversari dopo averli battuti.</p>
+</section>
+
+<!-- COLLEZIONE -->
+<section class="screen" id="coll">
+  <div class="bar"><h2>Elenco carte</h2><button data-go="home" class="ghost">Menu</button></div>
+  <div class="filters" id="collF"></div>
+  <p class="mute" id="collInfo" style="font-size:14px"></p>
+  <div class="grid" id="collGrid"></div>
+</section>
+
+<!-- NEGOZIO -->
+<section class="screen" id="shop">
+  <div class="bar"><h2>Negozio</h2><div class="row" id="shopTabs"><span class="gems" id="shopGems"></span><button id="sh-packs">Bustine</button><button id="sh-single">Carte singole</button><button id="sh-sell">Vendi</button><button id="sh-goals">Obiettivi</button><button data-go="story">Storia</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div class="filters" id="shopF"></div>
+  <div id="shopBody"></div>
+</section>
+
+<!-- MAZZI -->
+<section class="screen" id="decks">
+  <div class="bar"><h2>Mazzi</h2><div class="row"><button id="tabFree">Sfida libera</button><button id="tabStory">Storia</button><button class="main" id="newDeck">Nuovo mazzo</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div class="row" style="margin-bottom:12px"><button class="chip" data-dv="mine" id="dv-mine">I miei mazzi</button><button class="chip" data-dv="rec" id="dv-rec">Mazzi consigliati</button><button class="chip" data-dv="ready" id="dv-ready">Mazzi pronti (75)</button><span style="flex:1"></span><label class="sortlab">Ordina <select class="deckSort" id="deckSort"></select></label></div>
+  <div class="list" id="deckList"></div>
+</section>
+
+<!-- EDITOR -->
+<section class="screen" id="editor">
+  <div class="bar"><h2 id="edTitle">Modifica mazzo</h2><div class="row"><button id="edCancel" class="ghost">Annulla</button><button id="edSave" class="main">Salva mazzo</button></div></div>
+  <div class="ed">
+    <div><div class="filters" id="edF"></div><p class="tip-touch">Tocca una carta per aggiungerla al mazzo · tienila premuta per vederne le specifiche</p><div class="pool" id="edPool"></div></div>
+    <aside class="deckbox"><label class="f">Nome<input id="edName" maxlength="40"></label><div id="edInfo"></div><div class="curve" id="edCurve"></div><ul class="dl" id="edList"></ul></aside>
+  </div>
+</section>
+
+<!-- BUSTINA -->
+<section class="screen" id="pack">
+  <div class="bar"><h2 id="packTitle">Bustina</h2><span class="mute">Clicca le carte per scoprirle</span></div>
+  <div class="packrow" id="packRow"></div>
+  <div class="row" style="justify-content:center"><button class="main" id="packDone">Continua</button></div>
+</section>
+
+<!-- PARTITA -->
+<section class="screen" id="game">
+  <div class="zones" id="z1w"></div>
+  <div class="fld" id="f1" data-empty="Campo avversario vuoto"></div>
+  <div class="xz" id="x1"></div>
+  <div class="mid"><div class="ttl" id="ph"></div><div id="tutTip" class="tuttip"></div><div class="steps" id="steps"></div><div class="row" id="pbtn"></div><div id="hint"></div></div>
+  <div class="zones" id="z0w"></div>
+  <div class="fld" id="f0" data-empty="Il tuo campo è vuoto: evoca uno spirito dalla mano"></div>
+  <div class="xz" id="x0"></div>
+  <div class="handw"><div class="row" style="justify-content:space-between"><b class="who2">La tua mano</b><button class="ghost" id="quit" style="min-height:32px">Abbandona</button></div><div id="hand"></div></div>
+  <aside class="side"><div id="preview"><p class="mute"><span class="hv">Passa sopra una carta per vederla per intero</span><span class="tc">Tocca una carta per vedere tutte le sue specifiche</span></p></div><div id="log" aria-live="polite"></div></aside>
+</section>
+
+<div id="fx" aria-hidden="true"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
+
+<script src="js/engine.js?v=21.2"></script>
+<script src="js/cards.js?v=21.2"></script>
+<script src="js/art.js?v=21.2"></script>
+<script src="js/story.js?v=21.2"></script>
+<script src="js/app.js?v=21.2"></script>
+<script>
+// app installabile: funziona offline, avvisa quando c'è una versione nuova
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const ask = w => { const d = document.createElement('div'); d.className = 'toast upd'; d.innerHTML = 'Nuova versione del gioco disponibile <button class="main" id="updGo">Aggiorna</button>'; document.body.appendChild(d);
+      d.querySelector('#updGo').onclick = () => { w.postMessage('skip'); d.remove(); }; };
+    if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ask(w); }); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => {});
+  let reloading = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>

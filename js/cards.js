@@ -1,0 +1,1044 @@
+// ===== Set originale "Arena degli Spiriti" — 500 carte: 80 per colore più 20 carte chiave =====
+// Nomi, testi e illustrazioni sono originali. Il testo degli effetti è generato dalla logica.
+const L = (...pairs) => pairs.map(([core, bp]) => ({ core, bp }));
+const E = (trigger, actions, extra = {}) => ({ trigger, actions, ...extra });
+const NEX = (lv2 = 2) => [{ core: 0, bp: null }, { core: lv2, bp: null }];
+const PREFIX = { r: 'red', p: 'purple', g: 'green', w: 'white', y: 'yellow', b: 'blue' };
+const CARDS = {};
+// spirito / brave
+function S(id, name, rarity, family, cost, levels, effects = [], extra = {}) {
+  const color = PREFIX[id[0]];
+  CARDS[id] = { id, name, rarity, family, type: extra.brave ? 'brave' : 'spirit', color, cost,
+    reduction: { [color]: rarity === 'X' ? 4 : Math.max(1, Math.round(cost * 0.6)) },
+    symbols: { [color]: rarity === 'X' ? 2 : 1 }, levels, effects, ...extra };
+}
+function M(id, name, rarity, cost, effects) {
+  const color = PREFIX[id[0]];
+  CARDS[id] = { id, name, rarity, type: 'magic', color, cost, reduction: { [color]: Math.max(1, Math.round(cost * 0.6)) }, effects };
+}
+function N(id, name, rarity, cost, levels, effects, extra = {}) {
+  const color = PREFIX[id[0]];
+  CARDS[id] = { id, name, rarity, family: 'Luogo', type: 'nexus', color, cost, reduction: { [color]: Math.max(1, Math.round(cost * 0.6)) }, symbols: { [color]: 1 }, levels, effects, ...extra };
+}
+const destroy = maxBP => ({ do: 'destroy', maxBP }), destroyC = maxCost => ({ do: 'destroy', maxCost });
+const shoot = n => ({ do: 'coreShoot', n }), exhaust = n => ({ do: 'exhaust', n }), bounce = maxCost => ({ do: 'bounce', maxCost });
+const boostSelf = bp => ({ do: 'boost', target: 'self', bp }), boost = bp => ({ do: 'boost', bp }), weaken = bp => ({ do: 'weaken', bp });
+const refresh = { do: 'refresh' }, charge = n => ({ do: 'coreCharge', n }), heal = n => ({ do: 'heal', n }), draw = n => ({ do: 'draw', n }), mill = n => ({ do: 'mill', n });
+
+// ROSSO — Draghi e bestie di fuoco: distruzione in base ai BP
+S('r01', 'Draghetto Tizzone', 'C', 'Drago', 1, L([1, 1000], [3, 3000]));
+S('r02', 'Salamandra Cinerina', 'C', 'Rettile', 1, L([1, 1000], [2, 2000]), [E('destroyed', [draw(1)])]);
+S('r03', 'Viverna Rossofiamma', 'C', 'Drago', 2, L([1, 2000], [3, 4000]), [E('attack', [boostSelf(2000)], { level: 2 })]);
+S('r04', 'Lupo di Lava', 'C', 'Bestia', 2, L([1, 3000], [3, 5000]));
+S('r05', 'Grifone Lanciafiamme', 'C', 'Bestia alata', 3, L([1, 3000], [3, 5000]), [E('summon', [destroy(2000)])]);
+S('r06', 'Drago Picchiatore', 'C', 'Drago', 3, L([1, 2000], [3, 5000]), [E('attack', [destroy(2000)], { level: 2 })]);
+S('r07', 'Fenice di Brace', 'R', 'Bestia alata', 4, L([1, 4000], [3, 6000]), [E('destroyed', [draw(2)])]);
+S('r08', 'Drago Gemello Ignis', 'R', 'Drago', 4, L([1, 4000], [4, 7000]), [E('attack', [refresh], { level: 2 })]);
+S('r09', 'Drago Corazzato Vulkar', 'R', 'Drago', 5, L([1, 5000], [3, 7000], [5, 10000]), [E('attack', [destroy(4000)], { level: 2 })]);
+S('r10', 'Cavaliere Drago Pyros', 'R', 'Guerriero', 6, L([1, 6000], [3, 8000]), [E('summon', [destroy(4000)])]);
+S('r11', 'Imperatore Drago Solarion', 'X', 'Drago', 7, L([1, 7000], [3, 10000], [5, 13000]), [E('attack', [destroy(6000)]), E('attack', [refresh], { level: 2, soul: true })]);
+S('r12', 'Drago Stellare Astrafiamma', 'X', 'Drago', 7, L([1, 8000], [4, 12000]), [E('summon', [destroy(5000)]), E('attack', [destroy(5000)], { level: 2 })]);
+M('r13', 'Lingua di Fuoco', 'C', 3, [E('flash', [destroy(3000)])]);
+M('r14', 'Tempesta di Braci', 'C', 4, [E('main', [destroy(5000)])]);
+M('r15', 'Ruggito del Drago', 'R', 2, [E('flash', [boost(3000)])]);
+M('r16', 'Pioggia di Meteore', 'R', 6, [E('main', [destroy(3000), destroy(3000)])]);
+S('r19', 'Lama Ardente Brasa', 'R', 'Arma', 4, L([1, 3000], [3, 5000]), [], { brave: { minCost: 4, bp: 3000, effects: [E('attack', [destroy(3000)])] } });
+S('r20', 'Artiglio Cremisi', 'C', 'Arma', 2, L([1, 1000], [2, 2000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('attack', [destroy(1000)])] } });
+
+// VIOLA — Spettri, non morti e demoni: rimozione dei core
+S('p01', 'Fuoco Fatuo', 'C', 'Spettro', 1, L([1, 1000], [2, 2000]));
+S('p02', "Pipistrello d'Ombra", 'C', 'Demone', 2, L([1, 1000], [4, 2000]), [E('attack', [shoot(1)], { level: 2 })]);
+S('p03', 'Cavaliere Scheletro', 'C', 'Non morto', 2, L([1, 2000], [3, 3000]), [E('attack', [shoot(1)], { level: 2 })]);
+S('p04', 'Gatto Nero Fantasma', 'C', 'Spettro', 2, L([1, 1000], [2, 3000]), [E('destroyed', [draw(1)])]);
+S('p05', 'Strega del Crepuscolo', 'C', 'Spettro', 3, L([1, 2000], [3, 4000]), [E('summon', [shoot(1)], { level: 2 })]);
+S('p06', 'Bambola Maledetta', 'C', 'Demone', 3, L([1, 3000], [3, 4000]), [E('block', [boostSelf(1000)])]);
+S('p07', 'Demone delle Catene', 'R', 'Demone', 4, L([1, 3000], [3, 5000]), [E('summon', [shoot(1)]), E('attack', [shoot(1)], { level: 2 })]);
+S('p08', 'Mietitore Silente', 'R', 'Non morto', 4, L([1, 4000], [4, 6000]), [E('destroyed', [shoot(2)])]);
+S('p09', 'Samurai Spettrale Kagero', 'R', 'Spettro', 5, L([1, 4000], [3, 6000]), [E('attack', [shoot(1)]), E('attack', [shoot(1)], { soul: true })]);
+S('p10', 'Regina dei Lamenti', 'R', 'Spettro', 6, L([1, 5000], [3, 8000]), [E('summon', [shoot(2)])]);
+S('p11', 'Sovrano delle Tombe Morvath', 'X', 'Non morto', 7, L([1, 6000], [4, 10000]), [E('summon', [shoot(2)]), E('attack', [shoot(2)], { level: 2 })]);
+S('p12', 'Drago Scheletrico Necrath', 'X', 'Non morto', 7, L([1, 7000], [3, 10000]), [E('attack', [shoot(2)]), E('destroyed', [shoot(3)])]);
+M('p13', 'Maledizione Notturna', 'C', 2, [E('flash', [shoot(1)])]);
+M('p14', "Furto d'Anima", 'C', 5, [E('main', [shoot(2)])]);
+M('p15', 'Patto Oscuro', 'R', 3, [E('main', [draw(2)]), E('flash', [shoot(1)])]);
+M('p16', 'Notte Eterna', 'R', 6, [E('main', [shoot(2), shoot(2)])]);
+S('p19', 'Falce delle Anime', 'R', 'Arma', 4, L([1, 3000], [3, 4000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [shoot(1)])] } });
+S('p20', 'Mantello Spettrale', 'C', 'Armatura', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('block', [boostSelf(2000)])] } });
+
+// VERDE — Bestie, insetti e piante: core extra, spiriti avversari esauriti
+S('g01', 'Cucciolo di Lince', 'C', 'Bestia', 1, L([1, 1000]), [E('destroyed', [charge(1)])]);
+S('g02', 'Coccinella Guerriera', 'C', 'Insetto', 1, L([1, 1000], [3, 3000]));
+S('g03', 'Mantide Smeraldo', 'C', 'Insetto', 2, L([1, 2000], [3, 4000]), [E('attack', [exhaust(1)], { level: 2 })]);
+S('g04', 'Cinghiale di Muschio', 'C', 'Bestia', 2, L([1, 3000], [3, 4000]));
+S('g05', 'Cervo delle Fronde', 'C', 'Bestia', 3, L([1, 3000], [3, 5000]), [E('attack', [exhaust(1)])]);
+S('g06', 'Formica Tagliafoglie', 'C', 'Insetto', 3, L([1, 2000], [3, 4000]), [E('summon', [charge(1)]), E('attack', [charge(1)], { level: 2 })]);
+S('g07', 'Orso dei Pini', 'R', 'Bestia', 4, L([1, 4000], [3, 7000]), [E('block', [boostSelf(2000)], { level: 2 })]);
+S('g08', 'Vespa Regina Vespira', 'R', 'Insetto', 4, L([1, 3000], [3, 5000]), [E('attack', [exhaust(1)]), E('attack', [exhaust(1)], { level: 2 })]);
+S('g09', 'Scarabeo Corazzato Ironhorn', 'R', 'Insetto', 5, L([1, 5000], [4, 8000]), [E('summon', [charge(1)]), E('attack', [exhaust(1)], { level: 2 })]);
+S('g10', 'Albero Guardiano Silvano', 'R', 'Pianta', 6, L([1, 6000], [3, 9000]), [E('summon', [charge(2)])]);
+S('g11', 'Re Leone Gaiaros', 'X', 'Bestia', 7, L([1, 7000], [3, 10000]), [E('attack', [exhaust(1)]), E('attack', [refresh], { soul: true })]);
+S('g12', 'Drago Germoglio Verdaron', 'X', 'Pianta', 7, L([1, 6000], [4, 11000]), [E('summon', [charge(3)]), E('attack', [exhaust(1)], { level: 2 })]);
+M('g13', 'Vento di Foglie', 'C', 2, [E('main', [charge(2)]), E('flash', [exhaust(1)])]);
+M('g14', 'Radici Avvolgenti', 'C', 3, [E('flash', [exhaust(2)])]);
+M('g15', 'Pioggia Fertile', 'R', 4, [E('main', [charge(3)])]);
+M('g16', 'Ruggito della Giungla', 'R', 3, [E('flash', [boost(3000)])]);
+S('g19', 'Corno della Bestia', 'R', 'Arma', 3, L([1, 2000], [3, 3000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [exhaust(1)])] } });
+S('g20', 'Zanne di Liana', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 1000, effects: [E('attack', [charge(1)])] } });
+
+// BIANCO — Macchine, golem e ghiaccio: difesa e ritorno in mano
+S('w01', 'Droide Sentinella', 'C', 'Macchina', 1, L([1, 1000], [2, 3000]));
+S('w02', 'Pinguino Corazzato', 'C', 'Bestia', 1, L([1, 2000]), [E('block', [boostSelf(1000)])]);
+S('w03', 'Golem di Neve', 'C', 'Golem', 2, L([1, 3000], [3, 4000]));
+S('w04', 'Drone Riparatore', 'C', 'Macchina', 2, L([1, 1000], [3, 3000]), [E('block', [refresh], { level: 2 })]);
+S('w05', 'Mecha Lanciere', 'C', 'Macchina', 3, L([1, 3000], [3, 5000]), [E('summon', [bounce(3)])]);
+S('w06', 'Soldato di Cristallo', 'C', 'Golem', 3, L([1, 4000], [3, 5000]));
+S('w07', 'Robo Scudo Aegis', 'R', 'Macchina', 4, L([1, 4000], [3, 6000]), [E('block', [boostSelf(3000)])]);
+S('w08', "Lupo d'Acciaio Fenrix", 'R', 'Macchina', 4, L([1, 4000], [4, 7000]), [E('attack', [bounce(2)], { level: 2 })]);
+S('w09', 'Fortezza Mobile Glacis', 'R', 'Macchina', 5, L([1, 5000], [3, 8000]), [E('block', [refresh], { level: 2 })]);
+S('w10', 'Valchiria Meccanica', 'R', 'Macchina', 6, L([1, 6000], [3, 9000]), [E('summon', [bounce(4)])]);
+S('w11', "Titano d'Argento Valkor", 'X', 'Golem', 7, L([1, 7000], [4, 11000]), [E('summon', [bounce(5)]), E('block', [refresh], { soul: true })]);
+S('w12', 'Drago Glaciale Frostheim', 'X', 'Drago', 7, L([1, 7000], [3, 10000]), [E('attack', [bounce(4)]), E('block', [refresh], { level: 2 })]);
+M('w13', 'Barriera Bianca', 'C', 2, [E('flash', [boost(4000)])]);
+M('w14', 'Bufera', 'C', 2, [E('main', [bounce(4)])]);
+M('w15', 'Muro di Ghiaccio', 'R', 2, [E('flash', [exhaust(1)])]);
+M('w16', 'Valanga', 'R', 5, [E('main', [bounce(5), bounce(3)])]);
+S('w19', 'Armatura Polare', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 3, bp: 4000, effects: [E('block', [refresh])] } });
+S('w20', 'Cannone Criogenico', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('attack', [bounce(2)])] } });
+
+// GIALLO — Angeli, fate e uccelli sacri: pesca, potenziamenti, vite
+S('y01', 'Fatina dei Petali', 'C', 'Fata', 1, L([1, 1000], [2, 3000]));
+S('y02', 'Colomba Lucente', 'C', 'Uccello sacro', 1, L([1, 1000], [2, 2000]), [E('destroyed', [draw(1)])]);
+S('y03', 'Angelo Messaggero', 'C', 'Angelo', 2, L([1, 2000], [3, 3000]), [E('summon', [draw(1)])]);
+S('y04', 'Folletto Dorato', 'C', 'Fata', 2, L([1, 2000], [3, 4000]), [E('attack', [draw(1)], { level: 2 })]);
+S('y05', 'Paladina della Luce', 'C', 'Angelo', 3, L([1, 3000], [3, 5000]), [E('block', [boostSelf(3000)])]);
+S('y06', 'Sacerdotessa del Sole', 'C', 'Angelo', 3, L([1, 2000], [3, 4000]), [E('summon', [draw(1)]), E('attack', [boostSelf(2000)], { level: 2 })]);
+S('y07', 'Unicorno Celeste', 'R', 'Bestia sacra', 4, L([1, 4000], [3, 6000]), [E('attack', [draw(1)])]);
+S('y08', 'Fata Regina Aurelia', 'R', 'Fata', 4, L([1, 3000], [3, 5000]), [E('summon', [draw(2)])]);
+S('y09', 'Arcangela Seraphine', 'R', 'Angelo', 5, L([1, 4000], [3, 7000]), [E('summon', [heal(1)])]);
+S('y10', 'Grifone Sacro', 'R', 'Bestia sacra', 5, L([1, 6000], [3, 9000]), [E('attack', [boostSelf(3000)]), E('block', [boostSelf(3000)], { level: 2 })]);
+S('y11', "Dea dell'Aurora Lumeria", 'X', 'Angelo', 7, L([1, 6000], [3, 10000]), [E('summon', [draw(2)]), E('attack', [boostSelf(3000)], { level: 2 }), E('attack', [heal(1)], { soul: true })]);
+S('y12', 'Fenice Dorata Solenne', 'X', 'Uccello sacro', 7, L([1, 7000], [4, 11000]), [E('attack', [draw(1)]), E('destroyed', [heal(1)])]);
+M('y13', 'Scudo di Luce', 'C', 2, [E('main', [draw(2)]), E('flash', [boost(3000)])]);
+M('y14', 'Benedizione', 'C', 1, [E('flash', [boost(3000)])]);
+M('y15', 'Preghiera', 'R', 3, [E('main', [heal(1), draw(1)])]);
+M('y16', 'Giudizio Celeste', 'R', 5, [E('main', [destroyC(4)])]);
+S('y19', 'Ali Celesti', 'R', 'Ali', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('attack', [draw(1)])] } });
+S('y20', 'Aureola del Campione', 'C', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, effects: [E('block', [boostSelf(2000)])] } });
+
+// BLU — Creature degli abissi, giganti e pirati: distruzione del mazzo, indebolimento
+S('b01', 'Granchio Corazzato', 'C', 'Abissale', 1, L([1, 2000], [3, 3000]), [E('attack', [mill(1)])]);
+S('b02', 'Pesce Lanterna', 'C', 'Abissale', 1, L([1, 1000], [2, 2000]), [E('destroyed', [weaken(2000)])]);
+S('b03', 'Corsaro Squalo', 'C', 'Pirata', 2, L([1, 2000], [3, 4000]), [E('summon', [mill(2)])]);
+S('b04', 'Mozzo Tritone', 'C', 'Pirata', 2, L([1, 3000], [3, 4000]), [E('attack', [mill(2)], { level: 2 })]);
+S('b05', 'Gigante delle Maree', 'C', 'Gigante', 3, L([1, 4000], [2, 6000]), [E('attack', [mill(2)])]);
+S('b06', 'Medusa Ipnotica', 'C', 'Abissale', 3, L([1, 3000], [3, 4000]), [E('summon', [weaken(3000)])]);
+S('b07', 'Capitano Ancora Grigia', 'R', 'Pirata', 4, L([1, 4000], [3, 6000]), [E('summon', [mill(2), weaken(2000)])]);
+S('b08', 'Serpente Marino Lymn', 'R', 'Abissale', 4, L([1, 4000], [4, 7000]), [E('attack', [weaken(2000)])]);
+S('b09', 'Kraken Abissale', 'R', 'Abissale', 5, L([1, 5000], [3, 8000]), [E('attack', [mill(3)]), E('attack', [weaken(3000)], { level: 2 })]);
+S('b10', 'Gigante di Corallo', 'R', 'Gigante', 6, L([1, 7000], [3, 9000]), [E('summon', [mill(4)])]);
+S('b11', 'Signore degli Abissi Thalassor', 'X', 'Gigante', 7, L([1, 7000], [4, 11000]), [E('attack', [mill(4)]), E('attack', [weaken(5000)], { soul: true })]);
+S('b12', 'Leviatano Tempestoso', 'X', 'Abissale', 7, L([1, 7000], [3, 10000]), [E('summon', [weaken(4000)]), E('attack', [mill(5)], { level: 2 })]);
+M('b13', 'Onda Anomala', 'C', 3, [E('flash', [weaken(3000)])]);
+M('b14', 'Mareggiata', 'C', 2, [E('main', [mill(3), draw(1)])]);
+M('b15', 'Vortice degli Abissi', 'R', 3, [E('main', [mill(2), draw(2)])]);
+M('b16', 'Bonaccia', 'R', 1, [E('flash', [exhaust(1)])]);
+S('b19', 'Tridente dei Mari', 'R', 'Arma', 4, L([1, 3000], [3, 5000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [weaken(2000)])] } });
+S('b20', 'Ancora Spezzata', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('attack', [mill(1)])] } });
+
+// ===== Espansione: 180 carte (30 per colore) =====
+// ROSSO
+S('r21', 'Cucciolo di Drago Favilla', 'C', 'Drago', 1, L([1, 1000], [2, 2000]), [E('attack', [boostSelf(1000)], { level: 2 })]);
+S('r22', 'Geco Ardente', 'C', 'Rettile', 1, L([1, 2000]));
+S('r23', 'Iena di Cenere', 'C', 'Bestia', 2, L([1, 2000], [3, 4000]), [E('destroyed', [draw(1)])]);
+S('r24', 'Drago Scaglia Rossa', 'C', 'Drago', 2, L([1, 2000], [3, 4000]), [E('summon', [destroy(1000)])]);
+S('r25', 'Rinoceronte Magmatico', 'C', 'Bestia', 3, L([1, 4000], [3, 5000]));
+S('r26', 'Viverna da Guardia', 'C', 'Drago', 3, L([1, 3000], [3, 5000]), [E('block', [boostSelf(2000)])]);
+S('r27', 'Aquila Solare', 'C', 'Bestia alata', 3, L([1, 2000], [3, 4000]), [E('attack', [destroy(2000)], { level: 2 })]);
+S('r28', 'Guerriero delle Braci', 'C', 'Guerriero', 4, L([1, 4000], [3, 6000]), [E('attack', [boostSelf(2000)])]);
+S('r29', 'Drago Cometa Rubra', 'R', 'Drago', 4, L([1, 4000], [3, 6000]), [E('summon', [destroy(3000)])]);
+S('r30', 'Grifone Reale Ardor', 'R', 'Bestia alata', 5, L([1, 5000], [3, 7000]), [E('attack', [destroy(3000)])]);
+S('r31', 'Drago Bicorno Tauros', 'R', 'Drago', 5, L([1, 5000], [4, 8000]), [E('attack', [refresh], { level: 2 })]);
+S('r32', 'Cavaliere della Fornace', 'R', 'Guerriero', 5, L([1, 4000], [3, 7000]), [E('summon', [destroy(2000)]), E('attack', [destroy(3000)], { level: 2 })]);
+S('r33', 'Drago Lanciere Pyrex', 'R', 'Drago', 6, L([1, 6000], [3, 9000]), [E('attack', [destroy(5000)])]);
+S('r34', 'Salamandra Regina', 'R', 'Rettile', 3, L([1, 3000], [3, 5000]), [E('summon', [destroy(1000)]), E('destroyed', [draw(1)])]);
+S('r35', 'Fenice Crepitante', 'R', 'Bestia alata', 4, L([1, 4000], [3, 6000]), [E('destroyed', [destroy(3000)])]);
+S('r36', 'Drago Imperiale Fiammaregia', 'X', 'Drago', 7, L([1, 8000], [3, 11000], [5, 14000]), [E('summon', [destroy(4000)]), E('attack', [destroy(4000)], { level: 2 })]);
+S('r37', 'Fenice Eterna Ignifera', 'X', 'Bestia alata', 6, L([1, 6000], [3, 9000]), [E('attack', [destroy(4000)]), E('destroyed', [draw(2)])]);
+S('r38', 'Drago Supremo Vulkanor', 'X', 'Drago', 8, L([1, 9000], [4, 13000]), [E('attack', [destroy(7000)]), E('attack', [refresh], { soul: true })]);
+S('r39', 'Spada Solare Helion', 'R', 'Arma', 4, L([1, 3000], [3, 5000]), [], { brave: { minCost: 4, bp: 4000, effects: [E('attack', [destroy(4000)])] } });
+S('r40', 'Armatura del Drago', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [boostSelf(2000)])] } });
+S('r41', 'Artiglio di Lava', 'C', 'Arma', 2, L([1, 1000], [2, 2000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('attack', [destroy(1000)])] } });
+S('r42', 'Lama Scintillante', 'C', 'Arma', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('attack', [boostSelf(1000)])] } });
+M('r43', 'Esplosione Stellare', 'R', 5, [E('main', [destroy(5000)])]);
+M('r44', 'Furia del Drago', 'R', 3, [E('flash', [boost(4000)])]);
+M('r45', 'Scintilla', 'C', 1, [E('flash', [destroy(1000)])]);
+M('r46', 'Fiamme Gemelle', 'C', 4, [E('main', [destroy(2000), destroy(2000)])]);
+M('r47', 'Colpo di Coda', 'C', 2, [E('flash', [destroy(2000)])]);
+M('r48', 'Respiro Ardente', 'C', 3, [E('main', [destroy(3000)]), E('flash', [boost(2000)])]);
+
+// VIOLA
+S('p21', 'Ombra Strisciante', 'C', 'Spettro', 1, L([1, 1000], [3, 2000]), [E('destroyed', [shoot(1)])]);
+S('p22', 'Corvo Sepolcrale', 'C', 'Demone', 1, L([1, 1000]));
+S('p23', 'Zombie Errante', 'C', 'Non morto', 2, L([1, 2000], [3, 3000]));
+S('p24', 'Spettro della Nebbia', 'C', 'Spettro', 2, L([1, 1000], [3, 3000]), [E('block', [shoot(1)])]);
+S('p25', 'Diavoletto Ghignante', 'C', 'Demone', 3, L([1, 2000], [3, 4000]), [E('attack', [shoot(1)])]);
+S('p26', 'Scheletro Arciere', 'C', 'Non morto', 3, L([1, 3000], [3, 4000]), [E('summon', [shoot(1)], { level: 2 })]);
+S('p27', 'Lanterna Infestata', 'C', 'Spettro', 2, L([1, 1000], [2, 2000]), [E('destroyed', [draw(1)])]);
+S('p28', 'Cavaliere Senza Testa', 'C', 'Non morto', 4, L([1, 4000], [3, 6000]), [E('attack', [shoot(1)], { level: 2 })]);
+S('p29', 'Vampira Notturna', 'R', 'Demone', 4, L([1, 3000], [3, 5000]), [E('attack', [shoot(1)])]);
+S('p30', 'Negromante Vesper', 'R', 'Non morto', 5, L([1, 4000], [3, 6000]), [E('summon', [shoot(1), draw(1)])]);
+S('p31', 'Spettro Urlante', 'R', 'Spettro', 4, L([1, 3000], [4, 6000]), [E('summon', [shoot(1)]), E('block', [shoot(1)])]);
+S('p32', 'Demone Cornuto Gorrak', 'R', 'Demone', 5, L([1, 5000], [3, 7000]), [E('attack', [shoot(2)], { level: 2 })]);
+S('p33', 'Ragno delle Tombe', 'R', 'Insetto', 3, L([1, 2000], [3, 4000]), [E('attack', [shoot(1)])]);
+S('p34', 'Ninja Ombra Kurogane', 'R', 'Spettro', 5, L([1, 4000], [3, 6000]), [E('attack', [shoot(1)]), E('attack', [refresh], { level: 2 })]);
+S('p35', "Gufo dell'Oblio", 'R', 'Demone', 3, L([1, 2000], [3, 4000]), [E('summon', [draw(1)])]);
+S('p36', 'Re Lich Mortevalle', 'X', 'Non morto', 7, L([1, 7000], [4, 11000]), [E('summon', [shoot(3)]), E('attack', [shoot(2)], { soul: true })]);
+S('p37', "Dragone d'Ombra Umbrax", 'X', 'Demone', 7, L([1, 7000], [3, 10000]), [E('attack', [shoot(2)]), E('destroyed', [shoot(2)])]);
+S('p38', 'Imperatrice Spettrale Noctis', 'X', 'Spettro', 6, L([1, 6000], [3, 9000]), [E('summon', [shoot(2)]), E('attack', [shoot(1)], { level: 2 })]);
+S('p39', 'Falce del Crepuscolo', 'R', 'Arma', 4, L([1, 3000], [3, 4000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [shoot(1)])] } });
+S('p40', 'Mantello della Notte', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, effects: [E('block', [shoot(1)])] } });
+S('p41', 'Artiglio Maledetto', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 3, bp: 1000, effects: [E('attack', [shoot(1)])] } });
+S('p42', 'Catene Spettrali', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('block', [boostSelf(1000)])] } });
+M('p43', 'Eclissi', 'R', 5, [E('main', [shoot(3)])]);
+M('p44', 'Sussurro Mortale', 'R', 3, [E('flash', [shoot(2)])]);
+M('p45', 'Brivido', 'C', 2, [E('flash', [weaken(2000)])]);
+M('p46', 'Rituale Oscuro', 'C', 3, [E('main', [shoot(1), draw(1)])]);
+M('p47', 'Anime Perdute', 'C', 4, [E('main', [shoot(1), shoot(1)])]);
+M('p48', 'Nebbia Velenosa', 'C', 2, [E('main', [draw(1)]), E('flash', [shoot(1)])]);
+
+// VERDE
+S('g21', 'Bruco Smeraldo', 'C', 'Insetto', 1, L([1, 1000], [3, 3000]));
+S('g22', 'Coniglio Muschiato', 'C', 'Bestia', 1, L([1, 1000], [2, 2000]), [E('destroyed', [charge(1)])]);
+S('g23', 'Lupo dei Boschi', 'C', 'Bestia', 2, L([1, 2000], [3, 4000]), [E('attack', [exhaust(1)], { level: 2 })]);
+S('g24', 'Cavalletta Lama', 'C', 'Insetto', 2, L([1, 2000], [2, 3000]), [E('attack', [charge(1)], { level: 2 })]);
+S('g25', 'Tartaruga di Muschio', 'C', 'Bestia', 3, L([1, 4000], [3, 6000]), [E('block', [boostSelf(1000)])]);
+S('g26', 'Scarabeo Rinoceronte', 'C', 'Insetto', 3, L([1, 2000], [3, 5000]), [E('summon', [charge(1)])]);
+S('g27', 'Fiore Carnivoro', 'C', 'Pianta', 2, L([1, 2000], [3, 3000]), [E('block', [exhaust(1)])]);
+S('g28', 'Alce Ramificato', 'C', 'Bestia', 4, L([1, 4000], [3, 6000]), [E('attack', [exhaust(1)])]);
+S('g29', 'Gorilla di Giada', 'R', 'Bestia', 5, L([1, 5000], [3, 8000]), [E('summon', [charge(1)]), E('attack', [exhaust(1)])]);
+S('g30', 'Ragno Tessitore', 'R', 'Insetto', 4, L([1, 3000], [3, 5000]), [E('summon', [exhaust(2)])]);
+S('g31', 'Treant Antico', 'R', 'Pianta', 5, L([1, 5000], [4, 8000]), [E('summon', [charge(2)])]);
+S('g32', 'Pantera Smeraldo', 'R', 'Bestia', 4, L([1, 4000], [3, 6000]), [E('attack', [refresh], { level: 2 })]);
+S('g33', 'Calabrone Corazzato', 'R', 'Insetto', 3, L([1, 2000], [3, 5000]), [E('attack', [exhaust(1)])]);
+S('g34', 'Rinoceronte delle Felci', 'R', 'Bestia', 6, L([1, 6000], [3, 9000]), [E('attack', [exhaust(2)])]);
+S('g35', 'Driade della Quercia', 'R', 'Fata', 3, L([1, 1000], [3, 4000]), [E('summon', [charge(1)])]);
+S('g36', 'Re Cervo Sylvaros', 'X', 'Bestia', 7, L([1, 7000], [3, 10000]), [E('summon', [charge(1)]), E('attack', [exhaust(1)]), E('attack', [refresh], { level: 2 })]);
+S('g37', 'Imperatrice Mantide Viridia', 'X', 'Insetto', 7, L([1, 7000], [4, 11000]), [E('attack', [exhaust(2), charge(2)])]);
+S('g38', 'Albero Primo Arborea', 'X', 'Pianta', 8, L([1, 8000], [4, 12000]), [E('summon', [charge(3)]), E('attack', [exhaust(2)], { level: 2 })]);
+S('g39', 'Zanne del Lupo Alfa', 'R', 'Arma', 3, L([1, 2000], [3, 3000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [exhaust(1)])] } });
+S('g40', 'Armatura di Corteccia', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, effects: [E('block', [boostSelf(2000)])] } });
+S('g41', 'Corno di Cervo', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 3, bp: 1000, effects: [E('attack', [exhaust(1)])] } });
+S('g42', 'Artiglio Selvatico', 'C', 'Arma', 2, L([1, 1000], [2, 2000]), [], { brave: { minCost: 2, bp: 1000, effects: [E('attack', [charge(1)])] } });
+M('g43', 'Germogliare', 'R', 4, [E('main', [charge(3)])]);
+M('g44', 'Rovi Spinosi', 'R', 3, [E('flash', [boost(4000)])]);
+M('g45', 'Linfa Vitale', 'C', 2, [E('main', [charge(1), draw(1)])]);
+M('g46', 'Morso della Bestia', 'C', 2, [E('flash', [boost(2000)])]);
+M('g47', 'Liane Intrecciate', 'C', 2, [E('flash', [exhaust(1)])]);
+M('g48', 'Raccolto', 'C', 4, [E('main', [charge(2), draw(1)])]);
+
+// BIANCO
+S('w21', 'Robottino Bullone', 'C', 'Macchina', 1, L([1, 1000], [3, 3000]));
+S('w22', "Foca d'Argento", 'C', 'Bestia', 1, L([1, 2000]), [E('block', [boostSelf(1000)])]);
+S('w23', 'Sentinella di Ghiaccio', 'C', 'Golem', 2, L([1, 3000], [3, 4000]));
+S('w24', 'Drone Esploratore', 'C', 'Macchina', 2, L([1, 1000], [3, 3000]), [E('summon', [bounce(1)])]);
+S('w25', 'Cavaliere Glaciale', 'C', 'Guerriero', 3, L([1, 3000], [3, 5000]), [E('block', [refresh], { level: 2 })]);
+S('w26', 'Gru Meccanica', 'C', 'Macchina', 3, L([1, 3000], [3, 5000]), [E('summon', [bounce(2)])]);
+S('w27', 'Orso Polare Corazzato', 'C', 'Bestia', 3, L([1, 4000], [3, 5000]), [E('block', [boostSelf(1000)])]);
+S('w28', 'Mecha Scudiero', 'C', 'Macchina', 4, L([1, 4000], [3, 6000]), [E('block', [boostSelf(2000)])]);
+S('w29', 'Robo Samurai Tetsuo', 'R', 'Macchina', 5, L([1, 5000], [3, 7000]), [E('attack', [bounce(3)])]);
+S('w30', 'Golem di Cristallo', 'R', 'Golem', 4, L([1, 5000], [3, 7000]), [E('block', [refresh], { level: 2 })]);
+S('w31', 'Lupo Cibernetico', 'R', 'Macchina', 4, L([1, 4000], [3, 6000]), [E('attack', [bounce(3)], { level: 2 })]);
+S('w32', "Valchiria d'Acciaio", 'R', 'Macchina', 5, L([1, 5000], [3, 7000]), [E('summon', [bounce(3)])]);
+S('w33', 'Carro Armato Polare', 'R', 'Macchina', 6, L([1, 6000], [3, 9000]), [E('attack', [bounce(4)])]);
+S('w34', 'Fortezza Volante', 'R', 'Macchina', 6, L([1, 6000], [4, 9000]), [E('block', [refresh]), E('block', [boostSelf(2000)], { level: 2 })]);
+S('w35', 'Tricheco Guardiano', 'R', 'Bestia', 3, L([1, 4000], [3, 5000]), [E('block', [boostSelf(2000)])]);
+S('w36', 'Gigante Meccanico Colossus', 'X', 'Macchina', 7, L([1, 8000], [4, 12000]), [E('summon', [bounce(4)]), E('attack', [bounce(4)], { level: 2 })]);
+S('w37', 'Drago Cristallino Prisma', 'X', 'Drago', 7, L([1, 7000], [3, 10000]), [E('block', [refresh]), E('attack', [bounce(5)], { level: 2 })]);
+S('w38', 'Imperatore di Ghiaccio Hiemvald', 'X', 'Guerriero', 6, L([1, 8000], [3, 11000]), [E('summon', [bounce(5)]), E('block', [refresh], { soul: true })]);
+S('w39', 'Scudo del Bastione', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 3, bp: 4000, effects: [E('block', [boostSelf(2000)])] } });
+S('w40', 'Cannone Orbitale', 'R', 'Arma', 3, L([1, 3000], [3, 4000]), [], { brave: { minCost: 4, bp: 3000, effects: [E('attack', [bounce(3)])] } });
+S('w41', 'Armatura di Brina', 'C', 'Armatura', 2, L([1, 1000]), [], { brave: { minCost: 3, bp: 2000, effects: [E('block', [refresh])] } });
+S('w42', 'Lama di Cristallo', 'C', 'Arma', 2, L([1, 2000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('attack', [bounce(1)])] } });
+M('w43', 'Tempesta Polare', 'R', 4, [E('main', [bounce(4), exhaust(1)])]);
+M('w44', 'Campo di Forza', 'R', 2, [E('flash', [boost(5000)])]);
+M('w45', 'Gelo Improvviso', 'C', 1, [E('main', [draw(1)]), E('flash', [exhaust(1)])]);
+M('w46', 'Riparazione', 'C', 2, [E('main', [draw(1)]), E('flash', [boost(2000)])]);
+M('w47', 'Ritirata', 'C', 2, [E('main', [bounce(2)])]);
+M('w48', 'Barriera di Ghiaccio', 'C', 1, [E('flash', [boost(3000)])]);
+
+// GIALLO
+S('y21', 'Pulcino Dorato', 'C', 'Uccello sacro', 1, L([1, 1000], [2, 2000]), [E('destroyed', [draw(1)])]);
+S('y22', 'Fata Lucciola', 'C', 'Fata', 1, L([1, 1000], [2, 2000]));
+S('y23', 'Cherubino', 'C', 'Angelo', 2, L([1, 1000], [3, 3000]), [E('destroyed', [draw(1)])]);
+S('y24', 'Paladino Novizio', 'C', 'Guerriero', 2, L([1, 2000], [3, 4000]), [E('block', [boostSelf(2000)])]);
+S('y25', 'Cervo Dorato', 'C', 'Bestia sacra', 3, L([1, 3000], [3, 5000]), [E('attack', [draw(1)], { level: 2 })]);
+S('y26', 'Monaca della Luce', 'C', 'Angelo', 3, L([1, 2000], [3, 4000]), [E('summon', [draw(1)])]);
+S('y27', 'Leone Alato Aurum', 'C', 'Bestia sacra', 3, L([1, 3000], [3, 5000]), [E('attack', [boostSelf(2000)])]);
+S('y28', 'Cavaliere del Grifone', 'C', 'Guerriero', 4, L([1, 4000], [3, 6000]), [E('attack', [boostSelf(2000)])]);
+S('y29', 'Angelo Custode', 'R', 'Angelo', 4, L([1, 3000], [3, 6000]), [E('summon', [draw(1)]), E('block', [boostSelf(3000)])]);
+S('y30', 'Pegaso Celeste', 'R', 'Bestia sacra', 4, L([1, 4000], [3, 6000]), [E('attack', [draw(1)])]);
+S('y31', 'Fata della Fortuna', 'R', 'Fata', 3, L([1, 2000], [3, 4000]), [E('summon', [draw(2)])]);
+S('y32', 'Valchiria Solare', 'R', 'Angelo', 5, L([1, 5000], [3, 8000]), [E('attack', [boostSelf(3000)]), E('block', [boostSelf(3000)], { level: 2 })]);
+S('y33', 'Aquila Imperiale', 'R', 'Uccello sacro', 5, L([1, 5000], [3, 7000]), [E('attack', [draw(1)])]);
+S('y34', 'Sommo Sacerdote', 'R', 'Angelo', 6, L([1, 5000], [3, 8000]), [E('summon', [heal(1), draw(1)])]);
+S('y35', 'Gufo della Saggezza', 'R', 'Uccello sacro', 2, L([1, 2000], [3, 3000]), [E('summon', [draw(1)])]);
+S('y36', 'Serafino Supremo Elyon', 'X', 'Angelo', 7, L([1, 7000], [3, 10000]), [E('summon', [heal(1)]), E('attack', [boostSelf(3000)]), E('attack', [draw(2)], { soul: true })]);
+S('y37', 'Drago Celeste Aurion', 'X', 'Drago', 7, L([1, 8000], [3, 11000]), [E('attack', [draw(1)]), E('attack', [destroyC(4)], { level: 2 })]);
+S('y38', 'Regina delle Fate Primula', 'X', 'Fata', 6, L([1, 5000], [3, 9000]), [E('summon', [draw(3)]), E('block', [boostSelf(3000)], { level: 2 })]);
+S('y39', 'Spada della Luce', 'R', 'Arma', 3, L([1, 2000], [3, 3000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [draw(1)])] } });
+S('y40', 'Ali del Serafino', 'R', 'Ali', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, effects: [E('attack', [boostSelf(2000)])] } });
+S('y41', 'Aureola Brillante', 'C', 'Armatura', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('block', [boostSelf(1000)])] } });
+S('y42', 'Scudo Dorato', 'C', 'Armatura', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 3000, effects: [] } });
+M('y43', 'Miracolo', 'R', 4, [E('main', [heal(2), draw(1)])]);
+M('y44', 'Luce Divina', 'R', 3, [E('flash', [boost(5000)])]);
+M('y45', 'Raggio di Sole', 'C', 1, [E('main', [draw(1)])]);
+M('y46', 'Cantico', 'C', 2, [E('main', [draw(2)])]);
+M('y47', 'Scudo Sacro', 'C', 2, [E('flash', [boost(3000)])]);
+M('y48', 'Sentenza', 'C', 4, [E('main', [destroyC(3)])]);
+
+// BLU
+S('b21', 'Pesciolino Pinnablu', 'C', 'Abissale', 1, L([1, 1000], [2, 2000]), [E('attack', [mill(1)])]);
+S('b22', 'Polpo Inchiostro', 'C', 'Abissale', 1, L([1, 1000], [3, 2000]), [E('destroyed', [weaken(1000)])]);
+S('b23', 'Marinaio Ribelle', 'C', 'Pirata', 2, L([1, 2000], [3, 4000]), [E('attack', [mill(1)])]);
+S('b24', 'Anguilla Elettrica', 'C', 'Abissale', 2, L([1, 2000], [3, 3000]), [E('attack', [weaken(1000)])]);
+S('b25', 'Gigante di Scoglio', 'C', 'Gigante', 3, L([1, 4000], [3, 5000]));
+S('b26', 'Calamaro Gigante', 'C', 'Abissale', 3, L([1, 3000], [3, 5000]), [E('summon', [mill(2)])]);
+S('b27', 'Nostromo Barbagrigia', 'C', 'Pirata', 3, L([1, 3000], [3, 4000]), [E('summon', [mill(2)])]);
+S('b28', 'Razza Fluttuante', 'C', 'Abissale', 4, L([1, 4000], [3, 6000]), [E('attack', [weaken(2000)])]);
+S('b29', 'Squalo Martello', 'R', 'Abissale', 4, L([1, 4000], [3, 6000]), [E('attack', [mill(2)]), E('attack', [weaken(2000)], { level: 2 })]);
+S('b30', 'Ammiraglia Corsara Maren', 'R', 'Pirata', 5, L([1, 5000], [3, 7000]), [E('summon', [mill(4)])]);
+S('b31', 'Murena Abissale', 'R', 'Abissale', 3, L([1, 3000], [3, 5000]), [E('attack', [weaken(2000)])]);
+S('b32', 'Gigante dei Ghiacci Marini', 'R', 'Gigante', 6, L([1, 7000], [3, 9000]), [E('attack', [mill(2), weaken(2000)])]);
+S('b33', 'Balena Tonante', 'R', 'Abissale', 5, L([1, 7000], [4, 9000]), [E('summon', [mill(3)])]);
+S('b34', 'Sirena del Gorgo', 'R', 'Fata', 3, L([1, 2000], [3, 4000]), [E('summon', [weaken(2000)])]);
+S('b35', 'Granchio Reale', 'R', 'Abissale', 4, L([1, 5000], [3, 7000]), [E('block', [boostSelf(2000)])]);
+S('b36', 'Re dei Mari Nerevald', 'X', 'Gigante', 7, L([1, 7000], [4, 11000]), [E('attack', [mill(3), weaken(4000)])]);
+S('b37', 'Kraken Primordiale Tethyx', 'X', 'Abissale', 7, L([1, 8000], [3, 12000]), [E('summon', [mill(5)]), E('attack', [weaken(5000)], { level: 2 })]);
+S('b38', 'Drago Marino Abyssion', 'X', 'Drago', 7, L([1, 7000], [3, 10000]), [E('attack', [mill(3)]), E('attack', [refresh], { soul: true })]);
+S('b39', 'Tridente Abissale', 'R', 'Arma', 4, L([1, 3000], [3, 4000]), [], { brave: { minCost: 4, bp: 3000, effects: [E('attack', [mill(3)])] } });
+S('b40', 'Ancora del Leviatano', 'R', 'Arma', 3, L([1, 2000]), [], { brave: { minCost: 3, bp: 3000, effects: [E('attack', [weaken(2000)])] } });
+S('b41', 'Arpione', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, effects: [E('attack', [weaken(1000)])] } });
+S('b42', 'Corazza di Conchiglia', 'C', 'Armatura', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 2000, effects: [E('block', [boostSelf(1000)])] } });
+M('b43', 'Maremoto', 'R', 3, [E('main', [mill(3), weaken(4000)])]);
+M('b44', 'Gorgo', 'R', 3, [E('flash', [weaken(4000)])]);
+M('b45', 'Spruzzo', 'C', 1, [E('flash', [weaken(1000)])]);
+M('b46', 'Marea Calante', 'C', 3, [E('main', [weaken(3000)])]);
+M('b47', 'Nebbia Marina', 'C', 2, [E('main', [draw(1)]), E('flash', [exhaust(1)])]);
+M('b48', 'Tesoro Sommerso', 'C', 2, [E('main', [draw(2)])]);
+
+// ===== Set «Scontro»: 120 carte (20 per colore) con nuove meccaniche =====
+const clash = (level) => ({ k: 'clash', level }), dbl = (level) => ({ k: 'double', level }), armor = (colors, level) => ({ k: 'armor', colors, level });
+const aura = (color, bp, level) => ({ color, bp, level });
+const grant = (...kw) => ({ do: 'grant', kw }), change = maxCost => ({ do: 'change', maxCost });
+// spirito bicolore: colore principale dal codice, secondo colore indicato
+function S2(id, name, rarity, family, cost, second, levels, effects = [], extra = {}) {
+  S(id, name, rarity, family, cost, levels, effects, extra);
+  const c = CARDS[id], p = c.color;
+  c.colors = [p, second]; c.reduction = { [p]: rarity === 'X' ? 3 : Math.max(1, Math.round(cost * 0.45)), [second]: rarity === 'X' ? 2 : 1 };
+}
+const KW = (...k) => ({ kw: k });
+
+// ROSSO
+S('r51', 'Drago Assaltatore Krag', 'C', 'Drago', 2, L([1, 2000], [3, 4000]), [], KW(clash()));
+S('r52', 'Lupo delle Fiamme Gemelle', 'C', 'Bestia', 3, L([1, 3000], [3, 5000]), [], KW(dbl(2)));
+S('r53', 'Guerriera Fiammante', 'C', 'Guerriero', 2, L([1, 2000], [3, 3000]), [E('attack', [boostSelf(1000)])], KW(clash()));
+S('r54', 'Drago Martello', 'C', 'Drago', 4, L([1, 4000], [3, 6000]), [], KW(clash(), dbl(2)));
+S('r55', 'Salamandra Scudo', 'C', 'Rettile', 3, L([1, 3000], [3, 5000]), [], KW(armor(['purple'])));
+S('r56', 'Viverna Araldo', 'C', 'Drago', 3, L([1, 2000], [3, 4000]), [], { aura: aura('red', 1000) });
+S2('r57', "Drago d'Ossidiana", 'C', 'Drago', 3, 'purple', L([1, 3000], [3, 5000]), [E('summon', [shoot(1)])]);
+S2('r58', 'Grifone del Vapore', 'R', 'Bestia alata', 4, 'blue', L([1, 4000], [3, 6000]), [E('attack', [destroy(3000)]), E('attack', [mill(2)], { level: 2 })]);
+S2('r59', 'Paladino della Fiamma Sacra', 'R', 'Guerriero', 5, 'yellow', L([1, 5000], [3, 7000]), [E('attack', [destroy(3000)]), E('block', [boostSelf(2000)])]);
+S('r60', 'Drago Berserker Rhagor', 'R', 'Drago', 5, L([1, 5000], [4, 8000]), [], KW(clash(), dbl(2)));
+S('r61', 'Fenice Guardiana', 'R', 'Bestia alata', 4, L([1, 4000], [3, 6000]), [E('destroyed', [draw(1)])], { aura: aura('red', 1000, 2) });
+S('r62', "Drago Corazza d'Acciaio", 'R', 'Drago', 6, L([1, 6000], [3, 9000]), [E('attack', [destroy(4000)])], KW(armor(['purple', 'blue'])));
+S('r63', 'Imperatore Drago Ignivar', 'X', 'Drago', 7, L([1, 8000], [3, 11000], [5, 14000]), [E('attack', [destroy(5000)], { level: 2 })], KW(clash(), dbl()));
+S2('r64', 'Drago Gemino Ardorax', 'X', 'Drago', 7, 'white', L([1, 7000], [4, 11000]), [E('attack', [destroy(6000)])], KW(armor(['purple', 'blue', 'green'])));
+S('r65', 'Regina dei Draghi Pyrelle', 'X', 'Guerriero', 6, L([1, 6000], [3, 9000]), [E('attack', [destroy(4000)])], { aura: aura('red', 2000) });
+S('r66', 'Elmo del Duellante', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 3, bp: 3000, kw: [clash()], effects: [] } });
+S('r67', 'Lama Gemella', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 2000, kw: [dbl()], effects: [] } });
+M('r68', 'Cambio Fiammeggiante', 'C', 1, [E('flash', [change(5)])]);
+M('r69', 'Grido di Battaglia', 'C', 2, [E('main', [grant('clash', 'double')])]);
+
+// VIOLA
+S('p51', 'Spettro Corazzato', 'C', 'Spettro', 2, L([1, 2000], [3, 3000]), [], KW(armor(['red'])));
+S('p52', "Assassino d'Ombra", 'C', 'Spettro', 3, L([1, 2000], [3, 4000]), [], KW(dbl(2)));
+S('p53', 'Scheletro Duellante', 'C', 'Non morto', 2, L([1, 2000], [3, 3000]), [], KW(clash()));
+S('p54', 'Strega Velata', 'C', 'Spettro', 3, L([1, 2000], [3, 4000]), [], { aura: aura('purple', 1000, 2) });
+S2('p55', 'Demone dei Rovi', 'C', 'Demone', 3, 'green', L([1, 3000], [3, 4000]), [E('attack', [exhaust(1)])]);
+S('p56', 'Fantasma Mutaforma', 'C', 'Spettro', 2, L([1, 1000], [2, 2000]), [E('destroyed', [shoot(1)])], KW(armor(['white'])));
+S('p57', 'Cavaliere Non Morto Gharm', 'C', 'Non morto', 4, L([1, 4000], [3, 6000]), [E('attack', [shoot(1)], { level: 2 })], KW(clash()));
+S('p58', 'Signora dei Corvi Nerys', 'R', 'Demone', 4, L([1, 3000], [3, 5000]), [E('summon', [shoot(1)])], KW(armor(['yellow'])));
+S2('p59', 'Lich degli Abissi', 'R', 'Non morto', 5, 'blue', L([1, 5000], [3, 7000]), [E('attack', [shoot(1), mill(2)])]);
+S('p60', 'Demone Duellante Azrok', 'R', 'Demone', 5, L([1, 5000], [4, 8000]), [E('attack', [shoot(1)])], KW(clash()));
+S('p61', 'Conte Vampiro Varnek', 'R', 'Demone', 4, L([1, 4000], [3, 6000]), [E('destroyed', [shoot(1)])], KW(dbl(2)));
+S('p62', 'Spettro Sovrano', 'R', 'Spettro', 6, L([1, 5000], [3, 8000]), [], { aura: aura('purple', 1000), kw: [armor(['red', 'green'])] });
+S('p63', 'Sovrano delle Ombre Nyxar', 'X', 'Non morto', 7, L([1, 7000], [4, 11000]), [E('summon', [shoot(2)])], KW(armor(['red', 'white', 'yellow'])));
+S2('p64', 'Drago del Crepuscolo Vesperion', 'X', 'Drago', 7, 'red', L([1, 7000], [3, 10000]), [E('attack', [shoot(2)], { level: 2 })], KW(clash(), dbl(2)));
+S('p65', 'Regina delle Anime Lysandra', 'X', 'Spettro', 6, L([1, 6000], [3, 9000]), [E('summon', [shoot(1)])], { aura: aura('purple', 2000) });
+S('p66', 'Maschera Spettrale', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 2000, kw: [armor(['red', 'white'])], effects: [] } });
+S('p67', 'Pugnale Maledetto', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 1000, kw: [dbl()], effects: [] } });
+M('p68', "Cambio d'Ombra", 'C', 1, [E('flash', [change(5)])]);
+M('p69', 'Patto di Sangue', 'C', 3, [E('main', [grant('double'), draw(1)])]);
+
+// VERDE
+S('g51', 'Cinghiale alla Carica', 'C', 'Bestia', 2, L([1, 2000], [3, 4000]), [], KW(clash()));
+S('g52', 'Lupo Gemello', 'C', 'Bestia', 3, L([1, 3000], [3, 5000]), [], KW(dbl(2)));
+S('g53', 'Mantide Guardiana', 'C', 'Insetto', 3, L([1, 3000], [3, 5000]), [], KW(armor(['red'])));
+S('g54', 'Orso Totem', 'C', 'Bestia', 4, L([1, 4000], [3, 6000]), [], { aura: aura('green', 1000, 2) });
+S('g55', 'Ninfa del Muschio', 'C', 'Fata', 2, L([1, 1000], [3, 3000]), [E('summon', [charge(1)])]);
+S2('g56', 'Scarabeo Solare', 'C', 'Insetto', 3, 'yellow', L([1, 3000], [3, 4000]), [E('summon', [draw(1)])]);
+S('g57', 'Rinoceronte Ariete', 'C', 'Bestia', 4, L([1, 4000], [3, 6000]), [E('attack', [exhaust(1)], { level: 2 })], KW(clash()));
+S('g58', 'Gorilla Spaccaroccia', 'R', 'Bestia', 5, L([1, 5000], [3, 7000]), [], KW(clash(), dbl(2)));
+S2('g59', 'Ninfa delle Paludi', 'R', 'Fata', 4, 'blue', L([1, 3000], [3, 5000]), [E('summon', [charge(1)]), E('attack', [mill(2)])]);
+S('g60', 'Ragno Corazzato', 'R', 'Insetto', 4, L([1, 4000], [3, 6000]), [E('attack', [exhaust(1)])], KW(armor(['purple', 'red'])));
+S('g61', 'Cervo Antico Arboreo', 'R', 'Bestia', 5, L([1, 4000], [3, 7000]), [], { aura: aura('green', 1000) });
+S('g62', 'Treant Guerriero', 'R', 'Pianta', 6, L([1, 6000], [3, 9000]), [E('summon', [charge(1)])], KW(clash()));
+S('g63', 'Leone Re della Giungla Bravor', 'X', 'Bestia', 7, L([1, 7000], [3, 11000]), [E('attack', [exhaust(1)])], KW(clash(), dbl()));
+S2('g64', 'Drago di Giada Smeral', 'X', 'Drago', 7, 'white', L([1, 7000], [4, 11000]), [E('summon', [charge(2)])], KW(armor(['purple', 'red'])));
+S('g65', 'Madre Bosco Elderia', 'X', 'Pianta', 6, L([1, 6000], [3, 9000]), [E('summon', [charge(1)])], { aura: aura('green', 2000) });
+S('g66', 'Zoccoli del Tuono', 'R', 'Arma', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, kw: [clash()], effects: [] } });
+S('g67', 'Artigli Gemelli', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 1000, kw: [dbl()], effects: [] } });
+M('g68', 'Cambio Selvaggio', 'C', 1, [E('flash', [change(5)])]);
+M('g69', 'Istinto Primordiale', 'C', 2, [E('main', [grant('clash', 'double')])]);
+
+// BIANCO
+S('w51', 'Sentinella Corazzata', 'C', 'Macchina', 2, L([1, 2000], [3, 4000]), [], KW(armor(['purple'])));
+S('w52', 'Robot Duellante', 'C', 'Macchina', 3, L([1, 3000], [3, 5000]), [], KW(clash()));
+S('w53', 'Lupo di Ghiaccio Gemello', 'C', 'Bestia', 3, L([1, 3000], [3, 5000]), [], KW(dbl(2)));
+S('w54', 'Golem Scudo', 'C', 'Golem', 4, L([1, 4000], [3, 6000]), [], KW(armor(['red', 'purple'])));
+S('w55', 'Comandante Meccanico', 'C', 'Macchina', 3, L([1, 2000], [3, 4000]), [], { aura: aura('white', 1000, 2) });
+S2('w56', 'Mecha Sottomarino', 'C', 'Macchina', 3, 'blue', L([1, 3000], [3, 4000]), [E('summon', [mill(2)])]);
+S('w57', 'Cavaliere di Cristallo', 'C', 'Guerriero', 4, L([1, 4000], [3, 5000]), [E('block', [boostSelf(1000)])], KW(clash()));
+S('w58', 'Titano Corazzato', 'R', 'Golem', 5, L([1, 5000], [3, 8000]), [], KW(armor(['red', 'purple', 'green'])));
+S2('w59', 'Mecha Vulcanico', 'R', 'Macchina', 5, 'red', L([1, 5000], [3, 7000]), [E('attack', [bounce(2), destroy(2000)])]);
+S('w60', 'Valchiria Duellante', 'R', 'Macchina', 5, L([1, 6000], [4, 8000]), [], KW(clash(), dbl()));
+S('w61', 'Fortezza di Comando', 'R', 'Macchina', 5, L([1, 5000], [3, 8000]), [E('block', [refresh], { level: 2 })], { aura: aura('white', 1000) });
+S('w62', 'Drago Corazzato Glaciale', 'R', 'Drago', 6, L([1, 6000], [3, 9000]), [E('attack', [bounce(3)])], KW(armor(['purple', 'blue'])));
+S('w63', 'Re Meccanico Omnion', 'X', 'Macchina', 7, L([1, 7000], [4, 11000]), [E('summon', [bounce(4)])], KW(armor(['red', 'purple', 'green', 'blue'])));
+S2('w64', 'Valchiria Celeste Auralis', 'X', 'Macchina', 7, 'yellow', L([1, 7000], [3, 10000]), [E('block', [refresh])], KW(clash(), dbl()));
+S('w65', 'Imperatrice dei Ghiacci Selvara', 'X', 'Guerriero', 6, L([1, 6000], [3, 9000]), [E('summon', [bounce(3)])], { aura: aura('white', 2000) });
+S('w66', 'Scudo Riflettente', 'R', 'Armatura', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, kw: [armor(['red', 'purple'])], effects: [] } });
+S('w67', 'Lancia Gemella', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, kw: [clash()], effects: [] } });
+M('w68', 'Cambio Meccanico', 'C', 1, [E('flash', [change(5)])]);
+M('w69', 'Protocollo Assalto', 'C', 1, [E('main', [grant('clash'), draw(1)])]);
+
+// GIALLO
+S('y51', 'Fata Duellante', 'C', 'Fata', 2, L([1, 2000], [3, 3000]), [], KW(clash()));
+S('y52', 'Angelo Gemello', 'C', 'Angelo', 3, L([1, 3000], [3, 5000]), [], KW(dbl(2)));
+S('y53', 'Guardiano di Luce', 'C', 'Guerriero', 3, L([1, 3000], [3, 5000]), [], KW(armor(['purple'])));
+S('y54', 'Sacerdotessa del Coro', 'C', 'Angelo', 3, L([1, 2000], [3, 4000]), [], { aura: aura('yellow', 1000, 2) });
+S2('y55', "Grifone dell'Alba", 'C', 'Bestia alata', 3, 'red', L([1, 3000], [3, 4000]), [E('attack', [draw(1)], { level: 2 })]);
+S('y56', 'Unicorno Lucente', 'C', 'Bestia sacra', 4, L([1, 4000], [3, 6000]), [E('attack', [draw(1)], { level: 2 })], KW(clash()));
+S2('y57', 'Folletto del Prato', 'C', 'Fata', 2, 'green', L([1, 1000], [3, 3000]), [E('summon', [draw(1)])]);
+S('y58', 'Arcangelo Guerriero Zeriel', 'R', 'Angelo', 5, L([1, 5000], [3, 7000]), [], KW(clash(), dbl(2)));
+S2('y59', 'Fenice Eclissata', 'R', 'Uccello sacro', 5, 'purple', L([1, 5000], [3, 7000]), [E('attack', [draw(1), shoot(1)])]);
+S('y60', 'Paladina dello Scudo', 'R', 'Guerriero', 4, L([1, 4000], [3, 6000]), [E('block', [boostSelf(2000)])], KW(armor(['purple', 'blue'])));
+S('y61', 'Profeta del Sole', 'R', 'Angelo', 5, L([1, 4000], [3, 7000]), [E('summon', [draw(1)])], { aura: aura('yellow', 1000) });
+S('y62', 'Pegaso Guerriero', 'R', 'Bestia sacra', 6, L([1, 6000], [3, 8000]), [E('attack', [boostSelf(2000)])], KW(dbl()));
+S('y63', 'Dio del Sole Solarius', 'X', 'Angelo', 7, L([1, 7000], [3, 10000]), [E('summon', [heal(1)])], { aura: aura('yellow', 2000) });
+S2('y64', 'Drago Aureo Celestis', 'X', 'Drago', 7, 'white', L([1, 8000], [4, 11000]), [E('attack', [draw(1)])], KW(clash(), armor(['purple', 'blue', 'red'])));
+S('y65', 'Valchiria Suprema Astrid', 'X', 'Angelo', 6, L([1, 6000], [3, 9000]), [E('attack', [boostSelf(3000)])], KW(clash(), dbl()));
+S('y66', 'Ali del Campione', 'R', 'Ali', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, kw: [dbl()], effects: [] } });
+S('y67', 'Stendardo Luminoso', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 1, bp: 2000, kw: [clash()], effects: [] } });
+M('y68', 'Cambio di Luce', 'C', 1, [E('flash', [change(5)])]);
+M('y69', 'Benedizione del Guerriero', 'C', 2, [E('flash', [grant('double')])]);
+
+// BLU
+S('b51', 'Squalo Duellante', 'C', 'Abissale', 2, L([1, 2000], [3, 4000]), [], KW(clash()));
+S('b52', 'Pirata Gemello', 'C', 'Pirata', 3, L([1, 3000], [3, 5000]), [], KW(dbl(2)));
+S('b53', 'Testuggine Marina', 'C', 'Abissale', 3, L([1, 3000], [3, 5000]), [], KW(armor(['red'])));
+S('b54', 'Capitano della Flotta', 'C', 'Pirata', 3, L([1, 2000], [3, 4000]), [], { aura: aura('blue', 1000, 2) });
+S2('b55', 'Kraken delle Tenebre', 'C', 'Abissale', 4, 'purple', L([1, 4000], [3, 5000]), [E('summon', [shoot(1)])]);
+S('b56', 'Gigante Ariete', 'C', 'Gigante', 4, L([1, 4000], [3, 6000]), [E('attack', [mill(1)])], KW(clash()));
+S2('b57', 'Sirena dei Ghiacci', 'C', 'Fata', 2, 'white', L([1, 1000], [3, 3000]), [E('summon', [bounce(1)])]);
+S('b58', 'Leviatano Duellante', 'R', 'Abissale', 5, L([1, 5000], [3, 7000]), [], KW(clash(), dbl(2)));
+S2('b59', 'Corsaro delle Braci', 'R', 'Pirata', 4, 'red', L([1, 4000], [3, 6000]), [E('attack', [destroy(2000), mill(1)])]);
+S('b60', 'Granchio Bastione', 'R', 'Abissale', 4, L([1, 5000], [3, 6000]), [E('block', [boostSelf(2000)])], KW(armor(['purple', 'green'])));
+S('b61', 'Ammiraglio delle Maree', 'R', 'Pirata', 4, L([1, 4000], [3, 7000]), [E('summon', [mill(2)])], { aura: aura('blue', 1000) });
+S('b62', 'Orca Assassina', 'R', 'Abissale', 6, L([1, 6000], [3, 9000]), [E('attack', [weaken(2000)])], KW(dbl()));
+S('b63', 'Re degli Abissi Marevor', 'X', 'Gigante', 7, L([1, 7000], [3, 10000]), [E('attack', [mill(3)])], { aura: aura('blue', 2000) });
+S2('b64', 'Drago delle Paludi Mireth', 'X', 'Drago', 7, 'green', L([1, 7000], [4, 11000]), [E('attack', [weaken(4000)])], KW(armor(['red', 'purple', 'white'])));
+S('b65', 'Serpente Abissale Thalyx', 'X', 'Abissale', 6, L([1, 6000], [3, 9000]), [E('attack', [mill(2)])], KW(clash(), dbl()));
+S('b66', 'Arpione Uncinato', 'R', 'Arma', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 3000, kw: [clash()], effects: [] } });
+S('b67', 'Pinne Gemelle', 'C', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 2000, kw: [dbl()], effects: [] } });
+M('b68', 'Cambio delle Maree', 'C', 1, [E('flash', [change(5)])]);
+M('b69', 'Canto della Sirena', 'C', 2, [E('main', [grant('clash'), draw(1)])]);
+
+// ===== Nexus (rifatti): ogni colore aiuta il proprio stile di gioco =====
+// helper: effetti dei Nexus che reagiscono ai tuoi spiriti o alla perdita di vite
+const NE = (trigger, actions, o = {}) => ({ trigger, actions, ...o });
+const ally = bp => ({ do: 'boost', target: 'ally', bp }), allyRefresh = { do: 'refresh', target: 'ally' }, all = bp => ({ do: 'boost', target: 'all', bp });
+const disc = (n, o = {}) => ({ discount: { n, ...o } });
+// ROSSO — Draghi e attacco
+N('r17', 'Fortezza del Drago', 'R', 3, NEX(2), [NE('allyAttack', [ally(2000)], { level: 2, who: { family: 'Drago' } })], disc(1, { family: 'Drago' }));
+N('r18', 'Altare delle Fiamme', 'C', 1, NEX(3), [NE('allyAttack', [ally(1000)], { perTurn: 1 })]);
+N('r49', 'Vulcano Rombante', 'C', 2, NEX(3), [NE('lifeLost', [destroy(3000)], { level: 2 })]);
+N('r50', 'Altare del Drago', 'C', 2, NEX(2), [NE('allyAttack', [draw(1)], { level: 2, who: { family: 'Drago' }, perTurn: 1 })]);
+N('r70', 'Arena del Fuoco', 'C', 2, NEX(3), [], { aura: aura('red', 2000, 2) });
+N('r71', 'Campo di Battaglia Ardente', 'C', 2, NEX(3), [NE('allyAttack', [ally(2000)], { who: { maxCost: 3 } })]);
+N('r72', 'Bastione di Lava', 'R', 3, NEX(3), [NE('allyBlock', [ally(3000)]), NE('turnStart', [destroy(3000)], { level: 2 })]);
+N('r73', 'Nido dei Draghi', 'R', 3, NEX(2), [NE('allyDestroyed', [draw(1)], { level: 2, who: { family: 'Drago' } })], disc(1, { family: 'Drago' }));
+N('r74', 'Cuore del Vulcano', 'X', 6, NEX(3), [NE('allyAttack', [destroy(4000)], { level: 2, perTurn: 1 })], disc(2, { color: 'red', minCost: 5 }));
+// VIOLA — distruzioni che danno vantaggio, rimozione dei core
+N('p17', 'Cimitero delle Lanterne', 'R', 3, NEX(2), [NE('allyDestroyed', [draw(1)]), NE('allyDestroyed', [shoot(1)], { level: 2 })]);
+N('p18', 'Torre del Crepuscolo', 'C', 2, NEX(3), [NE('turnStart', [shoot(1)], { level: 2 })]);
+N('p49', 'Cimitero dei Corvi', 'C', 2, NEX(3), [NE('allyDestroyed', [shoot(1)], { perTurn: 1 })]);
+N('p50', 'Torre delle Anime', 'C', 3, NEX(3), [NE('lifeLost', [shoot(2)])]);
+N('p70', 'Cripta del Silenzio', 'C', 3, NEX(3), [], { aura: aura('purple', 1500, 2) });
+N('p71', 'Fossa delle Ossa', 'C', 2, NEX(3), [NE('allyAttack', [ally(1000)]), NE('allyAttack', [shoot(1)], { level: 2, perTurn: 1 })]);
+N('p72', 'Mausoleo Velato', 'R', 3, NEX(3), [NE('turnStart', [shoot(1)]), NE('lifeLost', [shoot(2)], { level: 2 })]);
+N('p73', 'Altare delle Anime', 'R', 3, NEX(2), [NE('allyDestroyed', [draw(1)], { level: 2 })], disc(1, { family: 'Spettro' }));
+N('p74', 'Trono del Re dei Morti', 'X', 6, NEX(3), [NE('allyDestroyed', [shoot(2)], { level: 2 })], disc(2, { color: 'purple', minCost: 5 }));
+// VERDE — core extra ed esaurimento
+N('g17', 'Foresta Primordiale', 'R', 3, NEX(3), [NE('turnStart', [charge(1)], { level: 2 })], disc(1, { color: 'green', minCost: 4 }));
+N('g18', 'Prato dei Germogli', 'C', 1, NEX(3), [NE('turnStart', [charge(1)], { level: 2 })]);
+N('g49', 'Prato delle Lucciole', 'C', 2, NEX(3), [NE('allyAttack', [exhaust(1)], { who: { family: 'Insetto' }, perTurn: 1 })]);
+N('g50', 'Foresta delle Spore', 'C', 3, NEX(3), [NE('allyDestroyed', [charge(1)])]);
+N('g70', 'Bosco Sacro', 'C', 3, NEX(3), [], { aura: aura('green', 1500, 2) });
+N('g71', 'Sentiero della Mandria', 'C', 2, NEX(3), [NE('allyAttack', [ally(2000)], { who: { family: 'Bestia' } })]);
+N('g72', 'Rovi Intrecciati', 'R', 3, NEX(3), [NE('allyBlock', [exhaust(1)]), NE('lifeLost', [exhaust(2)], { level: 2 })]);
+N('g73', 'Albero della Vita', 'R', 3, NEX(3), [NE('allyAttack', [charge(1)], { perTurn: 1 })], disc(1, { color: 'green', level: 2 }));
+N('g74', 'Cuore della Foresta', 'X', 6, NEX(3), [NE('turnStart', [charge(2)]), NE('allyAttack', [exhaust(1)], { level: 2, perTurn: 1 })]);
+// BIANCO — difesa, macchine e Brave
+N('w17', 'Base Orbitale', 'R', 2, NEX(2), [NE('allyBlock', [ally(2000)], { level: 2 })], disc(1, { family: 'Macchina' }));
+N('w18', 'Ghiacciaio Eterno', 'C', 2, NEX(3), [NE('turnStart', [exhaust(1)], { level: 2 })]);
+N('w49', 'Hangar Segreto', 'C', 1, NEX(3), [NE('allyAttack', [ally(1000)], { level: 2, who: { family: 'Macchina' } })], disc(1, { type: 'brave' }));
+N('w50', 'Ghiacciaio Lucente', 'C', 1, NEX(3), [NE('allyBlock', [allyRefresh], { level: 2, perTurn: 1 })]);
+N('w70', 'Fabbrica dei Robot', 'C', 1, NEX(3), [], { aura: aura('white', 1000) });
+N('w71', 'Pista di Lancio', 'C', 2, NEX(3), [NE('allyAttack', [ally(1500)])]);
+N('w72', 'Muraglia di Ghiaccio', 'R', 3, NEX(3), [NE('allyBlock', [ally(3000)]), NE('allyBlock', [allyRefresh], { level: 2, perTurn: 1 })]);
+N('w73', 'Laboratorio Quantico', 'R', 3, NEX(3), [NE('lifeLost', [bounce(4)], { level: 2 })], disc(1, { type: 'brave' }));
+N('w74', 'Fortezza Celeste', 'X', 6, NEX(3), [NE('allyBlock', [ally(4000)]), NE('turnStart', [all(2000)], { level: 2 })]);
+// GIALLO — magie, pesca e cure
+N('y17', 'Santuario delle Nuvole', 'R', 2, NEX(3), [NE('turnStart', [draw(1)], { level: 2 })], disc(1, { type: 'magic' }));
+N('y18', 'Campanile di Luce', 'C', 2, NEX(3), [NE('lifeLost', [heal(1)], { level: 2, perTurn: 1 })]);
+N('y49', "Santuario dell'Alba", 'C', 2, NEX(3), [NE('allyAttack', [draw(1)], { who: { family: 'Angelo' }, perTurn: 1 })]);
+N('y50', 'Torre della Luce', 'C', 3, NEX(3), [NE('lifeLost', [draw(1)])]);
+N('y70', 'Cattedrale Dorata', 'C', 2, NEX(3), [], { aura: aura('yellow', 1500, 2) });
+N('y71', 'Arena Celeste', 'C', 2, NEX(3), [NE('allyAttack', [ally(1500)])]);
+N('y72', 'Chiostro della Preghiera', 'R', 3, NEX(3), [NE('allyBlock', [ally(2000)]), NE('lifeLost', [heal(1)], { level: 2, perTurn: 1 })]);
+N('y73', 'Biblioteca Solare', 'R', 3, NEX(3), [NE('allyAttack', [draw(1)], { level: 2, perTurn: 1 })], disc(1, { type: 'magic' }));
+N('y74', 'Città Sacra di Aurea', 'X', 6, NEX(3), [NE('lifeLost', [heal(1), draw(1)], { level: 2, perTurn: 1 })], { aura: aura('yellow', 2000) });
+// BLU — indebolimento e mazzo avversario svuotato
+N('b17', 'Porto dei Corsari', 'R', 1, NEX(2), [NE('allyAttack', [mill(2)], { level: 2, who: { family: 'Pirata' } })], disc(1, { family: 'Pirata' }));
+N('b18', 'Faro degli Abissi', 'C', 1, NEX(3), [NE('turnStart', [mill(2)], { level: 2 })]);
+N('b49', 'Faro delle Tempeste', 'C', 1, NEX(3), [NE('allyAttack', [mill(1)])]);
+N('b50', 'Porto Sommerso', 'C', 1, NEX(3), [NE('lifeLost', [weaken(3000)])]);
+N('b70', 'Città Sommersa', 'C', 1, NEX(3), [], { aura: aura('blue', 1500, 2) });
+N('b71', 'Correnti Impetuose', 'C', 2, NEX(3), [NE('allyAttack', [ally(1500)]), NE('allyAttack', [weaken(2000)], { level: 2, perTurn: 1 })]);
+N('b72', 'Barriera Corallina', 'R', 3, NEX(3), [NE('allyBlock', [ally(2000)]), NE('lifeLost', [weaken(4000)], { level: 2 })]);
+N('b73', 'Fossa Abissale', 'R', 3, NEX(2), [NE('allyAttack', [mill(2)], { level: 2, perTurn: 1 })], disc(1, { family: 'Abissale' }));
+N('b74', 'Trono del Leviatano', 'X', 6, NEX(3), [NE('allyAttack', [weaken(3000)], { level: 2, perTurn: 1 })], disc(2, { color: 'blue', minCost: 5 }));
+
+// ===== Magie riviste (v16): un'identità per colore, niente doppioni, costi coerenti =====
+const revive = maxCost => ({ do: 'revive', maxCost }), raise = maxCost => ({ do: 'raise', maxCost }), barrier = (n = 1) => ({ do: 'barrier', n });
+const smashNexus = { do: 'smashNexus' }, rally = maxCost => ({ do: 'rally', maxCost }), discard = n => ({ do: 'discard', n });
+const seek = (n, what = 'spirit') => ({ do: 'seek', n, what }), destroyAll = maxBP => ({ do: 'destroyAll', maxBP });
+const boostAll = bp => ({ do: 'boost', target: 'all', bp }), weakenAll = bp => ({ do: 'weaken', target: 'all', bp }), steal = n => ({ do: 'coreShoot', n, toMe: true });
+// ROSSO — distruzione in base ai BP, Nexus avversari, attacco
+M('r13', 'Lingua di Fuoco', 'C', 2, [E('flash', [destroy(3000)])]);
+M('r14', 'Tempesta di Braci', 'C', 4, [E('main', [destroy(5000)])]);
+M('r15', 'Ruggito del Drago', 'R', 2, [E('flash', [boost(4000)])]);
+M('r16', 'Pioggia di Meteore', 'R', 5, [E('main', [destroyAll(3000)])]);
+M('r43', 'Esplosione Stellare', 'R', 4, [E('main', [destroy(6000)])]);
+M('r44', 'Furia del Drago', 'R', 3, [E('flash', [boost(3000), rally(0)])]);
+M('r45', 'Scintilla', 'C', 1, [E('flash', [destroy(2000)])]);
+M('r46', 'Fiamme Gemelle', 'C', 4, [E('main', [destroy(3000), destroy(3000)])]);
+M('r47', 'Colpo di Coda', 'C', 2, [E('main', [smashNexus, draw(1)])]);
+M('r48', 'Respiro Ardente', 'C', 3, [E('main', [destroy(3000)]), E('flash', [boost(2000)])]);
+M('r85', 'Carica Ardente', 'C', 2, [E('main', [boostAll(2000)])]);
+M('r86', 'Eruzione', 'R', 3, [E('main', [smashNexus, destroy(3000)])]);
+M('r87', 'Cuore Indomito', 'C', 1, [E('flash', [rally(4)])]);
+M('r88', 'Sfida del Campione', 'C', 3, [E('main', [grant('clash'), boost(3000)])]);
+M('r89', 'Ritorno del Drago', 'R', 3, [E('main', [revive(6), draw(1)])]);
+M('r90', 'Apocalisse Infuocata', 'X', 7, [E('main', [destroyAll(6000)])]);
+// VIOLA — core tolti o rubati, Cimitero
+M('p13', 'Maledizione Notturna', 'C', 2, [E('flash', [shoot(1)])]);
+M('p14', "Furto d'Anima", 'C', 4, [E('main', [steal(2)])]);
+M('p15', 'Patto Oscuro', 'R', 3, [E('main', [draw(2)]), E('flash', [shoot(1)])]);
+M('p16', 'Notte Eterna', 'R', 6, [E('main', [shoot(2), shoot(2)])]);
+M('p43', 'Eclissi', 'R', 5, [E('main', [shoot(3)])]);
+M('p44', 'Sussurro Mortale', 'R', 3, [E('flash', [shoot(2)])]);
+M('p45', 'Brivido', 'C', 1, [E('flash', [weaken(2000)])]);
+M('p46', 'Rituale Oscuro', 'C', 3, [E('main', [revive(5)])]);
+M('p47', 'Anime Perdute', 'C', 4, [E('main', [shoot(1), shoot(1)])]);
+M('p48', 'Nebbia Velenosa', 'C', 2, [E('main', [draw(1)]), E('flash', [shoot(1)])]);
+M('p85', 'Risveglio dei Morti', 'R', 5, [E('main', [raise(5)])]);
+M('p86', "Banchetto d'Anime", 'C', 3, [E('main', [steal(1), draw(1)])]);
+M('p87', 'Velo Spettrale', 'C', 2, [E('flash', [barrier(1)])]);
+M('p88', 'Tomba Aperta', 'C', 2, [E('main', [revive(4)])]);
+M('p89', "Sigillo dell'Abisso", 'R', 4, [E('main', [smashNexus, shoot(1)])]);
+M('p90', 'Regno dei Morti', 'X', 7, [E('main', [raise(8), revive(8)])]);
+// VERDE — core extra, esaurimento, ricerca
+M('g13', 'Vento di Foglie', 'C', 2, [E('main', [charge(1)]), E('flash', [exhaust(1)])]);
+M('g14', 'Radici Avvolgenti', 'C', 3, [E('flash', [exhaust(3)])]);
+M('g15', 'Pioggia Fertile', 'R', 3, [E('main', [charge(2)])]);
+M('g16', 'Ruggito della Giungla', 'R', 3, [E('flash', [boost(5000)])]);
+M('g43', 'Germogliare', 'R', 3, [E('main', [charge(1), seek(4)])]);
+M('g44', 'Rovi Spinosi', 'R', 3, [E('flash', [boost(3000), exhaust(1)])]);
+M('g45', 'Linfa Vitale', 'C', 3, [E('main', [charge(1), draw(1)])]);
+M('g46', 'Morso della Bestia', 'C', 1, [E('flash', [boost(3000)])]);
+M('g47', 'Liane Intrecciate', 'C', 2, [E('flash', [exhaust(2)])]);
+M('g48', 'Raccolto', 'C', 4, [E('main', [charge(3)])]);
+M('g85', 'Richiamo del Branco', 'C', 2, [E('main', [seek(4)])]);
+M('g86', 'Terremoto', 'R', 4, [E('main', [smashNexus, exhaust(2)])]);
+M('g87', 'Seconda Fioritura', 'C', 2, [E('flash', [rally(5)])]);
+M('g88', 'Spore Paralizzanti', 'C', 3, [E('main', [exhaust(2), charge(1)])]);
+M('g89', 'Linfa Antica', 'R', 4, [E('main', [boostAll(3000)])]);
+M('g90', 'Risveglio della Foresta', 'X', 6, [E('main', [charge(3), draw(2)])]);
+// BIANCO — barriere, ritorno in mano, difesa
+M('w13', 'Barriera Bianca', 'C', 2, [E('flash', [barrier(1)])]);
+M('w14', 'Bufera', 'C', 3, [E('main', [bounce(5)])]);
+M('w15', 'Muro di Ghiaccio', 'R', 2, [E('flash', [boost(5000)])]);
+M('w16', 'Valanga', 'R', 5, [E('main', [bounce(6), bounce(6)])]);
+M('w43', 'Tempesta Polare', 'R', 4, [E('main', [bounce(5), exhaust(2)])]);
+M('w44', 'Campo di Forza', 'R', 3, [E('flash', [boost(6000)])]);
+M('w45', 'Gelo Improvviso', 'C', 1, [E('main', [draw(1)]), E('flash', [exhaust(1)])]);
+M('w46', 'Riparazione', 'C', 1, [E('main', [draw(1)]), E('flash', [boost(2000)])]);
+M('w47', 'Ritirata', 'C', 1, [E('main', [bounce(3)])]);
+M('w48', 'Barriera di Ghiaccio', 'R', 3, [E('flash', [barrier(2)])]);
+M('w85', 'Ritorno Strategico', 'C', 1, [E('flash', [rally(5)])]);
+M('w86', 'Fortezza Mobile', 'C', 3, [E('flash', [boostAll(2000)])]);
+M('w87', 'Ricalibrazione', 'C', 2, [E('main', [seek(4)])]);
+M('w88', 'Disattivazione', 'R', 3, [E('main', [smashNexus, draw(1)])]);
+M('w89', 'Glaciazione', 'R', 4, [E('flash', [exhaust(2), barrier(1)])]);
+M('w90', 'Era Glaciale', 'X', 6, [E('main', [bounce(7), bounce(7), exhaust(2)])]);
+// GIALLO — pesca, cure, distruzione in base al costo
+M('y13', 'Scudo di Luce', 'C', 3, [E('main', [draw(2)]), E('flash', [boost(3000)])]);
+M('y14', 'Benedizione', 'C', 2, [E('flash', [heal(1), boost(2000)])]);
+M('y15', 'Preghiera', 'R', 3, [E('main', [heal(1), draw(1)])]);
+M('y16', 'Giudizio Celeste', 'R', 4, [E('main', [destroyC(5)])]);
+M('y43', 'Miracolo', 'R', 4, [E('main', [heal(2)])]);
+M('y44', 'Luce Divina', 'R', 3, [E('flash', [boost(5000)])]);
+M('y45', 'Raggio di Sole', 'C', 1, [E('main', [seek(3, 'magic')])]);
+M('y46', 'Cantico', 'C', 2, [E('main', [draw(2)])]);
+M('y47', 'Scudo Sacro', 'C', 2, [E('flash', [barrier(1)])]);
+M('y48', 'Sentenza', 'C', 3, [E('main', [destroyC(3)])]);
+M('y85', 'Rivelazione', 'C', 2, [E('main', [draw(3), discard(1)])]);
+M('y86', 'Ali di Luce', 'C', 2, [E('flash', [rally(4)])]);
+M('y87', 'Resurrezione Sacra', 'R', 4, [E('main', [revive(7), heal(1)])]);
+M('y88', 'Sole Abbagliante', 'R', 4, [E('main', [destroyC(4), draw(1)])]);
+M('y89', 'Coro degli Angeli', 'C', 3, [E('flash', [heal(1), barrier(1)])]);
+M('y90', 'Apoteosi', 'X', 6, [E('main', [draw(3), heal(2)])]);
+// BLU — indebolimento (anche di tutti), mazzo avversario, pesca e scarto
+M('b13', 'Onda Anomala', 'C', 2, [E('flash', [weaken(4000)])]);
+M('b14', 'Mareggiata', 'C', 2, [E('main', [mill(3), draw(1)])]);
+M('b15', 'Vortice degli Abissi', 'R', 3, [E('main', [mill(2), draw(2)])]);
+M('b16', 'Bonaccia', 'R', 3, [E('flash', [weakenAll(2000)])]);
+M('b43', 'Maremoto', 'R', 4, [E('main', [mill(4), weaken(5000)])]);
+M('b44', 'Gorgo', 'R', 3, [E('flash', [weaken(6000)])]);
+M('b45', 'Spruzzo', 'C', 1, [E('flash', [weaken(2000)])]);
+M('b46', 'Marea Calante', 'C', 3, [E('main', [weaken(5000)])]);
+M('b47', 'Nebbia Marina', 'C', 2, [E('main', [draw(1)]), E('flash', [exhaust(1)])]);
+M('b48', 'Tesoro Sommerso', 'C', 3, [E('main', [draw(2), mill(2)])]);
+M('b85', 'Correnti di Marea', 'C', 1, [E('main', [draw(2), discard(1)])]);
+M('b86', 'Abisso Senza Fondo', 'R', 4, [E('main', [mill(6)])]);
+M('b87', 'Relitto Riemerso', 'C', 2, [E('main', [revive(5), mill(1)])]);
+M('b88', 'Tempesta Oceanica', 'R', 4, [E('main', [weakenAll(3000)])]);
+M('b89', 'Canto delle Profondità', 'C', 2, [E('main', [seek(4, 'magic'), mill(1)])]);
+M('b90', 'Leviatano Risvegliato', 'X', 7, [E('main', [weakenAll(5000), mill(5)])]);
+
+// ===== Carte chiave (rarità K): 2 per ogni personaggio importante della storia =====
+function KEY(id, owner) { CARDS[id].rarity = 'K'; CARDS[id].owner = owner; }
+S('r81', 'Drago della Soglia Aurelion', 'X', 'Drago', 6, L([1, 6000], [3, 9000], [5, 12000]), [E('attack', [destroy(5000)]), E('attack', [refresh], { soul: true })], KW(clash())); KEY('r81', 'leo');
+S('r82', 'Spada del Viaggiatore', 'X', 'Arma', 3, L([1, 2000], [3, 4000]), [], { brave: { minCost: 3, bp: 3000, kw: [dbl()], effects: [E('attack', [destroy(3000)])] } }); KEY('r82', 'leo');
+S('y81', 'Grifone Cartografo Atlas', 'X', 'Bestia alata', 5, L([1, 5000], [3, 8000]), [E('summon', [draw(2)]), E('attack', [boostSelf(3000)], { level: 2 })]); KEY('y81', 'mira');
+M('y82', 'Bussola delle Stelle', 'X', 2, [E('main', [draw(2)]), E('flash', [boost(4000)])]); KEY('y82', 'mira');
+S('g81', 'Cervo Custode di Vellum', 'X', 'Bestia', 6, L([1, 6000], [3, 10000]), [E('summon', [charge(2)]), E('attack', [exhaust(2)], { level: 2 })], KW(armor(['purple', 'red']))); KEY('g81', 'bram');
+S('g82', 'Ascia del Guardaboschi', 'X', 'Arma', 3, L([1, 2000], [3, 3000]), [], { brave: { minCost: 3, bp: 2000, kw: [clash()], effects: [E('attack', [charge(1)])] } }); KEY('g82', 'bram');
+S('b81', 'Leviatano Corsaro Salsedine', 'X', 'Abissale', 6, L([1, 6000], [3, 10000]), [E('attack', [mill(3), weaken(3000)])], KW(dbl())); KEY('b81', 'nerissa');
+S('b82', 'Ancora della Capitana', 'X', 'Arma', 3, L([1, 2000]), [], { brave: { minCost: 2, bp: 2000, kw: [clash()], effects: [E('attack', [weaken(2000)])] } }); KEY('b82', 'nerissa');
+S('w81', 'Mecha Prototipo K-12', 'X', 'Macchina', 6, L([1, 7000], [3, 10000]), [E('block', [refresh])], KW(armor(['red', 'purple', 'green']))); KEY('w81', 'kel');
+M('w82', 'Calcolo Perfetto', 'X', 3, [E('main', [bounce(4)]), E('flash', [boost(5000)])]); KEY('w82', 'kel');
+S('y83', 'Fenice del Santuario Aurea', 'X', 'Uccello sacro', 6, L([1, 6000], [3, 9000]), [E('summon', [heal(1)])], { aura: aura('yellow', 2000) }); KEY('y83', 'aurin');
+M('y84', 'Raggio Purificatore', 'X', 4, [E('main', [destroyC(5)])]); KEY('y84', 'aurin');
+S('p81', 'Corvo Spettrale Nocturne', 'X', 'Demone', 6, L([1, 6000], [3, 9000]), [E('summon', [shoot(2)]), E('attack', [shoot(1)])], KW(dbl(2))); KEY('p81', 'corvin');
+N('p82', 'Lanterna di Corvin', 'X', 2, NEX(2), [E('turnStart', [shoot(1)], { level: 2 })]); CARDS.p82.aura = aura('purple', 1000); KEY('p82', 'corvin');
+S('r83', 'Drago Madre Cineraria', 'X', 'Drago', 7, L([1, 8000], [3, 11000], [5, 14000]), [E('attack', [destroy(5000)])], { aura: aura('red', 2000) }); KEY('r83', 'varga');
+S('r84', 'Frusta della Domadraghi', 'X', 'Arma', 2, L([1, 1000]), [], { brave: { minCost: 2, bp: 1000, kw: [clash()], effects: [E('attack', [destroy(2000)])] } }); KEY('r84', 'varga');
+S2('p83', "Generale d'Ombra Grigia", 'X', 'Guerriero', 7, 'blue', L([1, 7000], [4, 11000]), [E('summon', [shoot(2)]), E('attack', [mill(3)])], KW(armor(['red', 'yellow', 'green']))); KEY('p83', 'sable');
+M('p84', 'Stendardo del Grigio', 'X', 3, [E('main', [shoot(2), mill(2)])]); CARDS.p84.colors = ['purple', 'blue']; KEY('p84', 'sable');
+S2('w83', 'Orrath Forma Senzacolore', 'X', 'Demone', 8, 'purple', L([1, 9000], [4, 13000]), [E('summon', [bounce(5)]), E('attack', [shoot(2)])], KW(armor(['red', 'green', 'yellow', 'blue']))); KEY('w83', 'orrath');
+M('w84', 'Velo del Grigio', 'X', 4, [E('flash', [exhaust(2), weaken(3000)])]); CARDS.w84.colors = ['white', 'purple']; KEY('w84', 'orrath');
+
+// ===== Regole globali: livello 3 per tutti gli spiriti e abilità distribuite tra i livelli =====
+(function applyLevelRules() {
+  const hash = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
+  const isBody = d => (d.type === 'spirit' || d.type === 'brave') && d.levels && d.levels[0].bp != null;
+  // 1) livello 3. Comuni: scala standard (LV2 a 2-3 core, LV3 a 4-5 core). X-Rare e chiave: LV3 costoso e potente (5-6 core, +5000 BP).
+  //    Rare: metà con una scala e metà con l'altra.
+  for (const d of Object.values(CARDS)) {
+    if (!isBody(d) || d.levels.length >= 3) continue;
+    const big = d.rarity === 'X' || d.rarity === 'K' || (d.rarity === 'R' && hash(d.id) < .5);
+    const L = d.levels.map(l => ({ ...l }));
+    if (L.length === 1) L.push({ core: d.cost <= 3 ? 2 : 3, bp: L[0].bp + 2000 });
+    const c3 = big ? Math.max(L[1].core + 2, d.cost >= 5 ? 6 : 5) : Math.max(L[1].core + 1, d.cost <= 3 ? 4 : 5);
+    L.push({ core: c3, bp: L[1].bp + (big ? 5000 : 3000) });
+    d.levels = L;
+  }
+  // 2) abilità: per ogni colore il 20% delle carte con abilità le tiene al LV1, il 50% passa al LV2, il 30% al LV3 o al Soul Core.
+  //    Le carte economiche tendono a restare al LV1, X-Rare e chiave a salire.
+  const byColor = {};
+  for (const d of Object.values(CARDS)) {
+    if (!isBody(d)) continue;
+    if (!(d.effects || []).length && !(d.kw || []).length && !d.aura) continue;
+    (byColor[d.color] = byColor[d.color] || []).push(d);
+  }
+  for (const list of Object.values(byColor)) {
+    const score = d => hash(d.id + 'tier') + (d.cost <= 2 ? -.6 : d.cost >= 6 ? .4 : 0) + (d.rarity === 'X' || d.rarity === 'K' ? .5 : 0);
+    list.sort((a, b) => score(a) - score(b));
+    const n1 = Math.round(list.length * .2), n2 = Math.round(list.length * .7);
+    list.forEach((d, i) => {
+      const tier = i < n1 ? 1 : i < n2 ? 2 : 3;
+      d.tier = tier;
+      if (tier === 1) return;
+      const soulMode = tier === 3 && d.type === 'spirit' && hash(d.id + 'soul') < .5;
+      for (const e of d.effects || []) {
+        if (soulMode) { e.soul = true; e.level = Math.max(e.level || 1, 1) > 1 ? e.level : undefined; }
+        else e.level = Math.max(e.level || 1, tier);
+      }
+      for (const k of d.kw || []) k.level = Math.max(k.level || 1, tier);
+      if (d.aura) d.aura.level = Math.max(d.aura.level || 1, tier);
+    });
+  }
+})();
+
+// ===== Set «Famiglie e Alleanze» (v21): 24 carte di famiglia (91–94) e 30 bicolore (95–99), 2 per ogni coppia di colori =====
+// Branco = BP in più per ogni altro spirito della famiglia · Famiglia = gli altri spiriti della famiglia ricevono BP · Richiamo = costa meno se hai uno spirito della famiglia
+// · «Con un altro X in campo» = l'effetto si attiva solo se hai un altro spirito di quella famiglia.
+const L3 = (a, b, c) => L(a, b, c);
+const PACK = (family, bp = 1000, max = 3) => ({ pack: { family, bp, max } }), FAM = (family, bp = 1000) => ({ aura: { family, bp } }), KIN = (family, n = 1) => ({ kin: { family, n } });
+const IF = (family, e) => Object.assign(e, { ifFam: family });
+// ROSSO — Draghi
+S('r91', 'Cucciolo di Drago Scintilla', 'C', 'Drago', 2, L3([1, 1000], [2, 3000], [4, 5000]), [], KIN('Drago'));
+S('r92', 'Drago Alfa Pyrrak', 'R', 'Drago', 5, L3([1, 5000], [3, 7000], [5, 10000]), [IF('Drago', E('attack', [destroy(3000)]))], PACK('Drago'));
+S('r93', 'Sciamano dei Draghi', 'C', 'Guerriero', 3, L3([1, 2000], [3, 4000], [5, 6000]), [], FAM('Drago'));
+S('r94', 'Drago dello Stormo Ardente', 'R', 'Drago', 4, L3([1, 4000], [3, 6000], [5, 9000]), [IF('Drago', E('summon', [destroy(4000)]))], KIN('Drago'));
+// VIOLA — Spettri, Non morti, Demoni
+S('p91', 'Spettro Gemente', 'C', 'Spettro', 2, L3([1, 1000], [2, 3000], [4, 4000]), [], KIN('Spettro'));
+S('p92', 'Legione dei Dannati', 'R', 'Non morto', 5, L3([1, 4000], [3, 7000], [5, 9000]), [IF('Non morto', E('attack', [shoot(1)]))], PACK('Non morto'));
+S('p93', 'Evocatrice di Spettri', 'C', 'Spettro', 3, L3([1, 2000], [3, 4000], [5, 6000]), [], FAM('Spettro'));
+S('p94', 'Principe Demone Vaal', 'R', 'Demone', 5, L3([1, 5000], [3, 7000], [5, 10000]), [IF('Demone', E('summon', [shoot(2)])), E('destroyed', [draw(1)])]);
+// VERDE — Bestie e Insetti
+S('g91', 'Lupacchiotto del Branco', 'C', 'Bestia', 2, L3([1, 2000], [2, 3000], [4, 5000]), [], PACK('Bestia', 1000, 2));
+S('g92', 'Capobranco Fendivento', 'R', 'Bestia', 5, L3([1, 5000], [3, 7000], [5, 10000]), [IF('Bestia', E('attack', [exhaust(1)]))], FAM('Bestia'));
+S('g93', 'Regina dello Sciame', 'R', 'Insetto', 4, L3([1, 3000], [3, 5000], [5, 8000]), [IF('Insetto', E('summon', [charge(1)]))], PACK('Insetto'));
+S('g94', 'Larva Operaia', 'C', 'Insetto', 1, L3([1, 1000], [2, 2000], [3, 3000]), [], KIN('Insetto'));
+// BIANCO — Macchine
+S('w91', 'Ingranaggio Vivente', 'C', 'Macchina', 2, L3([1, 2000], [2, 3000], [4, 5000]), [], KIN('Macchina'));
+S('w92', 'Fortezza Meccanica Atlas', 'R', 'Macchina', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('block', [boostSelf(2000)])], FAM('Macchina'));
+S('w93', 'Automa Gemello', 'C', 'Macchina', 3, L3([1, 3000], [3, 5000], [5, 7000]), [], PACK('Macchina', 1000, 2));
+S('w94', 'Officina Celeste', 'R', 'Macchina', 4, L3([1, 4000], [3, 6000], [5, 8000]), [IF('Macchina', E('summon', [bounce(3)]))], KIN('Macchina'));
+// GIALLO — Angeli
+S('y91', 'Cherubino Messaggero', 'C', 'Angelo', 2, L3([1, 1000], [2, 3000], [4, 4000]), [IF('Angelo', E('summon', [draw(1)]))]);
+S('y92', 'Arcangelo del Coro', 'R', 'Angelo', 6, L3([1, 5000], [3, 8000], [5, 11000]), [E('summon', [heal(1)])], FAM('Angelo'));
+S('y93', 'Schiera Alata', 'C', 'Angelo', 3, L3([1, 2000], [3, 4000], [5, 6000]), [], PACK('Angelo'));
+S('y94', 'Fenice Sacra Lumen', 'R', 'Uccello sacro', 5, L3([1, 4000], [3, 7000], [5, 9000]), [E('attack', [draw(1)])], KIN('Angelo', 2));
+// BLU — Pirati e Abissali
+S('b91', 'Mozzo Pirata', 'C', 'Pirata', 2, L3([1, 2000], [2, 3000], [4, 4000]), [], KIN('Pirata'));
+S('b92', 'Ammiraglio Rask', 'R', 'Pirata', 5, L3([1, 5000], [3, 7000], [5, 9000]), [IF('Pirata', E('attack', [mill(2)]))], FAM('Pirata'));
+S('b93', 'Banco degli Abissi', 'C', 'Abissale', 3, L3([1, 2000], [3, 4000], [5, 6000]), [], PACK('Abissale'));
+S('b94', 'Leviatano Richiamato', 'R', 'Abissale', 6, L3([1, 6000], [3, 9000], [5, 12000]), [IF('Abissale', E('summon', [weaken(3000)]))], KIN('Abissale', 2));
+// BICOLORE — per ogni coppia una carta con il primo colore e una con il secondo
+S2('r95', 'Drago Spettrale Cinereo', 'C', 'Drago', 3, 'purple', L3([1, 3000], [3, 5000], [5, 7000]), [E('summon', [shoot(1)])]);
+S2('r96', 'Drago delle Radici', 'R', 'Drago', 5, 'green', L3([1, 5000], [3, 7000], [5, 10000]), [E('summon', [charge(1)]), E('attack', [destroy(4000)], { level: 2 })]);
+S2('r97', 'Paladino Fiammeggiante', 'C', 'Guerriero', 3, 'white', L3([1, 3000], [3, 5000], [5, 7000]), [], KW(armor(['purple'])));
+S2('r98', 'Drago Solare Helion', 'R', 'Drago', 5, 'yellow', L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [destroy(4000)]), E('destroyed', [draw(1)])]);
+S2('r99', 'Drago del Vapore', 'C', 'Drago', 3, 'blue', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [mill(1)], { level: 2 })]);
+S2('p95', 'Demone Ardente', 'C', 'Demone', 3, 'red', L3([1, 3000], [3, 5000], [5, 7000]), [E('destroyed', [destroy(2000)])]);
+S2('p96', 'Strega della Palude', 'R', 'Spettro', 4, 'green', L3([1, 4000], [3, 6000], [5, 8000]), [E('summon', [shoot(1)]), E('attack', [exhaust(1)], { level: 2 })]);
+S2('p97', 'Cavaliere Caduto', 'C', 'Non morto', 3, 'white', L3([1, 3000], [3, 5000], [5, 7000]), [E('block', [boostSelf(2000)])]);
+S2('p98', 'Angelo Caduto Nihel', 'R', 'Angelo', 5, 'yellow', L3([1, 4000], [3, 7000], [5, 9000]), [E('summon', [shoot(2)]), E('destroyed', [heal(1)])]);
+S2('p99', 'Spettro degli Abissi', 'C', 'Spettro', 2, 'blue', L3([1, 2000], [2, 3000], [4, 5000]), [E('attack', [mill(1)])]);
+S2('g95', 'Bestia Vulcanica', 'C', 'Bestia', 3, 'red', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [boostSelf(2000)])]);
+S2('g96', 'Mantide Velenosa', 'R', 'Insetto', 4, 'purple', L3([1, 4000], [3, 6000], [5, 8000]), [E('attack', [shoot(1)])], PACK('Insetto', 1000, 2));
+S2('g97', 'Cervo Corazzato', 'C', 'Bestia', 3, 'white', L3([1, 3000], [3, 5000], [5, 7000]), [], KW(armor(['red'])));
+S2('g98', 'Fata dei Germogli', 'R', 'Fata', 4, 'yellow', L3([1, 3000], [3, 5000], [5, 8000]), [E('summon', [charge(1)]), E('summon', [draw(1)], { level: 2 })]);
+S2('g99', 'Tartaruga delle Maree', 'C', 'Bestia', 3, 'blue', L3([1, 3000], [3, 5000], [5, 7000]), [E('block', [exhaust(1)])]);
+S2('w95', 'Automa Lanciafiamme', 'C', 'Macchina', 3, 'red', L3([1, 3000], [3, 5000], [5, 7000]), [E('summon', [destroy(2000)])]);
+S2('w96', 'Golem Sepolcrale', 'R', 'Golem', 5, 'purple', L3([1, 5000], [3, 7000], [5, 10000]), [E('destroyed', [shoot(1)])], KW(armor(['red', 'green'])));
+S2('w97', 'Macchina Silvestre', 'C', 'Macchina', 3, 'green', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [exhaust(1)], { level: 2 })]);
+S2('w98', 'Sentinella Radiante', 'R', 'Macchina', 5, 'yellow', L3([1, 5000], [3, 7000], [5, 10000]), [E('block', [boostSelf(3000)]), E('summon', [heal(1)])]);
+S2('w99', "Sottomarino d'Acciaio", 'C', 'Macchina', 3, 'blue', L3([1, 3000], [3, 5000], [5, 7000]), [E('summon', [bounce(2)], { level: 2 })]);
+S2('y95', 'Grifone del Sole', 'C', 'Bestia alata', 3, 'red', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [destroy(2000)], { level: 2 })]);
+S2('y96', 'Sacerdotessa Eclissata', 'R', 'Angelo', 4, 'purple', L3([1, 3000], [3, 6000], [5, 8000]), [E('summon', [draw(1)]), E('summon', [shoot(1)], { level: 2 })]);
+S2('y97', 'Fata del Raccolto', 'C', 'Fata', 2, 'green', L3([1, 2000], [2, 3000], [4, 5000]), [E('summon', [draw(1)], { level: 2 })]);
+S2('y98', 'Custode della Luce', 'R', 'Angelo', 5, 'white', L3([1, 5000], [3, 7000], [5, 10000]), [E('block', [boostSelf(2000)])], KW(armor(['purple', 'blue'])));
+S2('y99', 'Stella Marina Celeste', 'C', 'Fata', 3, 'blue', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [draw(1)], { level: 2 })]);
+S2('b95', 'Pirata Incendiario', 'C', 'Pirata', 3, 'red', L3([1, 3000], [3, 5000], [5, 7000]), [E('attack', [destroy(2000)], { level: 2 })]);
+S2('b96', 'Kraken degli Spettri', 'R', 'Abissale', 6, 'purple', L3([1, 6000], [3, 8000], [5, 11000]), [E('summon', [weaken(3000)]), E('attack', [shoot(1)])]);
+S2('b97', 'Serpente delle Alghe', 'C', 'Abissale', 3, 'green', L3([1, 3000], [3, 5000], [5, 7000]), [E('summon', [exhaust(1)])]);
+S2('b98', 'Corazzata degli Abissi', 'R', 'Macchina', 5, 'white', L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [mill(2)])], KW(armor(['red', 'green'])));
+S2('b99', 'Medusa Luminosa', 'C', 'Abissale', 2, 'yellow', L3([1, 2000], [2, 3000], [4, 5000]), [E('summon', [draw(1)], { level: 2 })]);
+
+// ritocchi delle nuove carte gialle (più deboli delle altre nelle simulazioni)
+for (const [id, k] of Object.entries({ y91: 1, y92: 1, y94: 1, y96: 1, y98: 1, y93: 2, y95: 2, y97: 2, y99: 2 })) for (const l of CARDS[id].levels) l.bp += k * 1000;
+
+// ===== Bilanciamento per rarità: X-Rare e chiave più forti, comuni e rare un po' più modeste =====
+// I parametri sono stati scelti confrontando più varianti con le simulazioni (vedi note nel documento del progetto).
+const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 1000, blue: 1000, white: 1000 }, colorCost: {}, allCost: 1, cheapCost: 0 },
+  (typeof globalThis !== 'undefined' && globalThis.RARITY_VARIANT) || {});
+// le carte con Doppio simbolo tolgono già 2 vite: Doppio colpo per loro non serve (il massimo per attacco è 2)
+for (const d of Object.values(CARDS)) if (Object.values(d.symbols || {}).reduce((a, b) => a + b, 0) >= 2 && d.kw) d.kw = d.kw.filter(k => k.k !== 'double');
+(function applyRarityBalance(B) {
+  const big = d => d.rarity === 'X' || d.rarity === 'K';
+  // potenzia (s > 0) o riduce (s < 0) i numeri di un'azione di s "passi"
+  const tweak = (a, s) => {
+    if (!s) return;
+    if (a.maxBP != null) a.maxBP = Math.max(1000, a.maxBP + 1000 * s);
+    if (a.maxCost != null) a.maxCost = Math.max(1, a.maxCost + s);
+    if (a.bp != null) a.bp = Math.max(1000, a.bp + 1000 * s);
+    // core extra ed esaurimento non vengono potenziati: rendevano il verde troppo forte
+    if (s > 0 && ['coreCharge', 'exhaust'].includes(a.do)) return;
+    if (a.n != null && ['coreShoot', 'draw', 'exhaust', 'coreCharge', 'heal', 'mill'].includes(a.do)) a.n = Math.max(1, a.n + (s > 0 ? Math.ceil(s / 2) : -1 * (a.n > 1 ? 1 : 0)));
+  };
+  const fx = (d, s) => { for (const e of d.effects || []) for (const a of e.actions) tweak(a, s); if (d.brave) for (const e of d.brave.effects || []) for (const a of e.actions) tweak(a, s); };
+  const bp = (d, add) => { if (!add) return; if (d.levels) for (const l of d.levels) if (l.bp != null) l.bp = Math.max(1000, l.bp + add); if (d.brave) d.brave.bp = Math.max(1000, d.brave.bp + add); if (d.aura) d.aura.bp = Math.max(1000, d.aura.bp + add / 2); };
+  for (const d of Object.values(CARDS)) {
+    if (big(d)) {
+      const k = d.rarity === 'K' ? B.kExtra : 0;
+      bp(d, (B.xBP + k) * 1000); fx(d, B.xFx + k);
+      if (B.xCost && d.cost >= 4) d.cost = Math.max(3, d.cost - B.xCost);
+      // la riduzione non deve portare il costo sotto 2
+      for (const c in d.reduction || {}) d.reduction[c] = Math.min(d.reduction[c], Math.max(1, d.cost - 2));
+      // abilità delle X-Rare e chiave attive prima: al massimo LV2 (la prima già al LV1), il Soul Core resta un extra
+      if (B.xTier && d.type !== 'magic') {
+        (d.effects || []).forEach((e, i) => { if (e.soul && i > 0) return; e.soul = undefined; e.level = i === 0 ? undefined : Math.min(e.level || 1, 2); });
+        for (const kw of d.kw || []) kw.level = undefined;
+        if (d.aura) d.aura.level = undefined;
+        if (d.tier) d.tier = Math.min(d.tier, 2);
+      }
+    } else if (d.rarity === 'C') { bp(d, B.cBP * 1000); fx(d, B.cFx); if (B.cCost && d.cost <= 3 && d.type === 'spirit' && !d.brave) d.cost += B.cCost; }
+    else if (d.rarity === 'R') { bp(d, B.rBP * 1000); if (B.rCost && d.cost >= 4 && d.type !== 'nexus') d.cost -= B.rCost; }
+  }
+  // costo extra per tutti gli spiriti e i Brave (rallenta le partite); le riduzioni restano uguali
+  if (B.allCost || B.cheapCost) for (const d of Object.values(CARDS)) if (d.type === 'spirit' || d.type === 'brave') { d.cost += (B.allCost || 0) + (d.cost <= 3 ? B.cheapCost || 0 : 0); }
+  // ritocchi per colore: BP in più agli spiriti e ai Brave, costo ridotto agli spiriti da 4 in su
+  for (const d of Object.values(CARDS)) {
+    const add = (B.colorBP || {})[d.color] || 0, cc = (B.colorCost || {})[d.color] || 0;
+    if (add) bp(d, add);
+    if (cc && d.type === 'spirit' && !d.brave && d.cost >= 4) d.cost = Math.max(3, d.cost - cc);
+  }
+})(RARITY_BAL);
+
+// ===== Ritocchi carta per carta trovati con le simulazioni: bp = migliaia di BP, cost = variazione di costo, fx = passi sugli effetti =====
+const CARD_TUNE = (typeof globalThis !== 'undefined' && globalThis.CARD_TUNE_OVERRIDE) || {"g12":{"bp":-2,"cost":1},"g30":{"bp":-1,"cost":1},"p61":{"bp":-1},"g31":{"bp":-1,"cost":1,"fx":-1},"w82":{"cost":-1,"fx":1},"w84":{"cost":-1,"fx":1},"y84":{"fx":1,"cost":1},"b23":{"bp":1},"b20":{"bp":1},"b19":{"bp":1},"b06":{"bp":2},"y34":{"bp":1},"b57":{"bp":1},"b25":{"bp":1},"b32":{"bp":2},"w55":{"bp":2},"b82":{"bp":2,"cost":-1,"fx":1},"b41":{"bp":2},"b03":{"bp":2},"b40":{"bp":1},"b56":{"bp":1},"b42":{"bp":2},"r84":{"bp":2,"cost":-1},"b38":{"bp":1},"b30":{"bp":1},"b52":{"bp":2,"cost":-1},"y25":{"bp":2,"cost":-1},"b27":{"bp":2},"r42":{"bp":2,"cost":-1},"p56":{"bp":-1},"b54":{"bp":1},"y82":{"cost":-1,"fx":1},"w56":{"bp":2,"cost":-1},"w10":{"cost":-1},"g82":{"bp":2,"cost":-1,"fx":1},"w64":{"bp":2,"cost":-1},"w26":{"bp":1,"cost":-1},"g81":{"bp":-2,"cost":1,"fx":-1},"g60":{"bp":-1},"p84":{"cost":-1},"b59":{"bp":1},"b35":{"bp":1},"y60":{"bp":1},"y74":{"cost":2,"fx":-1},"y36":{"bp":-2,"cost":1},"g74":{"cost":-2,"lv":-2},"b72":{"cost":-2,"lv":-2},"b74":{"cost":-2,"fx":2,"lv":-2},"w18":{"cost":-2,"fx":1,"lv":-2},"w83":{"bp":-2},"w72":{"cost":-2,"lv":-2,"fx":1},"w57":{"bp":2},"r72":{"cost":-2,"lv":-2},"w17":{"cost":-2,"fx":1,"lv":-1},"r17":{"cost":-2,"lv":-1,"fx":1},"w67":{"bp":2,"cost":-1},"r82":{"bp":2,"cost":-1,"fx":1},"w49":{"fx":2,"cost":-1,"lv":-2},"r71":{"cost":-2,"lv":-2,"fx":2},"w74":{"cost":-2,"fx":2,"lv":-2},"w73":{"cost":-2,"fx":1,"lv":-2},"w50":{"fx":2,"cost":-1,"lv":-2},"r74":{"cost":-2,"fx":2,"lv":-2},"w62":{"cost":-1,"bp":1},"w71":{"cost":-2,"fx":2,"lv":-2},"w54":{"bp":2,"cost":-1},"y63":{"bp":-2,"cost":1,"fx":-1},"p70":{"cost":-2,"lv":-2},"p74":{"fx":-1,"cost":2},"g50":{"cost":-2,"lv":-2,"fx":1},"w66":{"bp":1},"r10":{"bp":1},"r73":{"cost":-2,"fx":1,"lv":-1},"b18":{"fx":1,"cost":-1,"lv":-1},"g70":{"cost":-2,"lv":-2,"fx":1},"b71":{"cost":-2,"fx":1,"lv":-2},"b17":{"fx":2,"cost":-1,"lv":-1},"b73":{"cost":-2,"fx":1,"lv":-1},"b66":{"bp":1,"cost":-1},"w52":{"bp":1,"cost":-1},"b49":{"fx":1,"cost":-1,"lv":-2},"p07":{"bp":-1},"g17":{"cost":-2,"fx":-1,"lv":-1},"g49":{"cost":-2,"lv":-2,"fx":2},"g73":{"cost":-2,"fx":1,"lv":-1},"g71":{"cost":-2,"lv":-2,"fx":2},"r50":{"cost":-2,"fx":2,"lv":-1},"p82":{"cost":-1,"fx":-1},"r49":{"cost":-2,"lv":-2,"fx":1},"b50":{"fx":2,"cost":-1,"lv":-2},"b70":{"cost":-1,"lv":-2},"r70":{"cost":-2,"lv":-2},"w70":{"cost":-1,"lv":-2,"fx":1},"g64":{"bp":-2},"p63":{"bp":-2,"cost":1},"g38":{"bp":-2},"p64":{"bp":-2,"cost":1},"p37":{"bp":-2},"p12":{"bp":-2},"p36":{"bp":-2,"cost":1},"p81":{"bp":-2,"cost":1},"g37":{"bp":-1},"p11":{"bp":-2},"g36":{"bp":-1},"p83":{"bp":-2,"cost":1},"g72":{"fx":-1,"cost":1},"y64":{"bp":-2},"p50":{"fx":-1,"cost":2},"p72":{"fx":-1,"cost":2},"p17":{"fx":-1,"cost":1},"p60":{"bp":-1},"r03":{"bp":2,"cost":-1},"w27":{"bp":2,"cost":-1},"w34":{"bp":2},"w42":{"bp":1},"w02":{"bp":2},"w58":{"bp":1},"w53":{"bp":1},"w29":{"bp":1},"r35":{"bp":1},"w28":{"bp":2},"w06":{"bp":1},"w07":{"bp":1},"w21":{"bp":2},"w05":{"bp":2,"cost":-1},"w59":{"bp":1},"w35":{"bp":1},"w24":{"bp":2},"r24":{"bp":1},"w08":{"bp":1},"w25":{"bp":2},"w22":{"bp":2},"w04":{"bp":2},"w51":{"bp":1},"w23":{"bp":1},"w03":{"bp":1},"w41":{"bp":2},"y49":{"cost":-2,"lv":-2,"fx":2},"w33":{"bp":2},"w20":{"bp":2},"w32":{"bp":2},"r18":{"cost":-1,"lv":-2,"fx":2},"w40":{"bp":2,"cost":-1},"y65":{"bp":1},"y40":{"bp":1},"y71":{"cost":-2,"lv":-2,"fx":2},"y28":{"bp":1},"y17":{"cost":-2,"lv":-2,"fx":2},"y29":{"bp":1},"y70":{"cost":-2,"lv":-2,"fx":1},"r83":{"bp":-2},"y81":{"bp":1},"y04":{"bp":2,"cost":-1},"y26":{"bp":2,"cost":-1,"fx":1},"y20":{"bp":2},"y39":{"bp":1},"y73":{"cost":-2,"lv":-2,"fx":2},"y83":{"bp":-2,"cost":1,"fx":-1},"p65":{"bp":-2},"y55":{"bp":2,"cost":-1},"y06":{"bp":2,"cost":-1,"fx":1},"y53":{"bp":2},"p71":{"cost":-2,"lv":-1},"y24":{"bp":2,"cost":-1},"r06":{"bp":2},"p73":{"cost":-2,"lv":-1},"r27":{"bp":2},"r32":{"bp":1},"g67":{"bp":2,"cost":-1},"p25":{"bp":1},"r21":{"bp":2},"r28":{"bp":1},"y52":{"bp":2,"cost":-1},"r33":{"bp":1},"y27":{"bp":2},"r52":{"bp":2},"w63":{"bp":-1},"y12":{"bp":-1},"w38":{"bp":-2},"y50":{"fx":-1},"w61":{"bp":-1},"y35":{"bp":-1},"g21":{"bp":1},"g32":{"bp":1},"g05":{"bp":1},"g23":{"bp":1},"b02":{"bp":2},"g24":{"bp":1},"b05":{"bp":1},"b28":{"bp":1},"g03":{"bp":1},"g58":{"bp":1},"g59":{"bp":1},"g29":{"bp":1},"g25":{"bp":1},"g20":{"bp":2},"g54":{"bp":1},"g41":{"bp":1},"b53":{"bp":2},"b26":{"bp":1},"g35":{"bp":1},"g57":{"bp":1},"g26":{"bp":1},"g53":{"bp":2},"g06":{"bp":2},"g04":{"bp":1},"g10":{"bp":1},"g42":{"bp":1},"g40":{"bp":1},"g52":{"bp":1},"g28":{"bp":1},"g66":{"bp":1},"g51":{"bp":1},"r05":{"bp":2},"g56":{"bp":2},"g61":{"bp":1},"g18":{"cost":-1,"lv":-2},"w65":{"bp":-2,"cost":1},"r26":{"bp":1},"r25":{"bp":1},"r22":{"bp":1},"r41":{"bp":2},"b62":{"bp":1},"w11":{"bp":-1},"b21":{"bp":2},"p06":{"bp":2},"w19":{"bp":-1},"p42":{"bp":1},"p38":{"bp":-2},"y56":{"bp":1},"y41":{"bp":2},"y67":{"bp":1},"y05":{"bp":2},"r61":{"bp":-1},"y18":{"cost":-2},"p14":{"cost":1,"fx":-1},"p86":{"cost":1,"fx":-1},"y90":{"cost":-1},"p90":{"cost":-1,"fx":1},"y57":{"bp":1},"y19":{"bp":1},"p87":{"cost":-1,"fx":1},"y15":{"cost":-1},"y69":{"cost":-1},"y42":{"bp":1},"y02":{"bp":1},"g89":{"cost":-1},"w85":{"fx":1},"w68":{"fx":1},"y54":{"bp":2},"y22":{"bp":2},"w48":{"cost":-1,"fx":1},"y51":{"bp":2},"y13":{"cost":-1},"g87":{"cost":-1,"fx":1},"y47":{"cost":-1,"fx":1},"y01":{"bp":1},"y33":{"bp":1},"y68":{"fx":1},"y86":{"cost":-1,"fx":1},"g90":{"cost":1},"y62":{"bp":1},"r90":{"cost":-1,"fx":1},"r16":{"cost":-1,"fx":1},"w13":{"cost":-1,"fx":1},"p67":{"bp":1},"y21":{"bp":1},"r87":{"fx":1},"r55":{"bp":1},"g68":{"fx":1},"y03":{"bp":1},"p68":{"fx":1},"r69":{"cost":-1},"y46":{"cost":-1,"fx":1},"b63":{"bp":-1},"w86":{"cost":-1},"w47":{"fx":1},"w89":{"cost":-1},"b60":{"bp":1},"b33":{"bp":1},"b29":{"bp":1},"b10":{"bp":1},"y59":{"bp":1},"w31":{"bp":1}};
+(function applyCardTune(T) {
+  const step = (a, s) => {
+    if (a.maxBP != null) a.maxBP = Math.max(1000, a.maxBP + 1000 * s);
+    if (a.maxCost != null) a.maxCost = Math.max(1, a.maxCost + s);
+    if (a.bp != null) a.bp = Math.max(1000, a.bp + 1000 * s);
+    if (a.n != null) a.n = Math.max(1, a.n + s);
+  };
+  for (const id in T) {
+    const d = CARDS[id], t = T[id]; if (!d) continue;
+    if (t.bp) { if (d.levels) for (const l of d.levels) if (l.bp != null) l.bp = Math.max(1000, l.bp + t.bp * 1000); if (d.brave) d.brave.bp = Math.max(1000, d.brave.bp + t.bp * 1000); }
+    if (t.cost) { d.cost = Math.max(0, d.cost + t.cost); for (const c in d.reduction || {}) d.reduction[c] = Math.min(d.reduction[c], Math.max(1, d.cost - 1)); }
+    if (t.lv && d.levels && d.levels[1]) d.levels[1].core = Math.max(1, d.levels[1].core + t.lv);
+    if (t.fx) { for (const e of d.effects || []) for (const a of e.actions) step(a, t.fx); if (d.aura) d.aura.bp = Math.max(500, d.aura.bp + 500 * t.fx); if (d.discount) d.discount.n = Math.max(1, d.discount.n + (t.fx > 1 ? 1 : 0)); if (d.brave) for (const e of d.brave.effects || []) for (const a of e.actions) step(a, t.fx); }
+  }
+})(CARD_TUNE);
+
+// ===== Abilità essenziali (v19): comuni 1 abilità, rare / X-Rare / chiave al massimo 2 (parole chiave comprese, il Doppio simbolo non conta).
+// Le carte che ne avevano di più tengono le più caratteristiche, che diventano più forti in base allo spirito.
+const ABIL_TRIM = {
+  g06: { keep: [0], fx: [[0, { soul: undefined }]], bp: 1 },
+  y06: { keep: [0], fx: [[0, { level: undefined }]], bp: 1 },
+  y11: { keep: [0, 1], fx: [[1, { soul: undefined }, a => a.bp += 1000]] },
+  g36: { keep: [0, 1], fx: [[1, {}, a => a.n = 2]] },
+  y36: { keep: [1, 2], fx: [[1, { soul: undefined, level: 2 }]] },
+  r53: { keep: [], kw: ['clash'], bp: 1 },
+  r54: { keep: [], kw: ['clash'], kwLv1: true, bp: 1 },
+  p56: { keep: [0], kw: [], fx: [[0, {}, a => a.n = 2]], bp: 1 },
+  p57: { keep: [0], kw: [], fx: [[0, { level: undefined }]], bp: 1 },
+  g57: { keep: [], kw: ['clash'], kwLv1: true, bp: 1 },
+  w57: { keep: [], kw: ['clash'], kwLv1: true, bp: 1 },
+  y56: { keep: [0], kw: [], fx: [[0, { level: undefined }]], bp: 1 },
+  b56: { keep: [0], kw: [], fx: [[0, { level: undefined }, a => a.n = 2]] },
+  y64: { keep: [0], kw: ['armor'], bp: 1 },
+  r81: { keep: [0], fx: [[0, {}, a => a.maxBP += 1000]], bp: 1 },
+  g81: { keep: [0, 1], kw: [], fx: [[1, {}, a => a.n = 2]] },
+  p83: { keep: [0], bp: 1 },
+  w83: { keep: [0], fx: [[0, {}, a => a.maxCost += 1]], bp: 1 },
+};
+(function applyAbilTrim(T) {
+  for (const id in T) {
+    const d = CARDS[id], t = T[id]; if (!d) continue;
+    const old = d.effects || [];
+    if (t.fx) for (const [i, set, f] of t.fx) { Object.assign(old[i], set); for (const k in set) if (set[k] === undefined) delete old[i][k]; if (f) old[i].actions.forEach(f); }
+    d.effects = t.keep.map(i => old[i]);
+    if (t.kw) { d.kw = (d.kw || []).filter(k => t.kw.includes(k.k)); if (t.kwLv1) d.kw.forEach(k => delete k.level); }
+    if (t.bp && d.levels) for (const l of d.levels) if (l.bp != null) l.bp += t.bp * 1000;
+  }
+})(ABIL_TRIM);
+// numero di abilità di una carta (per i controlli e per l'editor)
+function abilityCount(d) {
+  const dbl = Object.values(d.symbols || {}).reduce((a, b) => a + b, 0) >= 2;
+  return (d.effects || []).length + (d.kw || []).filter(k => !(k.k === 'double' && dbl)).length + (d.aura ? 1 : 0) + (d.pack ? 1 : 0) + (d.kin ? 1 : 0)
+    + (d.brave ? (d.brave.effects || []).length + (d.brave.kw || []).length : 0);
+}
+
+const COLOR_KEYS = { red: 'r', purple: 'p', green: 'g', white: 'w', yellow: 'y', blue: 'b' };
+const cardsOfColor = col => Object.keys(CARDS).filter(id => id[0] === COLOR_KEYS[col]);
+
+// Valutazione di ogni carta: percentuale di vittoria dei mazzi che la contengono (72.000 partite simulate con mazzi misti)
+const CARD_RATING = {"w94":0.5,"w98":0.542,"p98":0.539,"g98":0.537,"r95":0.537,"w92":0.5,"b94":0.51,"r98":0.529,"r92":0.51,"w91":0.51,"r94":0.51,"g96":0.51,"p94":0.51,"g94":0.51,"r96":0.512,"b96":0.512,"w96":0.509,"b92":0.509,"r91":0.508,"g92":0.508,"p99":0.503,"p96":0.502,"b91":0.501,"w93":0.498,"g93":0.493,"p92":0.493,"r97":0.492,"w95":0.491,"b95":0.489,"p93":0.488,"p91":0.484,"b98":0.482,"b99":0.476,"g97":0.475,"w99":0.475,"r93":0.472,"w97":0.472,"g91":0.471,"b93":0.468,"p97":0.468,"g95":0.467,"g99":0.466,"b97":0.465,"r99":0.461,"p95":0.455,"y94":0.489,"y92":0.483,"y98":0.472,"y96":0.47,"y91":0.465,"y95":0.456,"y97":0.455,"y99":0.441,"y93":0.428,"b63":0.617,"r65":0.613,"b64":0.61,"r81":0.609,"r64":0.606,"p38":0.606,"p65":0.605,"g38":0.603,"g64":0.6,"r63":0.597,"g65":0.595,"r12":0.595,"b37":0.595,"b81":0.593,"r83":0.592,"p81":0.59,"p37":0.589,"w36":0.589,"r36":0.588,"g12":0.587,"r38":0.587,"b82":0.586,"r37":0.586,"g37":0.586,"w83":0.585,"p63":0.584,"p11":0.584,"p12":0.583,"g36":0.582,"p36":0.581,"r11":0.58,"b65":0.58,"b38":0.579,"w38":0.575,"b12":0.574,"w63":0.572,"p83":0.572,"g90":0.571,"g11":0.571,"w12":0.571,"y65":0.571,"y83":0.569,"g81":0.568,"b36":0.566,"g82":0.566,"b11":0.565,"w64":0.564,"g63":0.563,"w11":0.563,"r82":0.555,"w65":0.554,"p84":0.554,"b60":0.553,"w81":0.553,"r84":0.552,"y16":0.549,"b66":0.548,"p86":0.547,"y84":0.547,"y64":0.546,"y63":0.545,"b32":0.545,"b33":0.543,"p14":0.543,"y11":0.542,"b15":0.541,"p64":0.539,"w37":0.539,"y74":0.537,"b43":0.537,"b41":0.536,"y38":0.536,"y81":0.536,"y37":0.535,"b29":0.535,"b35":0.534,"b52":0.534,"p74":0.534,"p82":0.534,"b42":0.533,"b19":0.533,"p07":0.533,"w90":0.533,"b90":0.531,"b30":0.531,"b61":0.53,"r61":0.53,"y88":0.53,"p16":0.53,"y12":0.53,"b08":0.528,"r74":0.528,"p39":0.528,"b09":0.527,"p13":0.527,"p43":0.527,"g29":0.527,"b14":0.526,"b40":0.526,"b48":0.525,"b74":0.525,"g43":0.525,"r66":0.524,"p50":0.524,"b39":0.524,"y36":0.524,"p72":0.524,"g15":0.522,"w74":0.522,"b58":0.521,"y90":0.52,"w43":0.519,"g48":0.519,"b44":0.518,"b10":0.518,"b62":0.518,"r90":0.518,"b02":0.517,"b07":0.517,"r42":0.517,"p19":0.517,"b03":0.516,"r07":0.516,"b20":0.516,"g32":0.514,"b21":0.514,"b26":0.514,"r41":0.514,"b27":0.514,"r60":0.514,"b56":0.514,"r35":0.513,"g74":0.513,"b28":0.513,"w67":0.513,"b86":0.513,"y89":0.512,"g34":0.512,"p15":0.512,"b55":0.512,"b05":0.511,"g09":0.511,"g45":0.511,"y87":0.511,"p08":0.511,"y40":0.511,"b22":0.511,"w84":0.51,"w16":0.51,"b71":0.51,"b89":0.51,"w82":0.509,"p44":0.509,"g40":0.509,"r09":0.508,"g85":0.508,"p47":0.508,"b01":0.508,"r31":0.508,"b54":0.507,"r29":0.507,"g08":0.507,"r08":0.507,"r39":0.507,"r03":0.506,"w34":0.506,"b23":0.506,"r10":0.506,"p04":0.506,"g10":0.505,"r23":0.505,"w31":0.505,"p90":0.505,"b25":0.505,"w60":0.505,"b47":0.505,"b53":0.505,"b34":0.504,"g55":0.504,"g41":0.504,"r06":0.504,"g39":0.504,"r15":0.504,"g59":0.504,"y10":0.504,"r89":0.504,"r19":0.503,"y59":0.503,"b45":0.503,"g66":0.503,"b13":0.502,"r34":0.502,"g58":0.502,"r33":0.502,"w09":0.502,"g31":0.502,"r43":0.502,"p34":0.502,"p60":0.502,"p30":0.501,"w35":0.501,"b24":0.501,"b69":0.501,"b04":0.501,"g30":0.501,"b59":0.5,"b31":0.5,"g18":0.5,"r51":0.5,"g33":0.5,"r30":0.5,"g07":0.5,"p32":0.5,"r02":0.499,"g05":0.499,"g73":0.499,"g54":0.499,"g26":0.499,"w40":0.498,"p58":0.498,"g27":0.498,"b72":0.498,"w27":0.497,"r44":0.497,"r57":0.497,"p23":0.497,"w21":0.497,"y82":0.497,"b51":0.496,"b50":0.496,"p27":0.496,"g61":0.496,"p68":0.495,"r48":0.495,"w69":0.495,"p33":0.495,"g57":0.495,"r59":0.495,"b06":0.495,"p09":0.495,"b67":0.495,"b17":0.495,"p51":0.494,"p05":0.494,"w08":0.494,"w44":0.494,"r01":0.494,"g01":0.494,"w07":0.493,"g16":0.493,"r32":0.493,"r04":0.493,"w14":0.493,"p21":0.493,"g24":0.493,"g19":0.493,"b70":0.492,"w39":0.492,"r40":0.492,"r62":0.492,"r25":0.492,"p56":0.492,"b85":0.492,"r56":0.492,"g51":0.492,"g23":0.491,"w41":0.491,"p31":0.491,"g35":0.491,"w22":0.49,"y46":0.49,"r20":0.49,"g62":0.49,"p17":0.49,"p53":0.49,"g02":0.49,"g42":0.49,"r52":0.49,"p22":0.49,"r54":0.489,"w29":0.489,"p49":0.489,"g46":0.489,"b18":0.489,"g67":0.489,"w32":0.488,"w30":0.488,"g56":0.488,"r58":0.488,"w20":0.488,"g28":0.488,"b46":0.488,"p28":0.488,"y43":0.488,"w57":0.488,"w59":0.487,"w52":0.487,"p59":0.487,"w54":0.487,"w19":0.487,"r24":0.487,"g25":0.487,"p03":0.487,"w73":0.487,"p41":0.487,"w05":0.486,"y33":0.486,"r22":0.486,"r16":0.486,"g60":0.486,"p29":0.486,"r27":0.486,"p10":0.486,"g20":0.486,"w15":0.486,"p40":0.485,"y50":0.485,"r28":0.485,"b57":0.485,"g14":0.485,"g53":0.485,"p61":0.485,"p89":0.485,"b87":0.484,"y48":0.484,"g72":0.484,"w02":0.484,"r05":0.484,"w87":0.484,"g06":0.484,"r21":0.484,"g03":0.484,"p48":0.483,"y41":0.483,"r13":0.483,"r72":0.483,"b49":0.483,"g04":0.483,"p67":0.483,"y34":0.482,"y21":0.482,"w10":0.482,"g70":0.482,"p66":0.482,"w06":0.481,"w72":0.481,"y55":0.481,"r70":0.481,"p01":0.481,"y32":0.481,"y56":0.481,"w33":0.48,"p26":0.48,"g52":0.48,"r67":0.48,"w26":0.48,"p42":0.479,"y20":0.479,"w01":0.479,"b88":0.479,"p25":0.479,"w42":0.478,"w24":0.478,"r88":0.478,"y07":0.478,"r47":0.478,"y58":0.478,"g44":0.477,"p62":0.477,"y03":0.477,"y09":0.477,"w28":0.477,"r53":0.477,"y39":0.477,"p85":0.477,"w62":0.477,"y35":0.476,"r55":0.476,"y66":0.476,"g21":0.476,"w23":0.476,"w66":0.475,"b16":0.475,"p20":0.475,"w03":0.475,"y29":0.475,"r68":0.475,"g22":0.475,"r73":0.475,"y17":0.475,"g50":0.474,"w46":0.474,"w25":0.474,"b73":0.474,"y15":0.473,"y28":0.473,"p54":0.473,"p24":0.473,"g88":0.473,"r45":0.472,"y04":0.472,"g13":0.472,"y61":0.472,"p02":0.472,"y51":0.471,"b68":0.471,"r26":0.471,"w45":0.471,"r17":0.471,"p35":0.471,"y67":0.471,"y44":0.47,"p45":0.47,"r14":0.47,"w04":0.47,"g47":0.47,"y25":0.47,"g86":0.469,"p06":0.469,"y19":0.469,"p57":0.468,"y60":0.468,"y30":0.468,"y14":0.467,"w61":0.467,"r50":0.467,"p46":0.466,"y62":0.466,"y02":0.466,"w68":0.465,"y24":0.465,"w58":0.464,"y54":0.464,"y57":0.464,"w88":0.464,"r86":0.464,"y01":0.464,"y13":0.464,"w56":0.464,"w51":0.464,"y42":0.463,"y18":0.463,"w55":0.463,"r71":0.463,"p73":0.462,"y06":0.462,"p69":0.461,"g17":0.461,"y85":0.46,"g68":0.46,"w53":0.46,"y27":0.46,"g69":0.46,"r87":0.46,"r18":0.459,"r85":0.459,"r49":0.459,"r69":0.459,"w49":0.459,"y49":0.458,"y45":0.458,"y72":0.458,"p55":0.458,"y08":0.457,"p87":0.457,"y70":0.457,"y47":0.456,"p71":0.456,"p52":0.456,"y69":0.455,"y05":0.455,"p70":0.455,"w71":0.454,"y23":0.454,"w17":0.454,"y53":0.453,"g89":0.453,"p88":0.453,"r46":0.453,"y68":0.452,"y86":0.452,"y31":0.452,"p18":0.451,"w18":0.45,"w13":0.449,"y71":0.448,"w86":0.448,"y73":0.448,"y26":0.447,"y22":0.447,"g71":0.446,"w89":0.445,"w48":0.444,"y52":0.444,"w50":0.443,"w70":0.443,"g49":0.441,"g87":0.441,"w85":0.433,"w47":0.43};
+const rate = id => CARD_RATING[id] || .5;
+// Costruisce un mazzo da 40 carte (13 carte x3 + 1) da una lista di candidati, rispettando curva e tipi
+// costo «di fascia» per costruire i mazzi: toglie l'aumento uguale per tutti gli spiriti e i Brave
+const baseCost = d => d.type === 'spirit' || d.type === 'brave' ? d.cost - (RARITY_BAL.allCost || 0) : d.cost;
+const bc = id => baseCost(CARDS[id]);
+function buildFrom(pool, o = {}) {
+  const score = id => rate(id) + (o.bonus ? o.bonus(CARDS[id]) : 0);
+  const sorted = [...new Set(pool)].sort((a, b) => score(b) - score(a));
+  const skip = o.skip || 0, take = (f, n) => sorted.filter(f).slice(skip, skip + n);
+  const sp = id => CARDS[id].type === 'spirit' && CARDS[id].rarity !== 'X' && CARDS[id].rarity !== 'K';
+  const pick = [
+    ...take(id => sp(id) && bc(id) <= 2, 3), ...take(id => sp(id) && bc(id) >= 3 && bc(id) <= 4, 4), ...take(id => sp(id) && bc(id) >= 5, 2),
+    ...take(id => CARDS[id].type === 'magic' && CARDS[id].rarity !== 'K', 2), ...take(id => CARDS[id].type === 'brave' && CARDS[id].rarity !== 'K', 1),
+    ...sorted.filter(id => CARDS[id].rarity === 'X').slice(0, o.x ?? 1),
+    ...sorted.filter(id => CARDS[id].type === 'nexus' && CARDS[id].rarity !== 'X' && CARDS[id].rarity !== 'K').slice(0, o.nexus ?? 0),
+  ];
+  const keys = o.keys || [];
+  const ids = [];
+  for (const id of keys) for (let k = 0; k < (o.keyCopies ?? 2); k++) ids.push(id);
+  for (const id of sorted) { if (pick.length >= 14) break; if (!pick.includes(id) && CARDS[id].rarity !== 'K' && CARDS[id].type !== 'nexus' && (CARDS[id].rarity !== 'X' || (o.x ?? 1) > 0)) pick.push(id); }
+  for (const id of pick) { for (let k = 0; k < 3 && ids.length < 40; k++) ids.push(id); if (ids.length >= 40) break; }
+  return ids.slice(0, 40);
+}
+const poolOf = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)) && CARDS[id].rarity !== 'K');
+// Mazzi pronti misti: carte migliori di tutti i set per ogni coppia di colori
+function presetDeck(colors) { return buildFrom(poolOf(colors)); }
+// Mazzi a tema
+const hasAct = (d, act) => (d.effects || []).some(e => e.actions.some(a => a.do === act));
+const hasKwd = (d, k) => (d.kw || []).some(x => x.k === k) || (d.brave && (d.brave.kw || []).some(x => x.k === k));
+const THEMES = [
+  { id: 't1', name: 'Carica dei Draghi', colors: ['red'], desc: 'Draghi rossi con Scontro e distruzione', f: d => d.family === 'Drago' || hasKwd(d, 'clash') || hasAct(d, 'destroy') },
+  { id: 't2', name: 'Notte delle Anime', colors: ['purple'], desc: 'Spettri che tolgono core', f: d => hasAct(d, 'coreShoot') },
+  { id: 't3', name: 'Foresta Infinita', colors: ['green'], desc: 'Core extra e bestie giganti', f: d => hasAct(d, 'coreCharge') || baseCost(d) >= 5 },
+  { id: 't4', name: "Fortezza d'Acciaio", colors: ['white'], desc: 'Armature, blocchi e ritorno in mano', f: d => hasKwd(d, 'armor') || (d.effects || []).some(e => e.trigger === 'block') || hasAct(d, 'bounce') },
+  { id: 't5', name: 'Coro del Sole', colors: ['yellow'], desc: 'Pesca, cure e bonus di colore', f: d => hasAct(d, 'draw') || hasAct(d, 'heal') || !!d.aura },
+  { id: 't6', name: 'Abisso Profondo', colors: ['blue'], desc: 'Indebolimento e mazzo svuotato', f: d => hasAct(d, 'weaken') || hasAct(d, 'mill') },
+  { id: 't7', name: 'Crepuscolo Bicolore', colors: ['purple', 'red'], desc: 'Carte bicolore e rimozione', f: d => !!d.colors || hasAct(d, 'coreShoot') },
+  { id: 't8', name: 'Doppio Colpo', colors: ['red', 'yellow'], desc: 'Attacchi che tolgono due vite', f: d => hasKwd(d, 'double') || hasAct(d, 'grant') },
+  { id: 't9', name: 'Corazze Viventi', colors: ['white', 'green'], desc: 'Armature contro gli effetti avversari', f: d => hasKwd(d, 'armor') || (d.effects || []).some(e => e.trigger === 'block') },
+  { id: 't10', name: 'Flash e Cambio', colors: ['yellow', 'blue'], desc: 'Magie Flash e Cambio in battaglia', f: d => (d.effects || []).some(e => e.trigger === 'flash') },
+];
+const MT_TUNED = (typeof globalThis !== 'undefined' && globalThis.MT_TUNED_OVERRIDE) || {"mred-purple":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":2},"wr":54},"mpurple-white":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":2},"wr":52},"mwhite-yellow":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"arch":"control","scale":0.7,"wr":51},"tt4":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":1,"wr":48},"tt10":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":2},"scale":2,"wr":47},"mred-green":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":1},"wr":52},"mpurple-yellow":{"quota":{"low":3,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":1},"wr":58},"mwhite-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"wr":44},"tt5":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":1,"wr":49},"mred-white":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"wr":46},"mpurple-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"arch":"aggro","scale":0.7,"wr":49},"myellow-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":1,"nexus":2},"wr":47},"tt6":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":53},"mred-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"arch":"aggro","scale":0.7,"wr":46},"mgreen-white":{"quota":{"low":2,"mid":4,"high":2,"magic":1,"brave":1,"x":3,"nexus":2},"wr":57},"tt1":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":49},"tt7":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":50},"mred-blue":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"wr":43},"mgreen-yellow":{"quota":{"low":4,"mid":4,"high":1,"magic":2,"brave":1,"x":0,"nexus":0},"wr":0},"tt2":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":3,"nexus":2},"scale":0.2,"wr":60},"tt8":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":1,"nexus":2},"scale":0.2,"wr":47},"mpurple-green":{"quota":{"low":3,"mid":5,"high":1,"magic":1,"brave":1,"x":3,"nexus":0},"wr":61},"mgreen-blue":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":1,"nexus":2},"wr":52},"tt3":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":1,"nexus":2},"scale":2},"tt9":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0.2,"wr":50}};
+// mazzi a tema e misti della sfida libera: ricette ottimizzate con le simulazioni (quote e peso del tema)
+const poolAll = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)));
+function themeDeck(id) {
+  const t = THEMES.find(x => x.id === id), r = MT_TUNED['t' + id];
+  if (!r) return buildFrom(poolOf(t.colors), { nexus: 2, bonus: d => t.f(d) ? .15 : -.05 });
+  return bestDeck(poolAll(t.colors), { quota: r.quota, bonus: d => (t.f(d) ? .15 : -.05) * r.scale });
+}
+// Mazzi misti con criterio (v21): solo carte dei due colori (o bicolore della coppia), almeno un terzo del mazzo per colore,
+// preferenza per le bicolore della coppia e per una famiglia per colore con le sue carte di supporto (Branco, Famiglia, Richiamo).
+const famSupport = d => (d.pack && d.pack.family) || (d.kin && d.kin.family) || (d.aura && d.aura.family) || ((d.effects || []).find(e => e.ifFam) || {}).ifFam || null;
+function mixedPlan(colors) {
+  const inPair = id => { const cs = CARDS[id].colors || [CARDS[id].color]; return cs.every(c => colors.includes(c)); };
+  const pool = Object.keys(CARDS).filter(inPair);
+  const fams = [];
+  for (const c of colors) {
+    const score = {};
+    for (const id of pool) { const d = CARDS[id]; if (d.color !== c) continue; const sf = famSupport(d);
+      if (d.family && (d.type === 'spirit' || d.type === 'brave')) score[d.family] = (score[d.family] || 0) + rate(id);
+      if (sf) score[sf] = (score[sf] || 0) + 1.5; }
+    const best = Object.entries(score).sort((x, y) => y[1] - x[1])[0]; if (best) fams.push(best[0]);
+  }
+  return { pool, fams };
+}
+function mixedDeck(colors) {
+  const r = MT_TUNED['m' + colors.join('-')] || {};
+  const { pool, fams } = mixedPlan(colors);
+  const MB = (typeof globalThis !== 'undefined' && globalThis.MIX_BONUS) || { bi: .02, fam: 0, sup: .02, min: 11 };
+  const bonus = d => (r.arch ? ARCH[r.arch].bonus(d) * (r.scale || 1) : 0) + (d.colors && colors.every(c => d.colors.includes(c)) ? MB.bi : 0)
+    + (fams.includes(d.family) ? MB.fam : 0) + (fams.includes(famSupport(d)) ? MB.sup : 0);
+  let ids = bestDeck(pool, { quota: r.quota, bonus });
+  // almeno 13 carte per colore: si scambiano le carte più deboli del colore in eccesso con le migliori dell'altro
+  const has = (id, c) => (CARDS[id].colors || [CARDS[id].color]).includes(c), score = id => rate(id) + bonus(CARDS[id]);
+  for (const c of colors) {
+    for (let guard = 0; guard < 6 && ids.filter(id => has(id, c)).length < MB.min; guard++) {
+      const other = colors.find(x => x !== c);
+      const out = [...new Set(ids)].filter(id => !has(id, c) && CARDS[id].type !== 'nexus').sort((x, y) => score(x) - score(y))[0];
+      const inn = pool.filter(id => has(id, c) && !ids.includes(id) && CARDS[id].type !== 'nexus').sort((x, y) => score(y) - score(x))[0];
+      if (!out || !inn || !other) break;
+      const n = ids.filter(id => id === out).length; ids = ids.filter(id => id !== out); for (let k = 0; k < n; k++) ids.push(inn);
+    }
+  }
+  return ids;
+}
+// Mazzi dei personaggi: colori, carte chiave (2 copie) e forza (0 = carte deboli, 1 = le migliori)
+// o.keyCopies = copie di ogni carta chiave, o.x = quante X-Rare diverse
+// o.rares = quante rare può usare (le altre carte sono comuni)
+function rivalDeckOf(colors, keys, power, o = {}) {
+  let pool = poolOf(colors);
+  if (o.rares != null) { const r = pool.filter(id => CARDS[id].rarity === 'R').sort((a, b) => rate(b) - rate(a)).slice(0, o.rares); pool = pool.filter(id => CARDS[id].rarity !== 'R' || r.includes(id)); }
+  return buildFrom(pool, { skip: Math.round((1 - power) * 6), keys, ...o });
+}
+
+// ===== Mazzi competitivi e costruttore del «miglior mazzo» =====
+// Sceglie 13-14 carte per quote di costo/tipo, punteggio = valutazione + bonus d'archetipo; rispetta le copie disponibili
+function bestDeck(pool, o = {}) {
+  const q = Object.assign({ low: 3, mid: 4, high: 2, magic: 2, brave: 1, x: 1, nexus: 0 }, o.quota || {});
+  const avail = o.avail || (() => 3), score = id => rate(id) + (o.bonus ? o.bonus(CARDS[id]) : 0);
+  const sorted = [...new Set(pool)].filter(id => avail(id) > 0).sort((a, b) => score(b) - score(a));
+  const isSp = id => CARDS[id].type === 'spirit' && CARDS[id].rarity !== 'X' && CARDS[id].rarity !== 'K';
+  const groups = [[id => isSp(id) && bc(id) <= 2, q.low], [id => isSp(id) && bc(id) >= 3 && bc(id) <= 4, q.mid], [id => isSp(id) && bc(id) >= 5, q.high],
+    [id => CARDS[id].type === 'magic', q.magic], [id => CARDS[id].type === 'brave', q.brave], [id => CARDS[id].rarity === 'X' || CARDS[id].rarity === 'K', q.x],
+    [id => CARDS[id].type === 'nexus', q.nexus]];
+  const pick = []; for (const [f, n] of groups) pick.push(...sorted.filter(id => f(id) && !pick.includes(id)).slice(0, n));
+  const ids = [];
+  const add = id => { const n = Math.min(3, avail(id)); for (let k = 0; k < n && ids.length < 40; k++) ids.push(id); };
+  for (const id of pick) add(id);
+  for (const id of sorted) { if (ids.length >= 40) break; if (!pick.includes(id) && CARDS[id].type !== 'nexus') { pick.push(id); add(id); } }
+  return ids;
+}
+const COLOR_ID = { red: 'distruzione degli spiriti in base ai BP', purple: 'rimozione dei core avversari', green: 'core extra ed esaurimento degli avversari', white: 'difesa, Armature e ritorno in mano', yellow: 'pesca, potenziamenti e cure', blue: 'indebolimento e svuotamento del mazzo avversario' };
+const ARCH = {
+  aggro: { name: 'Assalto', quota: { low: 5, mid: 5, high: 1, magic: 1, brave: 1, x: 0 },
+    bonus: d => (baseCost(d) <= 3 ? .03 : -.02) + (hasKwd(d, 'clash') || hasKwd(d, 'double') ? .06 : 0) + ((d.effects || []).some(e => e.trigger === 'attack' || e.trigger === 'allyAttack') ? .03 : 0),
+    desc: 'Mazzo veloce: riempie il campo di spiriti economici nei primi turni e attacca subito. Scontro e Doppio colpo costringono l\'avversario a sacrificare spiriti o a perdere vite in fretta; si vince prima che le sue carte grandi entrino in gioco.' },
+  control: { name: 'Controllo', quota: { low: 2, mid: 4, high: 3, magic: 3, brave: 0, x: 1 },
+    bonus: d => (['destroy', 'coreShoot', 'bounce', 'exhaust', 'weaken'].some(a => hasAct(d, a)) ? .06 : 0) + (hasKwd(d, 'armor') ? .05 : 0) + ((d.effects || []).some(e => ['block', 'allyBlock', 'lifeLost'].includes(e.trigger)) ? .03 : 0) + (hasAct(d, 'draw') ? .02 : 0) + (d.cost >= 5 ? .02 : 0),
+    desc: 'Mazzo di controllo: blocca gli attacchi nei primi turni, elimina gli spiriti avversari con effetti e magie, poi chiude la partita con spiriti grandi e X-Rare a livello alto. Conviene tenere sempre uno spirito pronto a bloccare.' },
+  combo: { name: 'Sinergia', quota: { low: 3, mid: 4, high: 2, magic: 1, brave: 2, x: 1 },
+    bonus: d => (d.aura ? .08 : 0) + (d.discount ? .06 : 0) + ((d.effects || []).some(e => e.trigger === 'allyDestroyed') ? .04 : 0) + (d.type === 'brave' ? .06 : 0) + ((d.effects || []).some(e => e.soul) ? .05 : 0) + (d.rarity === 'X' ? .04 : 0),
+    desc: 'Mazzo di sinergia: i bonus di colore rafforzano tutti gli spiriti, i Brave trasformano uno spirito in un campione e il Soul Core attiva gli effetti più forti. Va caricato di core: si punta al LV3 dello spirito migliore.' },
+};
+const COMPETITIVE = [];
+{
+  const CN = { red: 'Rosso', purple: 'Viola', green: 'Verde', white: 'Bianco', yellow: 'Giallo', blue: 'Blu' }, cols = Object.keys(CN);
+  for (const c of cols) for (const a of ['aggro', 'control', 'combo']) COMPETITIVE.push({ id: `${a}-${c}`, name: `${ARCH[a].name} ${CN[c]}`, colors: [c], arch: a });
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) for (const a of ['aggro', 'control']) COMPETITIVE.push({ id: `${a}-${cols[i]}-${cols[j]}`, name: `${ARCH[a].name} ${CN[cols[i]]} e ${CN[cols[j]]}`, colors: [cols[i], cols[j]], arch: a });
+  COMPETITIVE.push({ id: 'special-bicolor', name: 'Arcobaleno Bicolore', colors: cols, arch: 'combo', desc: 'Costruito attorno alle carte bicolore: ognuna conta come due colori, quindi le riduzioni dei costi e i bonus di colore si attivano spesso. Completa il mazzo con gli spiriti economici migliori di ogni colore. Versatile, con risposte per ogni avversario.', bonus: d => (d.colors ? .12 : 0), pool: () => Object.keys(CARDS).filter(id => CARDS[id].rarity !== 'K') });
+  COMPETITIVE.push({ id: 'special-brave', name: 'Re dei Brave', colors: ['red', 'white'], arch: 'combo', desc: 'Pieno di Brave: ogni spirito di costo medio diventa una minaccia con BP e parole chiave extra. Si evocano spiriti solidi, si uniscono i Brave migliori e si attacca con Scontro e Doppio colpo.', bonus: d => (d.type === 'brave' ? .15 : 0) + (d.type === 'spirit' && d.cost >= 3 && d.cost <= 5 ? .04 : 0), quota: { low: 3, mid: 5, high: 1, magic: 0, brave: 4, x: 0 } });
+  for (const k of COMPETITIVE) if (!k.desc) k.desc = ARCH[k.arch].desc + ' Colori: ' + k.colors.map(c => COLOR_ID[c]).join('; ') + '.';
+}
+// ricette ottimizzate con le simulazioni (quote, peso dello stile, % di vittoria nel torneo contro gli altri 49 mazzi competitivi)
+const COMP_TUNED = {"aggro-red":{"quota":{"low":3,"mid":3,"high":1,"magic":2,"brave":2,"x":2,"nexus":1},"scale":0,"wr":51},"aggro-green":{"quota":{"low":5,"mid":4,"high":1,"magic":1,"brave":1,"x":1,"nexus":1},"scale":0,"wr":51},"aggro-yellow":{"quota":{"low":2,"mid":3,"high":1,"magic":2,"brave":2,"x":3,"nexus":2},"scale":0,"wr":46},"aggro-red-purple":{"quota":{"low":3,"mid":3,"high":1,"magic":2,"brave":2,"x":2,"nexus":1},"scale":0.7,"wr":50},"aggro-red-yellow":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0,"wr":51},"aggro-purple-white":{"quota":{"low":2,"mid":4,"high":2,"magic":1,"brave":1,"x":3,"nexus":1},"scale":0,"wr":49},"aggro-green-white":{"quota":{"low":4,"mid":4,"high":1,"magic":1,"brave":1,"x":2,"nexus":1},"scale":0,"wr":57},"aggro-white-yellow":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0,"wr":52},"special-bicolor":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":1},"scale":0,"wr":46},"control-red":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"scale":0.7,"wr":54},"control-green":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":0,"x":3,"nexus":2},"scale":0.7,"wr":61},"control-yellow":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":1,"nexus":2},"scale":0.7,"wr":50},"control-red-purple":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":1,"x":2,"nexus":0},"scale":0,"wr":49},"control-red-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"scale":0,"wr":40},"control-purple-white":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":1,"nexus":2},"scale":0,"wr":53},"control-green-white":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":0,"x":1,"nexus":2},"scale":0,"wr":51},"control-white-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":2},"scale":0.7,"wr":45},"special-brave":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"scale":0,"wr":44},"combo-red":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"scale":0.7,"wr":47},"combo-green":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":1,"nexus":2},"scale":0,"wr":53},"combo-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":2},"scale":0,"wr":52},"aggro-red-green":{"quota":{"low":3,"mid":3,"high":1,"magic":2,"brave":2,"x":1,"nexus":2},"scale":0.7,"wr":50},"aggro-red-blue":{"quota":{"low":2,"mid":3,"high":1,"magic":2,"brave":2,"x":3,"nexus":1},"scale":1,"wr":43,"barch":"control"},"aggro-purple-yellow":{"quota":{"low":2,"mid":4,"high":2,"magic":1,"brave":1,"x":3,"nexus":1},"scale":0,"wr":60},"aggro-green-yellow":{"quota":{"low":3,"mid":4,"high":2,"magic":1,"brave":1,"x":2,"nexus":1},"scale":0,"wr":52},"aggro-white-blue":{"quota":{"low":2,"mid":3,"high":1,"magic":2,"brave":2,"x":3,"nexus":1},"scale":0,"wr":50},"aggro-purple":{"quota":{"low":2,"mid":4,"high":2,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0.7,"wr":46},"aggro-white":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0,"wr":56},"aggro-blue":{"quota":{"low":3,"mid":4,"high":1,"magic":1,"brave":1,"x":2,"nexus":2},"scale":0,"wr":48},"control-red-green":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":1,"nexus":2},"scale":0.7,"wr":43},"control-red-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":1,"nexus":2},"scale":0,"wr":45},"control-purple-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"scale":0.7,"wr":54},"control-green-yellow":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":1,"x":2,"nexus":0},"scale":0.7,"wr":58},"control-white-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":2},"scale":0,"wr":43},"control-purple":{"quota":{"low":2,"mid":4,"high":3,"magic":3,"brave":0,"x":1,"nexus":0},"scale":0.7,"wr":54},"control-white":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":2,"nexus":2},"scale":0.7,"wr":51},"control-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":1},"scale":0,"wr":45},"aggro-red-white":{"quota":{"low":3,"mid":4,"high":1,"magic":1,"brave":1,"x":2,"nexus":2},"scale":0,"wr":47},"aggro-purple-green":{"quota":{"low":3,"mid":3,"high":1,"magic":2,"brave":2,"x":2,"nexus":1},"scale":0.7,"wr":56},"aggro-purple-blue":{"quota":{"low":2,"mid":3,"high":1,"magic":2,"brave":2,"x":3,"nexus":2},"scale":0,"wr":60},"aggro-green-blue":{"quota":{"low":4,"mid":4,"high":1,"magic":1,"brave":1,"x":1,"nexus":2},"scale":0,"wr":47},"aggro-yellow-blue":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0,"wr":48},"combo-purple":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":1,"x":2,"nexus":0},"scale":0.7,"wr":47},"combo-white":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":1},"scale":0,"wr":51},"combo-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"scale":0,"wr":52},"control-red-white":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"scale":0,"wr":48},"control-purple-green":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":2,"nexus":2},"scale":0,"wr":58},"control-purple-blue":{"quota":{"low":2,"mid":4,"high":2,"magic":2,"brave":0,"x":2,"nexus":1},"scale":0.7,"wr":44},"control-green-blue":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":1,"nexus":2},"scale":0,"wr":50},"control-yellow-blue":{"quota":{"low":3,"mid":3,"high":1,"magic":2,"brave":2,"x":3,"nexus":1},"scale":0,"wr":43}};
+for (const k of COMPETITIVE) Object.assign(k, COMP_TUNED[k.id] || {});
+// mazzo consigliato: la ricetta del miglior mazzo competitivo con gli stessi colori, con le carte disponibili
+function bestRecipe(cs) { return COMPETITIVE.filter(k => k.colors.length === cs.length && k.colors.every(c => cs.includes(c))).sort((a, b) => (b.wr || 0) - (a.wr || 0))[0]; }
+function recommendedDeck(cs, avail) {
+  const k = bestRecipe(cs), pool = Object.keys(CARDS).filter(id => cs.includes(CARDS[id].color));
+  if (!k) return bestDeck(pool, { avail });
+  const A = ARCH[k.arch], bf = k.bonus || A.bonus, sc = k.scale ?? 1;
+  return bestDeck(pool, { avail, quota: k.quota || A.quota, bonus: d => bf(d) * sc });
+}
+// % di vittoria contro i 50 mazzi competitivi (simulazioni): m = misti, t = a tema, c = personaggi della storia
+const DECK_WR = {"mred-purple":48,"mpurple-white":52,"mwhite-yellow":52,"tt4":50,"tt10":45,"cnerissa":11,"csable":17,"mred-green":57,"mpurple-yellow":60,"mwhite-blue":56,"tt5":58,"ckel":34,"corrath":14,"mred-white":54,"mpurple-blue":52,"myellow-blue":45,"tt6":52,"caurin":24,"mred-yellow":49,"mgreen-white":54,"tt1":57,"tt7":65,"ccorvin":28,"mred-blue":44,"mgreen-yellow":57,"tt2":52,"tt8":45,"cmira":2,"cvarga":15,"mpurple-green":60,"mgreen-blue":57,"tt3":64,"tt9":53,"cbram":8,"ccorvin2":22};
+function competitiveDeck(id) {
+  const k = COMPETITIVE.find(x => x.id === id), A = ARCH[k.arch];
+  const bf = k.barch ? ARCH[k.barch].bonus : (k.bonus || A.bonus), sc = k.scale ?? 1;
+  const pool = k.pool ? k.pool() : Object.keys(CARDS).filter(id => k.colors.includes(CARDS[id].color));
+  return bestDeck(pool, { quota: k.quota || A.quota, bonus: d => bf(d) * sc });
+}
+
+// Mazzo iniziale della storia: monocolore, 40 carte, solo comuni di tutti i set scelte con la stessa curva dei mazzi dei bot
+function starterDeck(color) {
+  const commons = Object.keys(CARDS).filter(id => CARDS[id].color === color && CARDS[id].rarity === 'C' && !CARDS[id].colors);
+  return buildFrom(commons, { skip: 0 });
+}
+
+if (typeof module !== 'undefined') module.exports = { mixedPlan, CARDS, COLOR_KEYS, cardsOfColor, buildFrom, presetDeck, mixedDeck, MT_TUNED, recommendedDeck, bestRecipe, DECK_WR, starterDeck, themeDeck, THEMES, rivalDeckOf, CARD_RATING, COMPETITIVE, competitiveDeck, bestDeck };

@@ -1,0 +1,630 @@
+// ===== Illustrazioni originali in stile anime da gioco di carte, generate in SVG =====
+const PAL = {
+  red:    { bg1: '#3a0a06', bg2: '#c8381a', main: '#ec4a2c', dark: '#8a1c12', light: '#ffb85c', eye: '#ffe94a', acc: '#ffd23f', fx: '#ff8a2a' },
+  purple: { bg1: '#120626', bg2: '#4c2290', main: '#9256e6', dark: '#3e1a74', light: '#dcc0ff', eye: '#6dffd0', acc: '#c4ff5a', fx: '#b47bff' },
+  green:  { bg1: '#071d0e', bg2: '#2a7a3c', main: '#43b85e', dark: '#1a5a2a', light: '#c6f58a', eye: '#ffe14a', acc: '#e9ff7a', fx: '#9be86a' },
+  white:  { bg1: '#1c2740', bg2: '#7f9cc4', main: '#e6eef8', dark: '#8698b4', light: '#ffffff', eye: '#3fd8ff', acc: '#7ae8ff', fx: '#bfefff' },
+  yellow: { bg1: '#3a2504', bg2: '#e0a21a', main: '#f8cf48', dark: '#a8700e', light: '#fff6c8', eye: '#ff6a2a', acc: '#ffffff', fx: '#fff0a0' },
+  blue:   { bg1: '#03122e', bg2: '#1a62c0', main: '#2f86ec', dark: '#0f3a80', light: '#9ad8ff', eye: '#ffd84a', acc: '#5af0ff', fx: '#7fd8ff' },
+};
+const OL = '#150b22'; // colore del contorno
+const O = (w = 2) => `stroke="${OL}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+function seeded(str) {
+  let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  // rimescola bene il seme: stringhe simili danno numeri molto diversi già dal primo valore
+  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+
+// ---------- definizioni comuni (gradienti con ombra netta, tipica del cel shading) ----------
+function defs(g, P) {
+  const cel = (id, a, b, c, stop = .58) => `<linearGradient id="${g}${id}" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".3" stop-color="${b}"/><stop offset="${stop}" stop-color="${b}"/><stop offset="${stop}" stop-color="${c}"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
+  return `<defs>
+    <linearGradient id="${g}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.bg1}"/><stop offset=".75" stop-color="${P.bg2}"/><stop offset="1" stop-color="${P.bg1}"/></linearGradient>
+    <radialGradient id="${g}gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${P.light}" stop-opacity=".75"/><stop offset=".5" stop-color="${P.fx}" stop-opacity=".25"/><stop offset="1" stop-color="${P.fx}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${g}vg" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+    ${cel('m', P.light, P.main, P.dark)}${cel('d', P.main, P.dark, P.bg1)}${cel('b', '#fffdf0', P.light, P.main, .62)}
+    ${cel('s', '#ffe2c8', '#f6cfae', '#d89a7c', .6)}${cel('me', '#ffffff', '#cfd8e6', '#7f8ea8', .55)}${cel('go', '#fff6c0', '#ffd34d', '#b8860b', .55)}
+    <linearGradient id="${g}wm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${P.light}" stop-opacity=".95"/><stop offset=".5" stop-color="${P.main}" stop-opacity=".9"/><stop offset="1" stop-color="${P.dark}" stop-opacity=".95"/></linearGradient>
+    <linearGradient id="${g}fx" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${P.fx}" stop-opacity="0"/><stop offset=".5" stop-color="${P.fx}" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>
+  </defs>`;
+}
+
+// ---------- sfondi ----------
+function background(def, P, r, g, o = {}) {
+  const c = def.color; let s = `<rect width="200" height="140" fill="url(#${g}bg)"/>`;
+  // raggi e linee di velocità
+  const rays = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2 + r(); return `<path d="M100 74 L${100 + Math.cos(a) * 160} ${74 + Math.sin(a) * 160} L${100 + Math.cos(a + .09) * 160} ${74 + Math.sin(a + .09) * 160}Z" fill="${P.light}" opacity="${.05 + r() * .06}"/>`; }).join('');
+  s += rays;
+  if (c === 'red') s += `<path d="M0 140 L0 104 L26 84 L40 96 L62 70 L80 92 L100 80 L124 100 L150 74 L172 92 L200 82 V140Z" fill="${P.bg1}" opacity=".85"/><path d="M62 70 L70 80 L56 82Z M150 74 L158 86 L144 84Z" fill="${P.fx}" opacity=".8"/>` + Array.from({ length: 18 }, () => `<circle cx="${r() * 200}" cy="${r() * 120}" r="${.6 + r() * 1.8}" fill="${pick(r, [P.acc, P.fx, '#fff'])}" opacity="${.5 + r() * .5}"/>`).join('');
+  if (c === 'purple') s += `<circle cx="${148 + r() * 30}" cy="30" r="20" fill="#f4eaff"/><circle cx="${158 + r() * 30}" cy="25" r="18" fill="${P.bg1}"/>` + Array.from({ length: 4 }, (_, i) => `<path d="M${-20 + i * 60} ${100 + r() * 20} q30 -14 60 0 t60 0" stroke="${P.light}" stroke-width="10" fill="none" opacity=".12"/>`).join('') + Array.from({ length: 16 }, () => `<circle cx="${r() * 200}" cy="${r() * 80}" r="${.5 + r() * 1.2}" fill="#fff" opacity="${.4 + r() * .6}"/>`).join('');
+  if (c === 'green') s += `<path d="M0 140 Q10 60 26 140Z M178 140 Q186 50 200 140Z" fill="${P.dark}"/><path d="M0 120 Q100 100 200 122 V140 H0Z" fill="${P.dark}" opacity=".8"/>` + Array.from({ length: 14 }, () => { const x = r() * 200, y = r() * 110, a = r() * 180; return `<path d="M${x} ${y} q5 -6 10 0 q-5 6 -10 0Z" transform="rotate(${a} ${x} ${y})" fill="${pick(r, [P.light, P.acc, P.main])}" opacity=".7"/>`; }).join('');
+  if (c === 'white') s += `<path d="M0 140 L0 112 L34 80 L52 100 L84 66 L112 102 L140 78 L168 100 L200 86 V140Z" fill="#f4f9ff" opacity=".85"/><path d="M84 66 L92 80 L80 86Z M34 80 L40 92 L30 92Z" fill="${P.dark}" opacity=".6"/>` + Array.from({ length: 18 }, () => { const x = r() * 200, y = r() * 110, k = 1 + r() * 2; return `<path d="M${x - k} ${y}h${k * 2}M${x} ${y - k}v${k * 2}" stroke="#fff" stroke-width=".9" opacity=".8"/>`; }).join('');
+  if (c === 'yellow') s += `<circle cx="100" cy="60" r="44" fill="#fff8d0" opacity=".35"/>` + Array.from({ length: 5 }, (_, i) => `<ellipse cx="${20 + i * 42 + r() * 10}" cy="${112 + r() * 10}" rx="${26 + r() * 10}" ry="10" fill="#fffbe6" opacity=".75"/>`).join('') + Array.from({ length: 14 }, () => `<path d="M${r() * 200} ${r() * 100} l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5Z" fill="#fff" opacity="${.5 + r() * .5}"/>`).join('');
+  if (c === 'blue') s += `<path d="M0 108 Q25 98 50 108 T100 108 T150 108 T200 108 V140 H0Z" fill="${P.dark}"/><path d="M0 118 Q25 110 50 118 T100 118 T150 118 T200 118" stroke="${P.light}" stroke-width="2" fill="none" opacity=".6"/>` + Array.from({ length: 14 }, () => `<circle cx="${r() * 200}" cy="${r() * 105}" r="${1 + r() * 3}" fill="none" stroke="${P.light}" stroke-width=".8" opacity=".55"/>`).join('');
+  if (o.speed) s += Array.from({ length: 10 }, () => { const y = 10 + r() * 120, x = r() * 60; return `<path d="M${x} ${y}h${30 + r() * 50}" stroke="#fff" stroke-width="${.6 + r()}" opacity=".35"/>`; }).join('');
+  if (def.colors && def.colors[1]) { const Q = PAL[def.colors[1]]; s += `<path d="M130 0 L200 0 L200 140 L70 140Z" fill="${Q.bg2}" opacity=".45"/><path d="M130 0 L70 140" stroke="${Q.light}" stroke-width="2" opacity=".6"/>`; }
+  s += `<ellipse cx="100" cy="72" rx="86" ry="64" fill="url(#${g}gl)"/>`;
+  return s;
+}
+const shadow = (w = 50, x = 100) => `<ellipse cx="${x}" cy="125" rx="${w}" ry="6.5" fill="#000" opacity=".4"/>`;
+// occhio anime: mandorla con iride, pupilla e due riflessi
+function eye(x, y, s, col, o = {}) {
+  const w = 5.5 * s, h = (o.round ? 5.5 : 3.6) * s, ang = o.angry ? -14 : 0;
+  return `<g transform="rotate(${ang} ${x} ${y})"><path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" fill="#fff" ${O(1.2)}/>
+    <ellipse cx="${x + w * .15}" cy="${y - h * .2}" rx="${w * .55}" ry="${h * .95}" fill="${col}"/><ellipse cx="${x + w * .15}" cy="${y - h * .1}" rx="${o.slit ? w * .12 : w * .28}" ry="${h * .7}" fill="${OL}"/>
+    <circle cx="${x + w * .35}" cy="${y - h * .55}" r="${w * .2}" fill="#fff"/><circle cx="${x - w * .05}" cy="${y + h * .25}" r="${w * .1}" fill="#fff" opacity=".8"/></g>`;
+}
+const sparkle = (x, y, k, c = '#fff') => `<path d="M${x} ${y - k}L${x + k * .25} ${y - k * .25}L${x + k} ${y}L${x + k * .25} ${y + k * .25}L${x} ${y + k}L${x - k * .25} ${y + k * .25}L${x - k} ${y}L${x - k * .25} ${y - k * .25}Z" fill="${c}"/>`;
+
+// ---------- modelli ----------
+const DRAW = {
+  dragon(r, P, g, o) {
+    const m = `url(#${g}m)`, belly = `url(#${g}b)`, pose = o.pose || pick(r, ['stand', 'fly', 'roar']);
+    const headType = o.headType || pick(r, ['horned', 'crest', 'beak', 'twin']);
+    const wingType = o.wingless ? 'none' : (o.wingType || pick(r, ['bat', 'bat', 'feather']));
+    const build = pick(r, [[.88, 1], [1, 1], [1.14, 1.06]]), tailTip = pick(r, ['spade', 'flame', 'spikes']);
+    const hornL = 14 + r() * 10, spikes = 4 + Math.floor(r() * 3);
+    const wing = (back) => {
+      const up = pose === 'fly' ? -10 : 0, dx = back ? -14 : 0, dy = back ? -4 : 6, k = back ? .8 : .9;
+      const pts = [[0, 0], [-34, -50 + up], [-52, -40 + up], [-66, -18 + up / 2], [-58, 8], [-6, 14]];
+      const P2 = pts.map(([x, y]) => `${x} ${y}`);
+      const mem = `M${P2[0]} L${P2[1]} Q-44 ${-30 + up} ${P2[2]} Q-56 ${-24 + up} ${P2[3]} Q-56 -4 ${P2[4]} Q-30 4 ${P2[5]}Z`;
+      const bones = `M0 0 L${P2[1]} M0 2 L${P2[2]} M0 4 L${P2[3]} M0 6 L${P2[4]}`;
+      if (wingType === 'none') return '';
+      if (wingType === 'feather') return `<g transform="translate(${100 + dx} ${68 + dy}) scale(${k})" opacity="${back ? .85 : 1}">${[0, 1, 2, 3, 4, 5].map(i => { const a = -150 + i * 22 + (pose === 'fly' ? -10 : 0), L = 58 - i * 5; const x2 = Math.cos(a * Math.PI / 180) * L, y2 = Math.sin(a * Math.PI / 180) * L; return `<path d="M0 0 Q${x2 * .5 - 6} ${y2 * .5 - 6} ${x2} ${y2} Q${x2 * .6 + 6} ${y2 * .6 + 6} 0 4Z" fill="${i % 2 ? `url(#${g}wm)` : `url(#${g}b)`}" ${O(1.4)}/>`; }).join('')}</g>`;
+      return `<g transform="translate(${100 + dx} ${68 + dy}) scale(${k})" opacity="${back ? .85 : 1}"><path d="${mem}" fill="url(#${g}wm)" ${O(2)}/><path d="${bones}" stroke="${P.dark}" stroke-width="2.4" fill="none"/><path d="${bones}" stroke="${P.light}" stroke-width=".8" fill="none" opacity=".8"/><circle cx="${pts[1][0]}" cy="${pts[1][1]}" r="2.2" fill="${P.light}" ${O(1)}/></g>`;
+    };
+    const fire = pose === 'roar' ? `<path d="M156 30 Q186 18 198 6 Q196 24 186 30 Q200 30 204 26 Q192 44 160 40Z" fill="url(#${g}fx)" opacity=".95"/>` : '';
+    const mouth = pose === 'roar' ? `<path d="M140 44 L162 34 L164 40 L146 52Z" fill="#3a0a14" ${O(1.5)}/><path d="M146 42 l3 4 3 -5 3 4 3 -5" stroke="#fff" stroke-width="1.4" fill="none"/>` : `<path d="M146 46 Q156 46 162 42" ${O(1.4)} fill="none"/><path d="M150 46 l2 3 2 -3" fill="#fff" ${O(.8)}/>`;
+    const hornsH = headType === 'horned' ? `<path d="M134 30 Q122 ${30 - hornL} ${108 - hornL / 2} ${18 - hornL / 2} Q126 20 130 32Z" fill="${P.light}" ${O(1.6)}/><path d="M142 28 Q138 ${18 - hornL / 2} ${128 - hornL / 3} ${8 - hornL / 2} Q144 16 146 28Z" fill="${P.light}" ${O(1.6)}/>`
+      : headType === 'crest' ? [0, 1, 2, 3].map(i => `<path d="M${128 + i * 5} ${32 - i} L${112 + i * 4} ${16 - i * 3} L${122 + i * 5} ${18 - i * 2}Z" fill="url(#${g}wm)" ${O(1.2)}/>`).join('') + `<path d="M126 48 L110 52 L120 44Z" fill="url(#${g}wm)" ${O(1.2)}/>`
+      : headType === 'twin' ? `<path d="M140 28 Q150 10 170 6 Q158 16 146 30Z M132 30 Q138 12 156 4 Q146 16 138 32Z" fill="url(#${g}go)" ${O(1.4)}/>`
+      : `<path d="M132 28 Q146 20 160 26 L156 32 Q144 28 134 34Z" fill="url(#${g}me)" ${O(1.4)}/><path d="M130 30 L118 14 L134 24Z" fill="${P.light}" ${O(1.4)}/>`;
+    const snout = headType === 'beak' ? `<path d="M126 50 Q118 34 132 28 Q146 24 156 32 L166 42 Q160 48 150 50 Q134 58 126 50Z" fill="${m}" ${O()}/>`
+      : `<path d="M126 50 Q118 34 132 28 Q146 22 160 30 L168 38 Q170 44 164 46 L148 52 Q134 58 126 50Z" fill="${m}" ${O()}/>`;
+    const head = `<g transform="${pose === 'roar' ? 'rotate(-14 130 48)' : ''}">${snout}${hornsH}
+      <path d="M128 46 Q126 54 120 56" ${O(1.4)} fill="none"/>${eye(146, 36, .8, P.eye, { slit: true, angry: true })}<circle cx="163" cy="38" r="1.2" fill="${OL}"/>${mouth}</g>`;
+    const tip = tailTip === 'spade' ? `<path d="M12 92 l-8 -10 12 0 l-2 -8 8 12Z" fill="${P.light}" ${O(1.4)}/>` : tailTip === 'flame' ? `<path d="M14 92 Q-2 84 4 70 Q8 80 14 80 Q10 72 18 66 Q20 80 20 90Z" fill="url(#${g}fx)" ${O(1.2)}/>` : `<path d="M18 94 l-4 -10 6 6 2 -10 4 12Z M30 97 l-2 -9 6 7Z" fill="${P.light}" ${O(1.2)}/>`;
+    const spk = Array.from({ length: spikes }, (_, i) => { const x = 82 + i * 9, y = 66 - Math.sin(i / spikes * Math.PI) * 8; return `<path d="M${x} ${y} l4 -9 4 9Z" fill="${P.light}" ${O(1.2)}/>`; }).join('');
+    const scales = Array.from({ length: 4 }, (_, i) => `<path d="M${90 + i * 2} ${80 + i * 8} q10 4 20 0" stroke="${P.dark}" stroke-width="1.4" fill="none" opacity=".7"/>`).join('');
+    const legs = pose === 'fly'
+      ? `<path d="M84 104 Q78 112 86 116 L94 112Z" fill="${m}" ${O()}/><path d="M118 100 Q124 110 116 114 L110 108Z" fill="${m}" ${O()}/>`
+      : `<path d="M80 98 Q70 112 76 122 L92 122 Q90 112 94 104Z" fill="${m}" ${O()}/><path d="M74 122 l-3 3 M80 122 l-1 4 M86 122 l1 4" ${O(2)}/>
+         <path d="M116 98 Q126 108 122 122 L110 122 Q112 112 106 104Z" fill="${m}" ${O()}/><path d="M112 122 l-1 4 M118 122 l1 4 M123 121 l3 3" ${O(2)}/>`;
+    const body = `<g transform="${pose === 'fly' ? 'rotate(-10 100 90) translate(0 -10)' : ''}">
+      <path d="M78 100 Q50 116 28 106 Q16 102 12 92 Q22 98 30 96 Q46 92 66 90Z" fill="${m}" ${O()}/>${tip}
+      ${wing(true)}${spk}
+      <g transform="translate(100 92) scale(${build[0]} ${build[1]}) translate(-100 -92)"><path d="M70 96 Q70 66 100 62 Q122 60 130 74 Q134 96 122 110 Q100 120 80 112 Q70 106 70 96Z" fill="${m}" ${O()}/>
+      <path d="M100 70 Q122 72 124 92 Q118 108 100 110 Q94 92 100 70Z" fill="${belly}" ${O(1.2)}/>${scales}${o.armored ? `<path d="M78 76 Q90 68 102 70 L100 86 Q88 86 78 90Z" fill="url(#${g}me)" ${O(1.3)}/>` : ''}</g>
+      <path d="M112 74 Q122 60 128 48" stroke="${OL}" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M112 74 Q122 60 128 48" stroke="${m}" stroke-width="12" fill="none" stroke-linecap="round"/>
+      ${wing(false)}${legs}${head}${fire}</g>`;
+    return shadow(48) + body;
+  },
+  beast(r, P, g, o) {
+    const m = `url(#${g}m)`, pose = o.pose || pick(r, ['stand', 'pounce', 'stand']);
+    const sp = o.species || pick(r, ['wolf', 'cat']);
+    const S = { // proporzioni per specie: corpo [rx, ry], lunghezza zampe, muso, orecchie, coda
+      wolf: { bw: 1, bh: 1, leg: 1, snout: 1.25, ears: 'point', tail: 'bushy' }, cat: { bw: .95, bh: .9, leg: .95, snout: .7, ears: 'point', tail: 'long', whisk: true },
+      bear: { bw: 1.18, bh: 1.3, leg: .8, snout: .85, ears: 'round', tail: 'stub' }, boar: { bw: 1.15, bh: 1.15, leg: .75, snout: 1.15, ears: 'small', tail: 'curl' },
+      deer: { bw: .9, bh: .85, leg: 1.3, snout: 1.05, ears: 'leaf', tail: 'stub' }, lion: { bw: 1.08, bh: 1.05, leg: 1, snout: .9, ears: 'round', tail: 'tuft' },
+      rhino: { bw: 1.25, bh: 1.25, leg: .8, snout: 1.2, ears: 'small', tail: 'stub' }, seal: { bw: 1.1, bh: 1, leg: .3, snout: .7, ears: 'none', tail: 'fin' },
+    }[sp] || {};
+    const tilt = pose === 'pounce' ? 'rotate(-8 100 96)' : '';
+    const L = 26 * S.leg, footY = 122;
+    const leg = (x, front, back) => { const top = 96 - (S.leg - 1) * 8; const fill = back ? `url(#${g}d)` : m;
+      return pose === 'pounce' && front && !back ? `<path d="M${x} 92 Q${x + 18} 100 ${x + 28} 110 L${x + 22} 116 Q${x + 8} 108 ${x - 6} 102Z" fill="${fill}" ${O()}/>`
+        : `<path d="M${x - 5} ${top} L${x - 4} ${footY} L${x + 6} ${footY} L${x + 6} ${top}Z" fill="${fill}" ${O()}/><path d="M${x - 5} ${footY} q5 3 11 0" ${O(1.2)} fill="none"/>`; };
+    const bodyT = `translate(100 90) scale(${S.bw} ${S.bh}) translate(-100 -90)`;
+    const ears = S.ears === 'round' ? `<circle cx="126" cy="48" r="6" fill="${m}" ${O(1.5)}/><circle cx="148" cy="46" r="6" fill="${m}" ${O(1.5)}/><circle cx="126" cy="48" r="3" fill="#ffb3c6"/>`
+      : S.ears === 'small' ? `<path d="M128 50 L126 42 L134 47Z M146 48 L150 40 L152 50Z" fill="${m}" ${O(1.4)}/>`
+      : S.ears === 'leaf' ? `<path d="M126 52 Q110 40 114 34 Q126 40 130 50Z M150 50 Q166 38 164 32 Q150 38 146 48Z" fill="${m}" ${O(1.4)}/>`
+      : S.ears === 'none' ? ''
+      : `<path d="M122 56 L118 34 L132 48Z M142 48 L152 30 L152 52Z" fill="${m}" ${O(1.6)}/><path d="M124 52 L122 40 L129 49Z" fill="#ffb3c6"/>`;
+    const sn = S.snout || 1;
+    const head = `<g transform="translate(140 62) scale(1.22) translate(-140 -62)">${o.mane || sp === 'lion' ? Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return `<path d="M136 62 L${136 + Math.cos(a) * 26} ${62 + Math.sin(a) * 24} L${136 + Math.cos(a + .28) * 16} ${62 + Math.sin(a + .28) * 15}Z" fill="${i % 2 ? P.dark : P.main}" ${O(1.2)}/>`; }).join('') : ''}
+      ${ears}<path d="M120 62 Q118 46 136 44 Q154 44 156 60 L${156 + 10 * sn} 66 Q${158 + 10 * sn} 74 ${148 + 10 * sn} 76 L140 78 Q122 76 120 62Z" fill="${m}" ${O()}/>
+      <path d="M${150 + (sn - 1) * 6} 66 Q${158 + 8 * sn} 64 ${164 + 8 * (sn - 1)} 68 Q${162 + 8 * (sn - 1)} 74 ${154 + 8 * (sn - 1)} 75 Q${148 + (sn - 1) * 6} 74 ${150 + (sn - 1) * 6} 66Z" fill="url(#${g}b)" ${O(1.2)}/><ellipse cx="${164 + 9 * (sn - 1)}" cy="67" rx="2.4" ry="1.8" fill="${OL}"/>
+      <path d="M152 75 Q156 79 160 75" ${O(1.2)} fill="none"/>${S.whisk ? `<path d="M156 70 l14 -3 M156 72 l14 2" stroke="#fff" stroke-width=".9"/>` : ''}
+      ${o.tusk || sp === 'boar' ? `<path d="M150 74 q-4 8 2 12 q0 -6 4 -10Z" fill="#fff" ${O(1.2)}/>` : ''}
+      ${eye(140, 58, .85, P.eye, { angry: sp !== 'seal' && sp !== 'deer', round: sp === 'seal' || sp === 'deer' })}
+      ${o.antlers || sp === 'deer' ? `<path d="M132 46 Q124 30 118 20 M126 32 L116 30 M146 44 Q152 28 160 18 M152 30 L162 30" stroke="${OL}" stroke-width="5" fill="none"/><path d="M132 46 Q124 30 118 20 M126 32 L116 30 M146 44 Q152 28 160 18 M152 30 L162 30" stroke="${P.light}" stroke-width="2.6" fill="none"/>` : ''}
+      ${o.unicorn || sp === 'rhino' ? `<path d="M${sp === 'rhino' ? 162 : 154} ${sp === 'rhino' ? 62 : 56} L${sp === 'rhino' ? 172 : 176} ${sp === 'rhino' ? 40 : 34} L${sp === 'rhino' ? 168 : 160} ${sp === 'rhino' ? 66 : 60}Z" fill="url(#${g}go)" ${O(1.4)}/>` : ''}</g>`;
+    const tails = { bushy: `<path d="M66 88 Q40 84 34 62 Q46 66 52 60 Q56 74 68 78Z" fill="${m}" ${O()}/><path d="M34 62 q4 4 10 2" stroke="${P.light}" stroke-width="2" fill="none"/>`,
+      long: `<path d="M66 88 Q40 86 38 60 Q42 54 46 60 Q46 78 66 80" fill="none" stroke="${OL}" stroke-width="8" stroke-linecap="round"/><path d="M66 88 Q40 86 38 60" fill="none" stroke="${P.main}" stroke-width="5" stroke-linecap="round"/>`,
+      tuft: `<path d="M66 88 Q44 90 40 72" fill="none" stroke="${OL}" stroke-width="6"/><path d="M66 88 Q44 90 40 72" fill="none" stroke="${P.main}" stroke-width="3.5"/><path d="M40 72 l-6 -8 10 2 2 -8 2 12Z" fill="${P.dark}" ${O(1.2)}/>`,
+      curl: `<path d="M66 86 q-10 -4 -8 -12 q6 0 4 6" fill="none" ${O(2.4)}/>`, stub: `<path d="M66 84 q-8 -4 -6 -10 q6 2 8 8Z" fill="${m}" ${O(1.4)}/>`,
+      fin: `<path d="M66 92 Q44 96 34 84 L38 100 Q50 104 66 100Z" fill="${m}" ${O()}/>` };
+    const fur = Array.from({ length: 5 }, (_, i) => `<path d="M${120 + i * 3} ${78 + i * 4} l6 2 -4 3" fill="url(#${g}b)" ${O(1)}/>`).join('');
+    const stripes = r() < .4 ? Array.from({ length: 4 }, (_, i) => `<path d="M${82 + i * 12} 72 q4 8 0 16" stroke="${P.dark}" stroke-width="3" fill="none" opacity=".75"/>`).join('') : '';
+    return shadow(54 * S.bw) + `<g transform="${tilt}">${tails[S.tail] || tails.stub}${leg(112, false, true)}${leg(90, false, true)}
+      <g transform="${bodyT}"><path d="M66 90 Q66 70 96 70 Q124 68 134 80 Q140 96 126 104 Q100 112 78 106 Q66 100 66 90Z" fill="${m}" ${O()}/>
+      <path d="M78 84 Q98 78 118 82" stroke="${P.light}" stroke-width="2" fill="none" opacity=".7"/>${stripes}${o.metal ? `<path d="M80 76 h40 M84 92 h36" stroke="${P.dark}" stroke-width="1.4"/>${[0, 1, 2].map(i => `<circle cx="${88 + i * 12}" cy="84" r="1.6" fill="${P.light}" ${O(.6)}/>`).join('')}` : ''}${fur}</g>
+      ${leg(126, true)}${leg(76, true)}${head}</g>`;
+  },
+  bird(r, P, g, o) {
+    const m = `url(#${g}m)`, pose = o.pose || pick(r, ['spread', 'dive']);
+    const feathers = side => {
+      const s = side < 0 ? 'translate(200 0) scale(-1 1)' : '';
+      const rows = [0, 1, 2].map(row => Array.from({ length: 6 - row }, (_, i) => {
+        const x = 108 + i * 12 + row * 4, y = 64 - i * (pose === 'dive' ? 2 : 6) + row * 10, len = 22 - row * 5;
+        return o.bat ? '' : `<path d="M${x} ${y} q${len * .5} ${-len * .2} ${len} ${len * .3} q${-len * .5} ${len * .15} ${-len} ${-len * .3}Z" fill="${row === 0 ? `url(#${g}wm)` : row === 1 ? m : `url(#${g}b)`}" ${O(1.2)} transform="rotate(${-10 - i * 6} ${x} ${y})"/>`;
+      }).join('')).reverse().join('');
+      const bat = o.bat ? `<path d="M104 70 L150 34 L156 50 L172 42 L166 62 L184 60 L168 80 Q140 78 108 84Z" fill="url(#${g}wm)" ${O(1.8)}/><path d="M104 72 L150 34 M106 76 L166 62 M106 80 L168 80" stroke="${P.dark}" stroke-width="1.4"/>` : '';
+      return `<g transform="${s}">${bat}${rows}</g>`;
+    };
+    const tail = o.flame ? `<path d="M92 104 Q80 126 90 138 Q94 124 100 120 Q106 124 110 138 Q120 126 108 104Z" fill="url(#${g}fx)" ${O(1.2)}/>` : `<path d="M92 104 L84 128 L96 120 L100 132 L104 120 L116 128 L108 104Z" fill="${m}" ${O(1.4)}/>`;
+    return shadow(30) + `<g transform="${pose === 'dive' ? 'rotate(10 100 80)' : ''}">${feathers(1)}${feathers(-1)}${tail}
+      <path d="M86 80 Q86 60 100 58 Q114 60 114 80 Q114 102 100 108 Q86 102 86 80Z" fill="${m}" ${O()}/>
+      <path d="M93 76 Q100 70 107 76 Q108 96 100 102 Q92 96 93 76Z" fill="url(#${g}b)" ${O(1)}/>${Array.from({ length: 4 }, (_, i) => `<path d="M95 ${80 + i * 5} q5 3 10 0" stroke="${P.main}" stroke-width="1" fill="none"/>`).join('')}
+      <circle cx="100" cy="52" r="13" fill="${m}" ${O()}/>${o.crest !== false ? `<path d="M96 40 Q92 24 102 18 Q100 28 106 30 Q108 22 116 20 Q110 32 106 42Z" fill="${o.flame ? `url(#${g}fx)` : P.light}" ${O(1.4)}/>` : ''}
+      <path d="M98 54 L110 58 L98 62Z" fill="url(#${g}go)" ${O(1.2)}/>${eye(94, 50, .65, P.eye, { angry: !o.cute })}${eye(106, 49, .55, P.eye, { angry: !o.cute })}
+      <path d="M92 108 l-3 10 M96 108 l0 10 M104 108 l0 10 M108 108 l3 10" stroke="url(#${g}go)" stroke-width="2.2"/></g>`;
+  },
+  humanoid(r, P, g, o) {
+    const pose = o.pose || pick(r, ['stand', 'action']), act = pose === 'action';
+    const s = o.big ? 1.15 : o.small ? .82 : 1;
+    const cloth = `url(#${g}m)`, dark = `url(#${g}d)`, skin = o.skull ? '#efe9dc' : o.robot ? `url(#${g}me)` : `url(#${g}s)`;
+    const HAIRS = ['#2a1a14', '#6b3a1a', '#c97a2a', '#f2d27a', '#e8e8f0', '#3a5aa8', '#a83a5a', '#2a7a5a', '#7a3aa8', '#1a1a2a'];
+    const hair = o.hair || pick(r, HAIRS);
+    const hstyle = o.hstyle || (o.longHair ? pick(r, ['long', 'pony', 'twin']) : pick(r, ['spiky', 'bob', 'short', 'long', 'pony', 'twin']));
+    const outfit = o.robe ? 'robe' : o.armor ? 'armor' : pick(r, ['tunic', 'coat', 'armor', 'tunic']);
+    if (outfit === 'armor') o = Object.assign({}, o, { armor: true });
+    const cape = o.cape !== false ? `<path d="M86 52 Q60 80 ${act ? 52 : 64} 122 L100 112 L136 122 Q${act ? 150 : 140} 80 114 52Z" fill="${dark}" ${O()}/><path d="M86 56 Q70 84 70 116" stroke="${P.light}" stroke-width="1" fill="none" opacity=".5"/>` : '';
+    const wings = o.wings ? `<g>${[-1, 1].map(d => `<path d="M${100 + d * 10} 58 Q${100 + d * 54} 20 ${100 + d * 72} 34 Q${100 + d * 60} 44 ${100 + d * 70} 54 Q${100 + d * 58} 60 ${100 + d * 64} 72 Q${100 + d * 40} 74 ${100 + d * 12} 76Z" fill="#fff" ${O(1.6)}/>${[0, 1, 2].map(k => `<path d="M${100 + d * (24 + k * 14)} ${66 - k * 6} q${d * 8} -6 ${d * 14} -2" stroke="${P.light}" stroke-width="1.2" fill="none"/>`).join('')}`).join('')}</g>` : '';
+    const weapon = o.weapon === 'scythe' ? `<path d="M140 ${act ? 10 : 22} L132 124" stroke="${OL}" stroke-width="5"/><path d="M140 ${act ? 10 : 22} L132 124" stroke="#9a7a5a" stroke-width="3"/><path d="M140 ${act ? 12 : 24} Q170 16 178 44 Q164 30 141 32Z" fill="url(#${g}me)" ${O(1.6)}/>`
+      : o.weapon === 'staff' ? `<path d="M138 ${act ? 14 : 26} L134 124" stroke="${OL}" stroke-width="5"/><path d="M138 ${act ? 14 : 26} L134 124" stroke="url(#${g}go)" stroke-width="3"/><circle cx="138" cy="${act ? 12 : 24}" r="7" fill="${P.acc}" ${O(1.6)}/><circle cx="136" cy="${act ? 10 : 22}" r="2" fill="#fff"/>${sparkle(146, act ? 6 : 18, 5)}`
+      : o.weapon === 'katana' ? `<path d="M126 92 L${act ? 172 : 160} ${act ? 18 : 30}" stroke="${OL}" stroke-width="5"/><path d="M126 92 L${act ? 172 : 160} ${act ? 18 : 30}" stroke="url(#${g}me)" stroke-width="3"/><path d="M124 96 L134 86" stroke="${P.dark}" stroke-width="6"/>`
+      : o.weapon === 'none' ? ''
+      : `<path d="M134 ${act ? 6 : 26} L140 ${act ? 6 : 26} L140 96 L134 96Z" fill="url(#${g}me)" ${O(1.6)}/><path d="M126 96 h22" stroke="url(#${g}go)" stroke-width="6" ${O(0)}/><path d="M126 96 h22" ${O(1.2)} fill="none"/><path d="M137 98 v12" stroke="${P.dark}" stroke-width="5"/>`;
+    const face = o.skull
+      ? `<path d="M86 40 Q86 22 100 22 Q114 22 114 40 Q114 50 108 52 L106 58 H94 L92 52 Q86 50 86 40Z" fill="${skin}" ${O()}/><ellipse cx="94" cy="40" rx="4" ry="5" fill="${OL}"/><ellipse cx="106" cy="40" rx="4" ry="5" fill="${OL}"/><circle cx="94" cy="40" r="1.8" fill="${P.eye}"/><circle cx="106" cy="40" r="1.8" fill="${P.eye}"/><path d="M96 54 v4 M100 54 v4 M104 54 v4" ${O(1)}/>`
+      : o.robot
+      ? `<path d="M86 42 Q86 24 100 24 Q114 24 114 42 L110 54 H90Z" fill="${skin}" ${O()}/><path d="M88 38 H112 L110 46 H90Z" fill="${P.bg1}" ${O(1.2)}/><path d="M91 42 H109" stroke="${P.eye}" stroke-width="2.4"/><path d="M100 24 L92 12 L100 18 L108 12Z" fill="url(#${g}go)" ${O(1.2)}/>`
+      : `<path d="M87 38 Q87 22 100 22 Q113 22 113 38 Q113 50 100 56 Q87 50 87 38Z" fill="${skin}" ${O()}/>
+         ${eye(94, 40, .62, o.eyeCol || P.eye, { round: !o.angry, angry: o.angry })}${eye(106, 40, .62, o.eyeCol || P.eye, { round: !o.angry, angry: o.angry })}
+         <path d="M98 49 Q100 ${o.angry ? 48 : 51} 102 49" ${O(1)} fill="none"/>
+         ${{
+           spiky: `<path d="M84 38 L76 24 L88 26 L86 10 L96 20 L100 4 L106 18 L116 8 L114 26 L126 22 L116 38 L112 28 L106 34 L100 24 L94 34 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+           bob: `<path d="M84 44 Q80 14 100 14 Q120 14 116 44 L112 32 Q100 26 88 32Z" fill="${hair}" ${O(1.6)}/>`,
+           short: `<path d="M84 36 Q82 16 100 14 Q120 14 117 38 L114 30 L110 36 L106 26 L100 34 L94 26 L90 36 L86 30Z" fill="${hair}" ${O(1.6)}/>`,
+           long: `<path d="M86 32 Q76 56 80 76 L90 58Z M114 32 Q124 56 120 76 L110 58Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+           pony: `<path d="M114 24 Q134 26 132 50 Q128 40 116 34Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/><circle cx="116" cy="26" r="2.4" fill="${P.acc}" ${O(.8)}/>`,
+           twin: `<path d="M86 26 Q66 30 70 56 Q76 44 86 36Z M114 26 Q134 30 130 56 Q124 44 114 36Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+         }[hstyle]}
+         <path d="M92 20 Q100 16 108 20" stroke="#fff" stroke-width="1.4" fill="none" opacity=".6"/>`;
+    const hat = o.hat === 'witch' ? `<path d="M80 26 Q98 22 120 26 L104 -6 Q96 6 80 26Z" fill="${dark}" ${O(1.6)}/><path d="M74 26 Q100 18 126 26 Q100 32 74 26Z" fill="${dark}" ${O(1.6)}/><path d="M86 24 Q100 20 114 24" stroke="${P.acc}" stroke-width="2.4"/>`
+      : o.hat === 'pirate' ? `<path d="M76 26 Q100 4 124 26 Q100 20 76 26Z" fill="#2a1a2a" ${O(1.6)}/><circle cx="100" cy="18" r="3" fill="#fff" ${O(.8)}/>`
+      : o.hat === 'crown' ? `<path d="M88 22 L90 8 L95 16 L100 4 L105 16 L110 8 L112 22Z" fill="url(#${g}go)" ${O(1.4)}/><circle cx="100" cy="12" r="1.8" fill="${P.eye}"/>`
+      : o.hat === 'helm' ? `<path d="M85 36 Q84 16 100 14 Q116 16 115 36 L110 30 H90Z" fill="url(#${g}me)" ${O(1.6)}/><path d="M100 14 L100 4 L104 10Z" fill="${P.main}" ${O(1)}/><path d="M90 30 H110" stroke="${P.dark}" stroke-width="1.2"/>`
+      : '';
+    const halo = o.halo ? `<ellipse cx="100" cy="10" rx="14" ry="4" fill="none" stroke="#fff6a8" stroke-width="3"/><ellipse cx="100" cy="10" rx="14" ry="4" fill="none" stroke="${OL}" stroke-width=".8"/>` : '';
+    const coat = outfit === 'coat' ? `<path d="M82 60 L74 112 L92 106 L100 80 L108 106 L126 112 L118 60Z" fill="${dark}" ${O()}/>` : '';
+    const torso = `${coat}<path d="M84 58 Q100 52 116 58 L120 94 Q100 100 80 94Z" fill="${cloth}" ${O()}/>${outfit === 'tunic' ? `<path d="M86 80 H114" stroke="url(#${g}go)" stroke-width="3"/>` : ''}${outfit === 'coat' ? `<path d="M100 58 V96" ${O(1.2)}/><circle cx="104" cy="70" r="1.4" fill="url(#${g}go)"/><circle cx="104" cy="80" r="1.4" fill="url(#${g}go)"/>` : ''}
+      ${o.armor ? `<path d="M86 60 Q100 56 114 60 L112 76 Q100 80 88 76Z" fill="url(#${g}me)" ${O(1.4)}/><circle cx="100" cy="68" r="3" fill="${P.eye}" ${O(1)}/>` : `<path d="M100 56 L94 70 L100 76 L106 70Z" fill="${P.light}" ${O(1.2)}/>`}
+      <path d="M80 94 Q100 100 120 94 L122 98 Q100 104 78 98Z" fill="url(#${g}go)" ${O(1.2)}/>
+      <path d="M80 58 Q74 52 80 50 Q90 50 92 58Z M120 58 Q126 52 120 50 Q110 50 108 58Z" fill="${o.armor ? `url(#${g}me)` : dark}" ${O(1.4)}/>`;
+    const arms = `<path d="M82 60 Q72 74 ${act ? 66 : 74} ${act ? 70 : 92}" stroke="${OL}" stroke-width="10" fill="none"/><path d="M82 60 Q72 74 ${act ? 66 : 74} ${act ? 70 : 92}" stroke="${o.armor ? P.main : P.dark}" stroke-width="7" fill="none"/><circle cx="${act ? 66 : 74}" cy="${act ? 70 : 92}" r="4" fill="${skin}" ${O(1.2)}/>
+      <path d="M118 60 Q130 ${act ? 50 : 74} 136 ${act ? 40 : 90}" stroke="${OL}" stroke-width="10" fill="none"/><path d="M118 60 Q130 ${act ? 50 : 74} 136 ${act ? 40 : 90}" stroke="${o.armor ? P.main : P.dark}" stroke-width="7" fill="none"/><circle cx="136" cy="${act ? 40 : 90}" r="4" fill="${skin}" ${O(1.2)}/>`;
+    const legs = o.robe ? `<path d="M80 96 Q74 112 70 124 H130 Q126 112 120 96Z" fill="${cloth}" ${O()}/><path d="M90 100 L86 124 M100 100 V124 M110 100 L114 124" stroke="${P.dark}" stroke-width="1.2" opacity=".7"/>`
+      : `<path d="M84 98 L${act ? 76 : 84} 124 H96 L100 104 L104 124 H116 L${act ? 124 : 116} 98Z" fill="${dark}" ${O()}/><path d="M${act ? 74 : 82} 118 H96 V126 H${act ? 72 : 80}Z M104 118 H118 L${act ? 128 : 120} 126 H104Z" fill="url(#${g}me)" ${O(1.2)}/>`;
+    const fxl = act ? `<path d="M30 40 L60 54 M24 70 L58 72 M30 100 L62 90" stroke="${P.fx}" stroke-width="2" opacity=".7"/>` : '';
+    return shadow(36) + `<g transform="translate(100 124) scale(${s}) translate(-100 -124)">${fxl}${wings}${cape}${legs}${torso}${weapon}${arms}<path d="M96 52 h8 v6 h-8Z" fill="${skin}"/>${face}${hat}${halo}</g>`;
+  },
+  ghost(r, P, g, o) {
+    const m = `url(#${g}m)`;
+    const wisps = Array.from({ length: 5 }, () => { const x = 40 + r() * 120, y = 30 + r() * 80; return `<path d="M${x} ${y} q-4 -8 2 -14 q-1 8 5 10 q-2 4 -7 4Z" fill="${P.acc}" opacity=".7"/>`; }).join('');
+    return `<ellipse cx="100" cy="126" rx="30" ry="5" fill="#000" opacity=".3"/>${wisps}
+      <path d="M68 74 Q64 30 100 26 Q136 30 132 74 Q134 96 146 112 Q128 108 120 118 Q112 104 100 120 Q90 104 80 118 Q72 108 56 110 Q70 96 68 74Z" fill="${m}" ${O()}/>
+      <path d="M78 52 Q82 36 98 34" stroke="#fff" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>
+      ${o.horns ? `<path d="M80 40 Q64 26 70 8 Q76 24 88 32Z M120 40 Q136 26 130 8 Q124 24 112 32Z" fill="url(#${g}d)" ${O(1.6)}/>` : ''}
+      <path d="M68 70 Q52 72 46 86 L52 84 L50 92 L58 84 L58 92 Q64 80 72 80Z M132 70 Q148 72 154 86 L148 84 L150 92 L142 84 L142 92 Q136 80 128 80Z" fill="${m}" ${O(1.6)}/>
+      ${eye(89, 60, .95, P.eye, { angry: true })}${eye(111, 60, .95, P.eye, { angry: true })}
+      <path d="M88 76 Q100 ${86 + r() * 4} 112 76 Q100 80 88 76Z" fill="#2a0a2a" ${O(1.4)}/><path d="M92 77 l2 4 2 -3 M104 78 l2 3 2 -4" stroke="#fff" stroke-width="1.2" fill="none"/>
+      ${o.chains ? `<path d="M64 88 Q54 110 70 124 M136 88 Q146 110 130 124" stroke="#c8c8d8" stroke-width="3" stroke-dasharray="5 3" fill="none"/>` : ''}
+      ${o.lantern ? `<path d="M152 50 v14" ${O(1.2)}/><path d="M146 64 h12 l-2 18 h-8Z" fill="${P.acc}" ${O(1.4)}/><circle cx="152" cy="72" r="4" fill="#fff"/><circle cx="152" cy="72" r="12" fill="${P.acc}" opacity=".25"/>` : ''}`;
+  },
+  insect(r, P, g, o) {
+    const m = `url(#${g}m)`;
+    const legs = [0, 1, 2].map(i => `<path d="M${92 + i * 12} 96 L${82 + i * 10} 108 L${76 + i * 12} 124 M${92 + i * 12} 96 L${104 + i * 12} 110 L${108 + i * 14} 124" stroke="${OL}" stroke-width="4.5" fill="none"/><path d="M${92 + i * 12} 96 L${82 + i * 10} 108 L${76 + i * 12} 124 M${92 + i * 12} 96 L${104 + i * 12} 110 L${108 + i * 14} 124" stroke="${P.dark}" stroke-width="2.4" fill="none"/>`).join('');
+    const wings = o.wings ? `<path d="M100 72 Q80 30 46 34 Q60 58 98 78Z M104 72 Q120 26 156 28 Q146 56 106 78Z" fill="#e8f8ff" opacity=".55" ${O(1.2)}/><path d="M100 72 Q78 46 52 38 M104 72 Q124 44 150 32" stroke="${P.light}" stroke-width=".9" fill="none"/>` : '';
+    const abd = o.shell
+      ? `<path d="M74 88 Q74 62 104 60 Q140 62 140 90 Q136 108 104 110 Q76 108 74 88Z" fill="${m}" ${O()}/><path d="M106 60 V110" ${O(1.6)}/>${[[90, 78], [120, 78], [88, 96], [122, 96]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${P.bg1}" ${O(1)}/>`).join('')}<path d="M84 70 Q96 64 102 66" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7"/>`
+      : `<path d="M106 86 Q108 70 130 70 Q160 72 164 88 Q160 104 132 106 Q110 104 106 86Z" fill="${m}" ${O()}/>${[0, 1, 2, 3].map(i => `<path d="M${120 + i * 10} 72 Q${116 + i * 10} 88 ${120 + i * 10} 104" stroke="${o.stripes ? OL : P.dark}" stroke-width="${o.stripes ? 3.5 : 1.4}" fill="none"/>`).join('')}<path d="M122 76 Q140 72 152 80" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>
+         <path d="M84 84 Q86 72 100 72 Q112 74 112 86 Q110 98 98 98 Q86 98 84 84Z" fill="url(#${g}d)" ${O()}/>`;
+    const head = `<path d="M60 76 Q62 60 76 60 Q90 62 90 76 Q88 90 76 90 Q62 90 60 76Z" fill="${m}" ${O()}/>
+      ${eye(70, 72, .85, P.eye, { round: true })}<path d="M60 84 Q52 88 54 96 L60 92 Z M66 88 Q62 96 66 100 L70 92Z" fill="${P.light}" ${O(1.2)}/>
+      <path d="M68 62 Q58 40 44 36 M78 60 Q80 38 92 30" ${O(1.6)} fill="none"/><circle cx="44" cy="36" r="2.4" fill="${P.acc}" ${O(1)}/><circle cx="92" cy="30" r="2.4" fill="${P.acc}" ${O(1)}/>
+      ${o.horn ? `<path d="M66 62 Q56 34 70 22 Q70 40 78 58Z" fill="url(#${g}go)" ${O(1.4)}/>` : ''}`;
+    const blades = o.blades ? `<path d="M80 82 L58 50 L66 48 L86 76Z M86 86 L70 46 L78 46 L92 80Z" fill="url(#${g}me)" ${O(1.4)}/>` : '';
+    return shadow(46) + legs + wings + abd + blades + head;
+  },
+  plant(r, P, g, o) {
+    const leaf = (x, y, k, a) => `<path d="M${x} ${y} q${k} ${-k * .8} ${k * 2} 0 q${-k} ${k * .8} ${-k * 2} 0Z" fill="url(#${g}m)" ${O(1.2)} transform="rotate(${a} ${x} ${y})"/>`;
+    const crown = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return leaf(100 + Math.cos(a) * 30, 42 + Math.sin(a) * 22, 10 + r() * 4, a * 57); }).join('');
+    return shadow(48) + `<path d="M78 124 Q82 98 90 80 M122 124 Q118 98 110 80" stroke="${OL}" stroke-width="13" fill="none"/><path d="M78 124 Q82 98 90 80 M122 124 Q118 98 110 80" stroke="#7a4f2a" stroke-width="10" fill="none"/>
+      <path d="M86 124 Q84 90 88 58 Q100 50 112 58 Q116 90 114 124Z" fill="#8a5a30" ${O()}/>${[0, 1, 2, 3].map(i => `<path d="M${90 + i * 6} 64 q-2 26 1 56" stroke="#5a3418" stroke-width="1.4" fill="none"/>`).join('')}
+      <path d="M88 70 Q60 62 46 44 M112 70 Q140 62 154 44" stroke="${OL}" stroke-width="8" fill="none"/><path d="M88 70 Q60 62 46 44 M112 70 Q140 62 154 44" stroke="#8a5a30" stroke-width="5.5" fill="none"/>
+      <ellipse cx="100" cy="42" rx="36" ry="26" fill="url(#${g}d)" ${O()}/>${crown}${leaf(40, 44, 9, -30)}${leaf(150, 40, 9, 30)}
+      ${o.flower ? [[86, 34], [114, 30], [100, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${P.acc}" ${O(1)}/><circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join('') : ''}
+      ${eye(94, 84, .8, P.eye, { angry: true })}${eye(108, 84, .8, P.eye, { angry: true })}<path d="M93 98 Q100 104 108 98 Q100 100 93 98Z" fill="#3a2010" ${O(1)}/>`;
+  },
+  machine(r, P, g, o) {
+    const me = `url(#${g}me)`, m = `url(#${g}m)`, round = o.round;
+    const headK = round ? 'dome' : (o.headK || pick(r, ['visor', 'mono', 'fin']));
+    const tall = pick(r, [.9, 1, 1.12]), treads = o.treads, stripeCol = pick(r, [P.acc, P.eye, '#ff5a3d', '#ffd34d']);
+    const arm = (x, flip) => `<path d="M${x} 60 h${flip * 18} v14 h${-flip * 18}Z" fill="${m}" ${O()}/><path d="M${x + flip * 4} 74 h${flip * 12} v22 h${-flip * 12}Z" fill="${me}" ${O()}/><path d="M${x + flip * 2} 96 h${flip * 16} v8 h${-flip * 16}Z" fill="${m}" ${O()}/>`;
+    const cannon = o.cannon ? `<path d="M128 70 h46 v12 h-46Z" fill="${me}" ${O()}/><path d="M170 66 h8 v20 h-8Z" fill="${m}" ${O(1.4)}/><circle cx="182" cy="76" r="5" fill="${P.acc}" opacity=".9"/><circle cx="182" cy="76" r="10" fill="${P.acc}" opacity=".3"/>` : arm(126, 1);
+    const shield = o.shield ? `<path d="M44 56 h26 v34 q-13 16 -26 0Z" fill="${m}" ${O()}/><path d="M57 60 v34 M48 70 h18" stroke="${P.light}" stroke-width="2"/>` : arm(74, -1);
+    const head = headK === 'dome'
+      ? `<path d="M80 46 Q80 22 100 22 Q120 22 120 46 Z" fill="${m}" ${O()}/><path d="M84 36 h32 v8 h-32Z" fill="${P.bg1}" ${O(1.2)}/>${eye(93, 40, .55, P.eye, { round: true })}${eye(107, 40, .55, P.eye, { round: true })}`
+      : headK === 'mono'
+      ? `<path d="M84 46 L82 30 Q100 18 118 30 L116 46Z" fill="${m}" ${O()}/><circle cx="100" cy="36" r="8" fill="${P.bg1}" ${O(1.4)}/><circle cx="100" cy="36" r="4.5" fill="${P.eye}"/><circle cx="98" cy="34" r="1.5" fill="#fff"/><path d="M82 30 L74 22 M118 30 L126 22" ${O(2.4)}/>`
+      : headK === 'fin'
+      ? `<path d="M84 46 L86 26 H114 L116 46Z" fill="${m}" ${O()}/><path d="M100 26 L100 4 L110 26Z" fill="${stripeCol}" ${O(1.2)}/><path d="M88 34 H112 V40 H88Z" fill="${P.bg1}" ${O(1)}/>${eye(94, 37, .45, P.eye, { round: true })}${eye(106, 37, .45, P.eye, { round: true })}`
+      : `<path d="M82 46 L84 26 Q100 18 116 26 L118 46Z" fill="${m}" ${O()}/><path d="M86 34 H114 L112 42 H88Z" fill="${P.bg1}" ${O(1.2)}/><path d="M89 38 H111" stroke="${P.eye}" stroke-width="2.6"/><path d="M100 22 L86 8 L98 18 L100 14 L102 18 L114 8Z" fill="url(#${g}go)" ${O(1.2)}/>`;
+    const bolts = Array.from({ length: 6 }, (_, i) => `<circle cx="${84 + (i % 3) * 16}" cy="${i < 3 ? 56 : 92}" r="1.6" fill="${P.light}" ${O(.6)}/>`).join('');
+    return shadow(50) + `<g transform="translate(100 124) scale(1 ${tall}) translate(-100 -124)">${cannon}${shield}<path d="M76 52 h48 l4 44 h-56Z" fill="${me}" ${O()}/><path d="M84 60 h32 v22 h-32Z" fill="${m}" ${O(1.4)}/>
+      <circle cx="100" cy="71" r="7" fill="${P.bg1}" ${O(1.2)}/><circle cx="100" cy="71" r="4" fill="${P.acc}"/><circle cx="100" cy="71" r="10" fill="${P.acc}" opacity=".25"/>${bolts}
+      <path d="M80 54 Q70 46 76 40 Q86 40 90 52Z M120 54 Q130 46 124 40 Q114 40 110 52Z" fill="${m}" ${O(1.4)}/>${head}
+      ${treads ? `<path d="M64 102 h72 q10 0 10 11 q0 11 -10 11 h-72 q-10 0 -10 -11 q0 -11 10 -11Z" fill="${P.dark}" ${O()}/>${[0, 1, 2, 3, 4].map(i => `<circle cx="${68 + i * 16}" cy="113" r="5" fill="${me}" ${O(1.2)}/>`).join('')}` : `<path d="M80 96 h16 v14 h-16Z M104 96 h16 v14 h-16Z" fill="${m}" ${O()}/><path d="M76 110 h22 v14 h-22Z M102 110 h22 v14 h-22Z" fill="${me}" ${O()}/>`}
+      <path d="M76 ${86} h52" stroke="${stripeCol}" stroke-width="3" opacity=".85"/>
+      <path d="M78 60 Q90 56 96 58" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></g>`;
+  },
+  golem(r, P, g, o) {
+    const m = `url(#${g}m)`;
+    const rock = (x, y, w, h) => `<path d="M${x} ${y + h * .3} L${x + w * .2} ${y} L${x + w * .8} ${y + h * .05} L${x + w} ${y + h * .45} L${x + w * .8} ${y + h} L${x + w * .15} ${y + h * .95}Z" fill="${m}" ${O()}/><path d="M${x + w * .25} ${y + h * .2} L${x + w * .5} ${y + h * .5}" stroke="${P.light}" stroke-width="1.4" opacity=".8"/>`;
+    return shadow(54) + rock(48, 54, 30, 40) + rock(122, 54, 30, 40) + rock(66, 48, 68, 58) + rock(70, 100, 24, 24) + rock(106, 100, 24, 24) + rock(78, 20, 44, 34)
+      + `${eye(92, 36, .8, P.eye, { angry: true })}${eye(108, 36, .8, P.eye, { angry: true })}<path d="M88 72 L100 64 L112 72 L100 82Z" fill="${P.acc}" ${O(1.4)}/><circle cx="100" cy="72" r="14" fill="${P.acc}" opacity=".25"/>`
+      + Array.from({ length: 4 }, () => sparkle(60 + r() * 80, 30 + r() * 70, 3)).join('');
+  },
+  sea(r, P, g, o) {
+    const m = `url(#${g}m)`;
+    if (o.kind === 'crab') return shadow(50) + [0, 1, 2].map(i => `<path d="M${74 - i * 6} ${98 + i * 4} l-16 6 l-6 14 M${126 + i * 6} ${98 + i * 4} l16 6 l6 14" stroke="${OL}" stroke-width="5" fill="none"/><path d="M${74 - i * 6} ${98 + i * 4} l-16 6 l-6 14 M${126 + i * 6} ${98 + i * 4} l16 6 l6 14" stroke="${P.main}" stroke-width="3" fill="none"/>`).join('')
+      + `<path d="M72 84 Q56 70 46 74 L40 52 Q54 40 66 50 L56 58 Q66 64 76 76Z M128 84 Q144 70 154 74 L160 52 Q146 40 134 50 L144 58 Q134 64 124 76Z" fill="${m}" ${O()}/>
+         <path d="M66 92 Q66 70 100 68 Q134 70 134 92 Q130 110 100 110 Q70 110 66 92Z" fill="${m}" ${O()}/><path d="M78 80 Q96 72 112 76" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>
+         ${[0, 1, 2].map(i => `<circle cx="${86 + i * 14}" cy="98" r="2" fill="${P.dark}"/>`).join('')}<path d="M90 70 v-12 M110 70 v-12" ${O(2)}/>${eye(90, 56, .7, P.eye, { round: true })}${eye(110, 56, .7, P.eye, { round: true })}`;
+    if (o.kind === 'tentacle') return shadow(50) + Array.from({ length: 6 }, (_, i) => { const x = 74 + i * 10, ex = 30 + i * 28 + r() * 8; return `<path d="M${x} 92 Q${x + (ex - x) * .3} 126 ${ex} ${108 + r() * 14}" stroke="${OL}" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M${x} 92 Q${x + (ex - x) * .3} 126 ${ex} ${108 + r() * 14}" stroke="${P.main}" stroke-width="7" fill="none" stroke-linecap="round"/>${[.4, .6, .8].map(t => `<circle cx="${x + (ex - x) * t}" cy="${92 + 26 * Math.sin(t * Math.PI) + (t > .6 ? 10 : 0)}" r="1.4" fill="${P.light}"/>`).join('')}`; }).join('')
+      + `<path d="M66 94 Q60 30 100 24 Q140 30 134 94 Q100 104 66 94Z" fill="${m}" ${O()}/>${o.jelly ? `<path d="M66 94 Q60 30 100 24 Q140 30 134 94" fill="#fff" opacity=".18"/>` : ''}<path d="M78 46 Q86 32 100 30" stroke="#fff" stroke-width="3" fill="none" opacity=".6"/>
+         ${eye(88, 70, 1.05, P.eye, { angry: true })}${eye(112, 70, 1.05, P.eye, { angry: true })}${[0, 1, 2, 3].map(i => `<circle cx="${80 + i * 13}" cy="${44 + (i % 2) * 6}" r="3" fill="${P.dark}" opacity=".6"/>`).join('')}`;
+    if (o.kind === 'serpent') return shadow(56) + `<path d="M24 114 Q46 76 72 104 T120 100 T150 66 Q160 44 148 34" stroke="${OL}" stroke-width="22" fill="none" stroke-linecap="round"/><path d="M24 114 Q46 76 72 104 T120 100 T150 66 Q160 44 148 34" stroke="${P.main}" stroke-width="18" fill="none" stroke-linecap="round"/>
+         <path d="M24 114 Q46 76 72 104 T120 100 T150 66" stroke="${P.light}" stroke-width="5" fill="none" opacity=".8" stroke-dasharray="2 5"/>
+         ${[[60, 88], [100, 102], [138, 80]].map(([x, y]) => `<path d="M${x} ${y - 8} l6 -12 l4 12Z" fill="${P.light}" ${O(1.2)}/>`).join('')}
+         <path d="M132 38 Q138 18 162 22 L180 32 Q182 40 174 42 L156 46 Q138 50 132 38Z" fill="${m}" ${O()}/><path d="M140 24 L136 6 L148 20Z M152 22 L156 4 L162 22Z" fill="${P.light}" ${O(1.2)}/>
+         ${eye(156, 32, .75, P.eye, { slit: true, angry: true })}<path d="M162 42 l2 4 2 -4 2 4" stroke="#fff" stroke-width="1.2" fill="none"/>`;
+    // pesce / squalo
+    return shadow(52) + `<path d="M150 80 L184 54 L178 82 L188 110Z" fill="url(#${g}d)" ${O()}/>
+      <path d="M36 82 Q56 50 110 50 Q154 52 160 82 Q154 110 110 112 Q56 112 36 82Z" fill="${m}" ${O()}/><path d="M44 88 Q70 104 110 106 Q146 104 156 88 Q140 98 110 98 Q70 98 44 88Z" fill="url(#${g}b)" ${O(1)}/>
+      <path d="M96 52 L112 22 L124 54Z M100 106 L110 124 L118 108Z" fill="url(#${g}d)" ${O(1.6)}/><path d="M70 64 Q90 54 110 56" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>
+      ${[0, 1, 2].map(i => `<path d="M${74 + i * 5} 70 q-3 8 0 16" stroke="${P.dark}" stroke-width="1.6" fill="none"/>`).join('')}
+      <path d="M40 86 L58 88 L54 92 L62 92 L58 96 L44 92Z" fill="#fff" ${O(1.2)}/>${eye(56, 74, .85, P.eye, { angry: true })}
+      ${o.glow ? `<path d="M56 56 Q44 34 58 26" ${O(1.6)} fill="none"/><circle cx="58" cy="26" r="5" fill="${P.acc}" ${O(1)}/><circle cx="58" cy="26" r="11" fill="${P.acc}" opacity=".3"/>` : ''}`;
+  },
+  item(r, P, g, o) {
+    const glow = `<circle cx="100" cy="70" r="48" fill="url(#${g}gl)"/>` + Array.from({ length: 5 }, () => sparkle(40 + r() * 120, 20 + r() * 90, 2 + r() * 3)).join('');
+    const me = `url(#${g}me)`, m = `url(#${g}m)`, go = `url(#${g}go)`;
+    const K = {
+      trident: `<path d="M97 124 V44 h6 V124Z" fill="${go}" ${O(1.6)}/><path d="M76 60 V26 l4 -8 4 8 V54 Q100 64 116 54 V26 l4 -8 4 8 V60 Q100 76 76 60Z" fill="${me}" ${O(1.6)}/><path d="M96 50 V16 l4 -10 4 10 V50Z" fill="${me}" ${O(1.6)}/><circle cx="100" cy="62" r="4" fill="${P.acc}" ${O(1)}/>`,
+      claw: [0, 1, 2].map(i => `<path d="M${74 + i * 24} 116 Q${62 + i * 24} 70 ${86 + i * 22} 22 Q${94 + i * 22} 70 ${90 + i * 24} 116Z" fill="${me}" ${O(1.6)}/><path d="M${80 + i * 24} 100 Q${74 + i * 24} 70 ${86 + i * 22} 32" stroke="#fff" stroke-width="1.6" fill="none" opacity=".7"/>`).join('') + `<path d="M66 108 h70 v14 h-70Z" fill="${m}" ${O(1.6)}/>`,
+      cloak: `<path d="M70 28 Q100 18 130 28 L150 120 Q126 108 100 122 Q74 108 50 120Z" fill="${m}" ${O()}/><path d="M74 32 L60 116 M100 26 V118 M126 32 L140 116" stroke="${P.dark}" stroke-width="1.4" opacity=".7"/><path d="M78 30 Q100 40 122 30" stroke="${go}" stroke-width="4" fill="none"/><circle cx="100" cy="34" r="5" fill="${P.acc}" ${O(1.2)}/>`,
+      armor: `<path d="M62 36 Q100 22 138 36 L132 80 Q100 120 68 80Z" fill="${m}" ${O()}/><path d="M74 44 Q100 34 126 44 L122 76 Q100 102 78 76Z" fill="${me}" ${O(1.4)}/><path d="M100 36 V104 M72 56 H128" stroke="${go}" stroke-width="3"/><circle cx="100" cy="56" r="6" fill="${P.acc}" ${O(1.2)}/>`,
+      wings: [-1, 1].map(d => `<path d="M${100 + d * 4} 76 Q${100 + d * 46} 16 ${100 + d * 80} 22 Q${100 + d * 66} 40 ${100 + d * 82} 50 Q${100 + d * 64} 60 ${100 + d * 76} 74 Q${100 + d * 46} 84 ${100 + d * 4} 86Z" fill="#fff" ${O(1.6)}/>${[0, 1, 2].map(k => `<path d="M${100 + d * (30 + k * 14)} ${70 - k * 10} q${d * 10} -8 ${d * 20} -4" stroke="${P.light}" stroke-width="1.4" fill="none"/>`).join('')}`).join('') + `<circle cx="100" cy="80" r="6" fill="${P.acc}" ${O(1.2)}/>`,
+      halo: `<ellipse cx="100" cy="70" rx="44" ry="16" fill="none" stroke="${OL}" stroke-width="12"/><ellipse cx="100" cy="70" rx="44" ry="16" fill="none" stroke="${go}" stroke-width="8"/><ellipse cx="100" cy="66" rx="40" ry="12" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>${sparkle(144, 62, 7)}${sparkle(58, 78, 5)}`,
+      horn: `<path d="M60 116 Q66 50 146 22 Q108 62 94 118Z" fill="${go}" ${O()}/>${[0, 1, 2, 3].map(i => `<path d="M${70 + i * 10} ${100 - i * 18} q8 2 14 -4" stroke="${P.dark}" stroke-width="1.6" fill="none"/>`).join('')}`,
+      cannon: `<path d="M50 60 h92 q8 0 8 14 q0 14 -8 14 h-92Z" fill="${me}" ${O()}/><path d="M60 60 v28 M80 60 v28" stroke="${P.dark}" stroke-width="1.6"/><circle cx="152" cy="74" r="10" fill="${P.acc}" ${O(1.4)}/><circle cx="152" cy="74" r="18" fill="${P.acc}" opacity=".3"/><path d="M70 88 l-6 30 h22 l-4 -30Z" fill="${m}" ${O()}/>`,
+      anchor: `<path d="M100 30 V112 M70 90 Q100 128 130 90 M82 48 H118" stroke="${OL}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M100 30 V112 M70 90 Q100 128 130 90 M82 48 H118" stroke="${P.light}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="100" cy="24" r="8" fill="none" stroke="${OL}" stroke-width="7"/><circle cx="100" cy="24" r="8" fill="none" stroke="${P.light}" stroke-width="4"/><path d="M64 84 l6 6 l4 -10Z M136 84 l-6 6 l-4 -10Z" fill="${P.light}" ${O(1.2)}/>`,
+      scythe: `<path d="M126 124 L86 22" stroke="${OL}" stroke-width="7"/><path d="M126 124 L86 22" stroke="#8a6a4a" stroke-width="4"/><path d="M88 26 Q36 16 22 58 Q50 36 94 44Z" fill="${me}" ${O(1.6)}/><path d="M86 30 Q52 26 34 46" stroke="#fff" stroke-width="1.6" fill="none"/><circle cx="90" cy="34" r="4" fill="${P.acc}" ${O(1)}/>`,
+      sword: `<path d="M96 104 L96 26 L100 12 L104 26 L104 104Z" fill="${me}" ${O(1.6)}/><path d="M100 16 V100" stroke="#fff" stroke-width="1.4" opacity=".8"/><path d="M76 100 Q100 94 124 100 L124 108 Q100 104 76 108Z" fill="${go}" ${O(1.6)}/><path d="M96 108 h8 v16 h-8Z" fill="${P.dark}" ${O(1.4)}/><circle cx="100" cy="104" r="4" fill="${P.acc}" ${O(1)}/>${o.fire ? `<path d="M100 14 Q84 50 96 96 Q102 60 100 14Z" fill="url(#${g}fx)" opacity=".7"/>` : ''}`,
+    };
+    return glow + (K[o.kind] || K.sword);
+  },
+  place(r, P, g, o) {
+    const m = `url(#${g}m)`, d = `url(#${g}d)`;
+    const ground = `<path d="M0 112 Q100 98 200 112 V140 H0Z" fill="${d}" ${O(1.4)}/>`;
+    const K = {
+      volcano: `<path d="M20 122 L80 36 H120 L180 122Z" fill="${d}" ${O()}/><path d="M80 36 Q100 22 120 36 L112 58 Q104 50 100 62 Q96 50 88 58Z" fill="url(#${g}fx)" ${O(1.4)}/><path d="M100 60 Q96 90 104 122" stroke="${P.fx}" stroke-width="4" fill="none"/><path d="M90 30 Q80 8 100 -4 Q96 12 108 18" fill="#666" opacity=".5"/>`,
+      tower: ground + `<path d="M82 112 L86 30 H114 L118 112Z" fill="${d}" ${O()}/><path d="M78 32 L100 0 L122 32Z" fill="${m}" ${O()}/><rect x="94" y="44" width="12" height="18" rx="6" fill="${P.acc}" ${O(1.2)}/><circle cx="100" cy="53" r="14" fill="${P.acc}" opacity=".25"/>${[0, 1, 2].map(i => `<path d="M86 ${70 + i * 14} H114" stroke="${OL}" stroke-width="1" opacity=".6"/>`).join('')}`,
+      forest: ground + Array.from({ length: 6 }, (_, i) => { const x = 10 + i * 34, h = 46 + r() * 30; return `<path d="M${x} 116 L${x + 18} ${116 - h} L${x + 36} 116Z" fill="${i % 2 ? m : d}" ${O(1.4)}/><path d="M${x + 6} ${116 - h * .4} L${x + 18} ${116 - h * .7} L${x + 30} ${116 - h * .4}" stroke="${P.light}" stroke-width="1" fill="none" opacity=".6"/>`; }).join('') + Array.from({ length: 6 }, () => `<circle cx="${r() * 200}" cy="${40 + r() * 60}" r="1.6" fill="${P.acc}"/>`).join(''),
+      temple: ground + `<path d="M44 48 L100 16 L156 48Z" fill="${m}" ${O()}/><path d="M48 48 H152 V56 H48Z" fill="url(#${g}go)" ${O(1.4)}/>${[0, 1, 2, 3, 4].map(i => `<path d="M${54 + i * 22} 56 h10 v52 h-10Z" fill="#fffaf0" ${O(1.2)}/>`).join('')}<path d="M40 106 H160 V114 H40Z" fill="#fffaf0" ${O(1.4)}/><circle cx="100" cy="36" r="5" fill="${P.acc}" ${O(1)}/>`,
+      lighthouse: `<path d="M0 104 Q100 94 200 104 V140 H0Z" fill="${m}" ${O(1.2)}/><path d="M86 104 L92 32 H108 L114 104Z" fill="#f6f6f6" ${O()}/><path d="M89 60 h22 M90 84 h20" stroke="#e03a3a" stroke-width="8"/><path d="M90 20 h20 v12 h-20Z" fill="${P.acc}" ${O(1.4)}/><path d="M86 18 L100 8 L114 18Z" fill="${d}" ${O(1.2)}/><path d="M110 26 L200 4 V48Z" fill="${P.acc}" opacity=".25"/>`,
+      graves: ground + Array.from({ length: 5 }, (_, i) => `<path d="M${22 + i * 34} 112 v-24 q12 -14 24 0 v24Z" fill="#9a9aa8" ${O(1.4)}/><path d="M${34 + i * 34} 92 v10 M${30 + i * 34} 96 h8" stroke="${OL}" stroke-width="1.4"/>`).join('') + [[50, 40], [140, 50], [100, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="${P.acc}"/><circle cx="${x}" cy="${y}" r="10" fill="${P.acc}" opacity=".3"/>`).join(''),
+      station: ground + `<circle cx="100" cy="58" r="30" fill="url(#${g}me)" ${O()}/><path d="M30 54 H170 V62 H30Z" fill="${m}" ${O(1.4)}/><circle cx="100" cy="58" r="12" fill="${P.bg1}" ${O(1.2)}/><circle cx="100" cy="58" r="6" fill="${P.acc}"/><path d="M30 50 v16 M170 50 v16" ${O(3)}/>`,
+      glacier: `<path d="M0 120 L28 56 L58 92 L96 22 L132 84 L162 46 L200 110 V140 H0Z" fill="#f6fbff" ${O()}/><path d="M96 22 L106 62 L132 84 M28 56 L36 84" stroke="${P.dark}" stroke-width="1.4" fill="none"/><path d="M96 22 L88 50 L70 62" stroke="#fff" stroke-width="2" fill="none"/>`,
+      harbor: `<path d="M0 100 Q50 92 100 100 T200 100 V140 H0Z" fill="${m}" ${O(1.2)}/><path d="M12 84 h86 v10 h-86Z" fill="#8a5a30" ${O(1.2)}/>${[0, 1, 2, 3].map(i => `<path d="M${18 + i * 24} 94 v18" ${O(3)}/>`).join('')}<path d="M118 92 h58 l-10 14 h-38Z" fill="#6a3a1a" ${O(1.4)}/><path d="M144 92 V36 L178 80Z" fill="#fff" ${O(1.4)}/><path d="M144 36 L120 72 H144" fill="#eee" ${O(1.2)}/>`,
+      arena: ground + `<path d="M28 112 V62 Q100 40 172 62 V112Z" fill="${d}" ${O(1.4)}/>${Array.from({ length: 7 }, (_, i) => `<path d="M${36 + i * 20} 112 v-30 q6 -8 12 0 v30Z" fill="${P.bg1}" ${O(1)}/>`).join('')}<path d="M28 62 Q100 40 172 62" stroke="url(#${g}go)" stroke-width="4" fill="none"/>${[50, 100, 150].map(x => `<path d="M${x} 52 v-26" ${O(1.6)}/><path d="M${x} 26 l18 5 -18 6Z" fill="${P.acc}" ${O(1)}/>`).join('')}`,
+      nest: ground + `<path d="M40 104 Q100 132 160 104 Q150 84 100 86 Q50 84 40 104Z" fill="#8a5a30" ${O(1.6)}/>${Array.from({ length: 9 }, (_, i) => `<path d="M${46 + i * 13} ${98 + (i % 2) * 6} l14 ${i % 2 ? -8 : 8}" stroke="#5a3a1a" stroke-width="2"/>`).join('')}${[[78, 84], [100, 80], [122, 84]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="11" ry="15" fill="${P.light}" ${O(1.6)}/><path d="M${x - 6} ${y - 2} l4 4 4 -6 4 6" stroke="${P.dark}" stroke-width="1.6" fill="none"/>`).join('')}`,
+      throne: ground + `<path d="M64 112 V40 L78 22 L92 38 L100 16 L108 38 L122 22 L136 40 V112Z" fill="${d}" ${O(1.6)}/><path d="M74 112 V70 H126 V112Z" fill="${m}" ${O(1.4)}/><path d="M70 70 H130 V80 H70Z" fill="url(#${g}go)" ${O(1.2)}/><circle cx="100" cy="46" r="7" fill="${P.acc}" ${O(1.4)}/><path d="M56 112 V84 H70 V112 M130 112 V84 H144 V112" fill="${m}" ${O(1.4)}/>`,
+      thorns: ground + Array.from({ length: 7 }, (_, i) => { const x = 14 + i * 28; return `<path d="M${x} 116 Q${x + 18} 70 ${x + 4} ${38 + (i % 3) * 10} Q${x + 30} 74 ${x + 22} 116" stroke="${P.dark}" stroke-width="5" fill="none" stroke-linecap="round"/>${[0, 1, 2].map(k => `<path d="M${x + 8 + k * 3} ${96 - k * 18} l-7 -3 6 6Z" fill="${P.dark}"/>`).join('')}`; }).join('') + `<circle cx="70" cy="64" r="5" fill="#e04a6a" ${O(1)}/><circle cx="134" cy="56" r="5" fill="#e04a6a" ${O(1)}/>`,
+      bigtree: ground + `<path d="M88 116 Q92 80 86 58 H114 Q108 80 112 116Z" fill="#7a4a24" ${O(1.6)}/><path d="M88 116 q-20 4 -30 -2 M112 116 q20 4 30 -2" stroke="#7a4a24" stroke-width="6" fill="none"/><circle cx="100" cy="42" r="36" fill="${m}" ${O(1.6)}/><circle cx="70" cy="56" r="20" fill="${d}" ${O(1.4)}/><circle cx="132" cy="54" r="22" fill="${d}" ${O(1.4)}/>${Array.from({ length: 6 }, () => `<circle cx="${70 + r() * 60}" cy="${22 + r() * 40}" r="3" fill="${P.acc}" ${O(.8)}/>`).join('')}`,
+      launch: ground + `<path d="M70 112 L80 96 H120 L130 112Z" fill="url(#${g}me)" ${O(1.4)}/><path d="M92 96 V44 Q100 20 108 44 V96Z" fill="#f4f4f4" ${O(1.6)}/><path d="M92 80 l-12 16 h12Z M108 80 l12 16 h-12Z" fill="${P.acc}" ${O(1.2)}/><circle cx="100" cy="56" r="5" fill="${P.light}" ${O(1.2)}/><path d="M94 100 Q100 128 106 100" fill="url(#${g}fx)" ${O(1)}/><path d="M48 112 V60 M48 70 H92" stroke="${OL}" stroke-width="4"/>`,
+      wall: `<path d="M0 112 Q100 102 200 112 V140 H0Z" fill="${d}" ${O(1.4)}/><path d="M6 112 V58 H194 V112Z" fill="#eaf6ff" ${O(1.8)}/>${Array.from({ length: 10 }, (_, i) => `<path d="M${6 + i * 19} 58 v-10 h11 v10" fill="#eaf6ff" ${O(1.4)}/>`).join('')}${Array.from({ length: 4 }, (_, i) => `<path d="M6 ${70 + i * 12} H194" stroke="${P.dark}" stroke-width="1" opacity=".5"/>`).join('')}<path d="M86 112 V84 Q100 70 114 84 V112Z" fill="${P.bg1}" ${O(1.4)}/>`,
+      lab: ground + `<path d="M40 112 V78 Q100 20 160 78 V112Z" fill="url(#${g}me)" ${O(1.8)}/><path d="M60 64 Q100 30 140 64" stroke="${P.light}" stroke-width="3" fill="none" opacity=".7"/><circle cx="100" cy="80" r="14" fill="${P.acc}" ${O(1.4)}/><circle cx="100" cy="80" r="22" fill="none" stroke="${P.acc}" stroke-width="2" stroke-dasharray="4 4"/><path d="M100 34 V14 M92 18 L108 10" ${O(2)}/>`,
+      library: ground + `<path d="M30 112 V40 H170 V112Z" fill="${d}" ${O(1.6)}/>${[0, 1, 2].map(row => Array.from({ length: 10 }, (_, i) => `<rect x="${36 + i * 13}" y="${46 + row * 22}" width="${9 + (i % 3)}" height="18" fill="${['#e04a4a', '#3a7ae0', '#e8b828', '#3aa655', P.acc][(i + row) % 5]}" ${O(1)}/>`).join('')).join('')}<path d="M30 40 L100 16 L170 40Z" fill="url(#${g}go)" ${O(1.6)}/>`,
+      currents: `<path d="M0 0 H200 V140 H0Z" fill="${d}" opacity=".4"/>${Array.from({ length: 6 }, (_, i) => `<path d="M-10 ${30 + i * 18} q30 -16 60 0 t60 0 t60 0 t60 0" stroke="${i % 2 ? '#dff6ff' : P.light}" stroke-width="${6 - i * .6}" fill="none" ${O(0)} opacity=".85"/>`).join('')}<path d="M100 70 m-26 0 a26 26 0 1 1 52 0 a18 18 0 1 1 -36 0 a10 10 0 1 1 20 0" stroke="#fff" stroke-width="4" fill="none"/>`,
+      coral: `<path d="M0 116 Q100 104 200 116 V140 H0Z" fill="#e8d6a8" ${O(1.4)}/>${Array.from({ length: 6 }, (_, i) => { const x = 18 + i * 32, c = ['#ff7a9a', '#ffb35c', '#7affc8', '#c07aff'][i % 4]; return `<path d="M${x} 116 V${84 - (i % 2) * 14} M${x} 96 l-10 -12 M${x} 92 l10 -14 M${x - 10} 84 v-8 M${x + 10} 78 v-8" stroke="${OL}" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M${x} 116 V${84 - (i % 2) * 14} M${x} 96 l-10 -12 M${x} 92 l10 -14 M${x - 10} 84 v-8 M${x + 10} 78 v-8" stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none"/>`; }).join('')}${Array.from({ length: 6 }, () => `<circle cx="${r() * 200}" cy="${10 + r() * 60}" r="${2 + r() * 3}" fill="none" stroke="#dff6ff" stroke-width="1.2"/>`).join('')}`,
+      trench: `<path d="M0 60 L60 64 L80 140 H0Z M200 56 L140 62 L120 140 H200Z" fill="${d}" ${O(1.6)}/><path d="M80 140 L100 70 L120 140Z" fill="${P.bg1}"/><ellipse cx="100" cy="112" rx="12" ry="18" fill="${P.acc}" opacity=".7"/><circle cx="100" cy="108" r="5" fill="#fff" opacity=".9"/>${Array.from({ length: 5 }, () => `<circle cx="${84 + r() * 32}" cy="${60 + r() * 40}" r="2" fill="#dff6ff"/>`).join('')}`,
+      pit: ground + `<ellipse cx="100" cy="112" rx="70" ry="16" fill="${P.bg1}" ${O(1.6)}/><ellipse cx="100" cy="112" rx="54" ry="10" fill="#000" opacity=".5"/>${Array.from({ length: 6 }, (_, i) => `<path d="M${56 + i * 16} ${108 + (i % 2) * 4} l12 -6 M${56 + i * 16} ${102 + (i % 2) * 4} l12 6" stroke="#f4f0e6" stroke-width="3" stroke-linecap="round"/>`).join('')}<path d="M90 90 Q90 76 100 76 Q110 76 110 90 Q110 96 104 98 V102 H96 V98 Q90 96 90 90Z" fill="#f4f0e6" ${O(1.4)}/>`,
+      mausoleum: ground + `<path d="M50 112 V56 H150 V112Z" fill="${m}" ${O(1.6)}/><path d="M42 56 L100 26 L158 56Z" fill="${d}" ${O(1.6)}/><path d="M84 112 V78 Q100 64 116 78 V112Z" fill="${P.bg1}" ${O(1.4)}/><path d="M60 64 h80" stroke="${P.light}" stroke-width="2" opacity=".6"/><circle cx="100" cy="44" r="6" fill="${P.eye}" ${O(1)}/>`,
+      path: ground + `<path d="M84 140 Q96 110 98 80 Q100 60 110 40 L118 40 Q110 62 108 82 Q106 112 124 140Z" fill="#c8a878" ${O(1.4)}/>${Array.from({ length: 5 }, (_, i) => `<path d="M${100 + (i % 2) * 8} ${126 - i * 18} q3 -4 6 0 q-3 4 -6 0Z" fill="#7a5a30"/>`).join('')}${Array.from({ length: 5 }, (_, i) => `<path d="M${16 + i * 12} 116 L${24 + i * 12} ${70 + i * 4} L${32 + i * 12} 116Z M${150 + i * 10} 116 L${156 + i * 10} ${74 + i * 3} L${164 + i * 10} 116Z" fill="${m}" ${O(1.2)}/>`).join('')}`,
+      city: `<path d="M0 116 H200 V140 H0Z" fill="${d}" ${O(1.4)}/>${[[10, 60], [34, 40], [58, 70], [82, 28], [110, 50], [136, 36], [162, 64]].map(([x, y], i) => `<path d="M${x} 116 V${y} h${i === 3 ? 26 : 22} V116Z" fill="${i % 2 ? m : d}" ${O(1.4)}/>${i === 3 ? `<path d="M${x} ${y} L${x + 13} ${y - 18} L${x + 26} ${y}Z" fill="url(#${g}go)" ${O(1.2)}/>` : ''}${[0, 1, 2].map(k => `<rect x="${x + 6}" y="${y + 8 + k * 14}" width="4" height="6" fill="${P.acc}"/><rect x="${x + 13}" y="${y + 8 + k * 14}" width="4" height="6" fill="${P.acc}"/>`).join('')}`).join('')}`,
+      factory: ground + `<path d="M24 112 V72 L56 56 V72 L88 56 V72 L120 56 V112Z" fill="url(#${g}me)" ${O(1.6)}/><path d="M132 112 V36 H150 V112Z" fill="${d}" ${O(1.4)}/><path d="M140 34 q-8 -12 4 -20 q10 -6 6 -16" stroke="#cfd8e3" stroke-width="8" fill="none" opacity=".6" stroke-linecap="round"/>${[0, 1, 2].map(i => `<circle cx="${42 + i * 30}" cy="92" r="9" fill="${P.bg1}" ${O(1.2)}/><path d="M${42 + i * 30} 83 v18 M${33 + i * 30} 92 h18" stroke="${P.acc}" stroke-width="2"/>`).join('')}`,
+      meadow: `<path d="M0 92 Q60 80 120 92 T200 88 V140 H0Z" fill="${m}" ${O(1.4)}/>${Array.from({ length: 16 }, () => { const x = 6 + r() * 188, y = 96 + r() * 36, c = pick(r, ['#fff', '#ffd2f0', '#fff36b', P.acc]); return `<path d="M${x} ${y + 10} v-10" stroke="${P.dark}" stroke-width="1.4"/>${[0, 1, 2, 3, 4].map(k => `<circle cx="${x + Math.cos(k * 1.26) * 3.2}" cy="${y + Math.sin(k * 1.26) * 3.2}" r="2.2" fill="${c}"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.6" fill="#e8a020"/>`; }).join('')}${Array.from({ length: 5 }, () => `<circle cx="${r() * 200}" cy="${30 + r() * 50}" r="2" fill="#fff36b" opacity=".9"/>`).join('')}`,
+      bell: ground + `<path d="M80 112 L84 40 H116 L120 112Z" fill="#fffaf0" ${O(1.6)}/><path d="M76 42 L100 10 L124 42Z" fill="url(#${g}go)" ${O(1.6)}/><path d="M88 58 Q100 46 112 58 V76 H88Z" fill="${P.bg1}" ${O(1.2)}/><path d="M92 74 Q92 60 100 58 Q108 60 108 74Z" fill="url(#${g}go)" ${O(1.2)}/><circle cx="100" cy="76" r="2.6" fill="${OL}"/><path d="M64 56 q-6 -6 0 -12 M136 56 q6 -6 0 -12" stroke="${P.light}" stroke-width="2" fill="none"/>`,
+      cathedral: ground + `<path d="M40 112 V54 H160 V112Z" fill="#fffaf0" ${O(1.6)}/><path d="M40 54 L60 30 L80 54 M120 54 L140 30 L160 54" fill="url(#${g}go)" ${O(1.4)}/><path d="M76 54 L100 14 L124 54Z" fill="url(#${g}go)" ${O(1.6)}/><circle cx="100" cy="74" r="16" fill="${P.acc}" ${O(1.4)}/>${[0, 1, 2, 3, 4, 5].map(k => `<path d="M100 74 L${100 + Math.cos(k * 1.047) * 16} ${74 + Math.sin(k * 1.047) * 16}" stroke="${OL}" stroke-width="1.2"/>`).join('')}<path d="M90 112 V96 Q100 86 110 96 V112Z" fill="${P.bg1}" ${O(1.2)}/>`,
+      crypt: ground + `<path d="M56 112 V80 Q100 50 144 80 V112Z" fill="${d}" ${O(1.6)}/><path d="M84 112 V92 Q100 80 116 92 V112Z" fill="#000" opacity=".6" ${O(1.2)}/><path d="M100 50 V30 M92 38 H108" ${O(3)}/><path d="M100 50 V30 M92 38 H108" stroke="${P.light}" stroke-width="2"/>${[[40, 104], [160, 104]].map(([x, y]) => `<path d="M${x - 6} ${y} v-14 q6 -8 12 0 v14Z" fill="#9a9aa8" ${O(1.2)}/>`).join('')}`,
+    };
+    return K[o.kind] || K.tower;
+  },
+  sigil(r, P, g, o) {
+    const ICON = {
+      destroy: `<path d="M100 44 Q78 66 88 88 Q92 76 100 78 Q108 76 112 88 Q122 66 100 44Z" fill="url(#${g}fx)" ${O(1.6)}/>`,
+      coreShoot: `<path d="M88 64 Q88 50 100 50 Q112 50 112 64 Q112 72 106 74 V80 H94 V74 Q88 72 88 64Z" fill="#f4f0e6" ${O(1.6)}/><circle cx="95" cy="63" r="3.4" fill="${OL}"/><circle cx="105" cy="63" r="3.4" fill="${OL}"/>`,
+      exhaust: `<path d="M84 90 Q86 58 100 50 Q114 58 116 90" stroke="${OL}" stroke-width="6" fill="none"/><path d="M84 90 Q86 58 100 50 Q114 58 116 90" stroke="${P.acc}" stroke-width="3.5" fill="none"/><path d="M100 58 q14 -6 16 6 q-12 2 -16 -6Z M100 70 q-14 -6 -16 6 q12 2 16 -6Z" fill="${P.acc}" ${O(1.2)}/>`,
+      bounce: `<path d="M100 50 a18 18 0 1 1 -18 18" stroke="${OL}" stroke-width="8" fill="none"/><path d="M100 50 a18 18 0 1 1 -18 18" stroke="#fff" stroke-width="5" fill="none"/><path d="M74 62 l8 10 8 -10Z" fill="#fff" ${O(1.2)}/>`,
+      boost: `<path d="M100 44 l20 22 h-12 v22 h-16 v-22 h-12Z" fill="url(#${g}go)" ${O(1.8)}/>`,
+      weaken: `<path d="M100 92 l20 -22 h-12 v-22 h-16 v22 h-12Z" fill="${P.acc}" ${O(1.8)}/>`,
+      draw: `<rect x="84" y="50" width="22" height="32" rx="3" fill="#fff" ${O(1.4)} transform="rotate(-12 95 66)"/><rect x="94" y="50" width="22" height="32" rx="3" fill="#fff" ${O(1.4)}/><path d="M105 58 l3 6 6 2 -6 2 -3 6 -3 -6 -6 -2 6 -2Z" fill="${P.main}"/>`,
+      heal: `<path d="M100 90 l-18 -18 a10 10 0 0 1 18 -14 a10 10 0 0 1 18 14Z" fill="#ff7a92" ${O(1.8)}/><path d="M90 64 q2 -6 8 -6" stroke="#fff" stroke-width="2" fill="none"/>`,
+      mill: `<path d="M78 66 q11 -12 22 0 t22 0 M78 80 q11 -12 22 0 t22 0" stroke="${OL}" stroke-width="7" fill="none"/><path d="M78 66 q11 -12 22 0 t22 0 M78 80 q11 -12 22 0 t22 0" stroke="#fff" stroke-width="4" fill="none"/>`,
+      change: `<path d="M82 62 h28 l-6 -7 M118 78 h-28 l6 7" stroke="${OL}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M82 62 h28 l-6 -7 M118 78 h-28 l6 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+      grant: `<path d="M86 86 L112 54 M108 52 l8 -2 -2 8Z" stroke="${OL}" stroke-width="6" fill="none"/><path d="M86 86 L112 54" stroke="url(#${g}me)" stroke-width="3.5"/><path d="M84 74 l4 4 M92 82 l4 4" stroke="url(#${g}go)" stroke-width="4"/>${sparkle(114, 80, 7, '#fff36b')}`,
+      revive: `<path d="M86 92 V64 Q86 52 100 52 Q114 52 114 64 V92Z" fill="#9a9aa8" ${O(1.6)}/><path d="M100 60 V84 M92 68 L100 60 L108 68" stroke="${P.light}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+      raise: `<path d="M90 66 Q90 52 100 52 Q110 52 110 66 Q110 74 104 76 V82 H96 V76 Q90 74 90 66Z" fill="#f4f0e6" ${O(1.6)}/><circle cx="96" cy="65" r="3" fill="${P.eye}"/><circle cx="104" cy="65" r="3" fill="${P.eye}"/><path d="M80 92 q20 -10 40 0" stroke="${P.light}" stroke-width="3" fill="none"/>`,
+      barrier: `<path d="M74 88 Q74 50 100 46 Q126 50 126 88Z" fill="#bfefff" opacity=".55" ${O(1.8)}/><path d="M82 84 Q82 58 100 54" stroke="#fff" stroke-width="2.5" fill="none"/>`,
+      smashNexus: `<path d="M90 92 L92 54 H108 L110 92Z" fill="${P.dark}" ${O(1.6)}/><path d="M100 50 L96 66 L104 70 L98 92" stroke="#fff36b" stroke-width="3" fill="none"/><path d="M86 56 l-8 -6 M114 56 l8 -6" stroke="#fff36b" stroke-width="2.5"/>`,
+      rally: `<path d="M100 50 a20 20 0 1 1 -19 14" stroke="${OL}" stroke-width="7" fill="none"/><path d="M100 50 a20 20 0 1 1 -19 14" stroke="url(#${g}go)" stroke-width="4" fill="none"/><path d="M74 58 l7 10 7 -10Z" fill="url(#${g}go)" ${O(1)}/>`,
+      seek: `<circle cx="96" cy="66" r="14" fill="${P.bg1}" ${O(1.8)}/><circle cx="96" cy="66" r="14" fill="url(#${g}gl)"/><path d="M106 76 L118 88" stroke="${OL}" stroke-width="7" stroke-linecap="round"/><path d="M106 76 L118 88" stroke="url(#${g}me)" stroke-width="4" stroke-linecap="round"/>`,
+      destroyAll: [[86, 78], [100, 66], [114, 78]].map(([x, y]) => `<path d="M${x} ${y - 16} Q${x - 10} ${y - 2} ${x - 4} ${y + 8} Q${x} ${y} ${x + 4} ${y + 8} Q${x + 10} ${y - 2} ${x} ${y - 16}Z" fill="url(#${g}fx)" ${O(1.4)}/>`).join(''),
+      coreCharge: [[90, 74], [110, 74], [100, 58]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="url(#${g}go)" ${O(1.4)}/><circle cx="${x - 2}" cy="${y - 3}" r="2" fill="#fff"/>`).join(''),
+    };
+    const runes = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return `<path d="M${100 + Math.cos(a) * 48} ${70 + Math.sin(a) * 48} l${Math.cos(a + 1.5) * 4} ${Math.sin(a + 1.5) * 4}" stroke="${P.light}" stroke-width="2"/>`; }).join('');
+    const pts = 6 + Math.floor(r() * 2);
+    const star = Array.from({ length: pts * 2 }, (_, i) => { const a = Math.PI * i / pts - Math.PI / 2, rr = i % 2 ? 22 : 42; return `${100 + Math.cos(a) * rr},${70 + Math.sin(a) * rr}`; }).join(' ');
+    return `<circle cx="100" cy="70" r="56" fill="none" stroke="${OL}" stroke-width="5"/><circle cx="100" cy="70" r="56" fill="none" stroke="${P.light}" stroke-width="2.5"/>
+      <circle cx="100" cy="70" r="44" fill="none" stroke="${P.light}" stroke-width="1" stroke-dasharray="2 3"/>${runes}
+      <polygon points="${star}" fill="url(#${g}m)" ${O(1.6)} opacity=".95"/><circle cx="100" cy="70" r="24" fill="${P.bg1}" ${O(1.6)}/><circle cx="100" cy="70" r="24" fill="url(#${g}gl)"/>
+      ${ICON[o.act] || ''}${o.flash ? `<g transform="translate(140 6)"><path d="M14 0 L4 22 H12 L2 44 L26 16 H16 L24 0Z" fill="#fff36b" ${O(1.6)}/></g>` : ''}`;
+  },
+};
+
+// ---------- scelta del modello in base a famiglia e nome ----------
+function artSpec(def) {
+  const n = def.name.toLowerCase(), f = (def.family || '').toLowerCase(), has = w => n.includes(w);
+  if (def.type === 'magic') { const e = def.effects.find(x => x.trigger === 'main') || def.effects[0]; return ['sigil', { flash: def.effects.some(x => x.trigger === 'flash'), act: e.actions[0].do }]; }
+  if (def.type === 'nexus') {
+    const T = [['lanterna', 'graves'], ['nido', 'nest'], ['trono', 'throne'], ['arena', 'arena'], ['campo di battaglia', 'arena'], ['rovi', 'thorns'], ['albero', 'bigtree'], ['cuore della foresta', 'bigtree'],
+      ['pista', 'launch'], ['muraglia', 'wall'], ['bastione', 'wall'], ['laboratorio', 'lab'], ['biblioteca', 'library'], ['correnti', 'currents'], ['barriera corallina', 'coral'], ['fossa abissale', 'trench'],
+      ['fossa', 'pit'], ['mausoleo', 'mausoleum'], ['sentiero', 'path'], ['citt', 'city'], ['fabbrica', 'factory'], ['hangar', 'factory'], ['prato', 'meadow'], ['campanile', 'bell'], ['cattedrale', 'cathedral'],
+      ['chiostro', 'cathedral'], ['cripta', 'crypt'], ['vulcano', 'volcano'], ['fortezza celeste', 'city'], ['fortezza', 'volcano'], ['altare', 'temple'], ['santuario', 'temple'], ['cimitero', 'graves'],
+      ['torre', 'tower'], ['foresta', 'forest'], ['bosco', 'forest'], ['base', 'station'], ['ghiacciaio', 'glacier'], ['porto', 'harbor'], ['faro', 'lighthouse']];
+    const k = (T.find(([w]) => has(w)) || [0, 'tower'])[1];
+    return ['place', { kind: k }];
+  }
+  if (def.type === 'brave') {
+    const k = has('maschera') ? 'cloak' : has('stendardo') ? 'cloak' : has('pinne') ? 'wings' : has('zoccoli') ? 'horn' : has('artigli') ? 'claw' : has('tridente') || has('arpione') ? 'trident' : has('scudo') || has('corazza') || has('elmo') ? 'armor' : has('catene') ? 'claw' : has('artiglio') ? 'claw' : has('mantello') ? 'cloak' : has('armatura') ? 'armor'
+      : has('ali') ? 'wings' : has('aureola') ? 'halo' : has('corno') ? 'horn' : has('zanne') ? 'claw' : has('cannone') ? 'cannon' : has('ancora') ? 'anchor' : has('falce') ? 'scythe' : 'sword';
+    return ['item', { kind: k, fire: def.color === 'red' }];
+  }
+  if (has('drag') || has('viverna') || f === 'rettile') return ['dragon', { wingless: f === 'rettile' || has('germoglio'), armored: has('corazzat') || has('bicorno'), wingType: has('celeste') || has('glaciale') || has('cristallino') ? 'feather' : null, headType: has('bicorno') || has('gemello') ? 'twin' : has('marino') ? 'crest' : null }];
+  if (has('pipistrello')) return ['bird', { bat: true }];
+  if (f === 'guerriero') return ['humanoid', { hat: has('imperatore') ? 'crown' : 'helm', weapon: 'sword', armor: true, angry: true, wings: has('grifone') }];
+  if (has('fenice') || has('grifone') || has('colomba') || has('pinguino') || has('aquila') || has('gufo') || has('corvo') || has('pulcino') || has('pegaso'))
+    return ['bird', { flame: has('fenice'), cute: has('pulcino') || has('colomba') || has('pinguino') || has('gufo'), crest: !(has('pinguino') || has('pulcino')) }];
+  if (has('granchio')) return ['sea', { kind: 'crab' }];
+  if (has('kraken') || has('medusa') || has('polpo') || has('calamaro')) return ['sea', { kind: 'tentacle', jelly: has('medusa') }];
+  if (has('serpente') || has('leviatano') || has('anguilla') || has('murena')) return ['sea', { kind: 'serpent' }];
+  if (has('pesce') || has('squalo') || has('orca') || has('testuggine')) return ['sea', { kind: 'fish', glow: has('lanterna') }];
+  if (f === 'insetto') return ['insect', { wings: has('vespa') || has('coccinella') || has('calabrone'), shell: has('coccinella') || has('scarabeo'), horn: has('scarabeo'), blades: has('mantide') || has('cavalletta'), stripes: has('vespa') || has('formica') || has('calabrone') }];
+  if (f === 'pianta') return ['plant', { flower: has('fiore') || has('germoglio') || has('primo') }];
+  if (has('gatto')) return ['ghost', { horns: true }];
+  if (f === 'bestia' || f === 'bestia sacra' || has('lupo')) {
+    const sp = has('lupo') || has('iena') || has('lince') ? 'wolf' : has('gatto') || has('pantera') ? 'cat' : has('orso') || has('gorilla') ? 'bear' : has('cinghiale') || has('tricheco') ? 'boar'
+      : has('cervo') || has('alce') || has('unicorno') || has('pegaso') ? 'deer' : has('leone') ? 'lion' : has('rinoceronte') ? 'rhino' : has('foca') ? 'seal' : has('tartaruga') || has('coniglio') ? 'bear' : null;
+    return ['beast', { species: sp, unicorn: has('unicorno') || has('pegaso'), tusk: has('iena') }];
+  }
+  if (f === 'spettro' || f === 'demone') {
+    if (has('samurai') || has('ninja')) return ['humanoid', { hat: 'helm', weapon: 'katana', armor: true, angry: true, eyeCol: P_EYE.purple }];
+    if (has('imperatrice') || has('regina')) return ['humanoid', { hat: 'crown', robe: true, weapon: 'staff', hair: '#efe4ff', longHair: true, angry: true }];
+    if (has('strega')) return ['humanoid', { hat: 'witch', weapon: 'staff', robe: true, hair: '#3a1060', longHair: true }];
+    if (has('assassino')) return ['humanoid', { hat: 'helm', weapon: 'katana', angry: true, cape: true }];
+    if (has('signora')) return ['humanoid', { hat: 'crown', robe: true, weapon: 'staff', longHair: true, angry: true }];
+    if (has('vampir')) return ['humanoid', { robe: true, weapon: 'none', hair: '#1a0a2a', angry: true, eyeCol: '#ff3a5a' }];
+    if (has('vampira')) return ['humanoid', { robe: true, weapon: 'none', hair: '#1a0a2a', longHair: true, angry: true, eyeCol: '#ff3a5a' }];
+    if (has('bambola')) return ['humanoid', { small: true, robe: true, hair: '#2a1a40', longHair: true, weapon: 'none', cape: false }];
+    if (has('lanterna')) return ['ghost', { lantern: true }];
+    return ['ghost', { horns: f === 'demone', chains: has('catene') || has('urlante'), lantern: has('fatuo') }];
+  }
+  if (f === 'non morto') {
+    if (has('mietitore')) return ['humanoid', { skull: true, weapon: 'scythe', robe: true }];
+    if (has('negromante')) return ['humanoid', { skull: true, weapon: 'staff', robe: true, hat: 'witch' }];
+    if (has('zombie')) return ['humanoid', { skull: true, weapon: 'none', cape: false }];
+    return ['humanoid', { skull: true, hat: has('sovrano') || has('re lich') ? 'crown' : has('cavaliere') ? 'helm' : null, weapon: 'sword', armor: true }];
+  }
+  if (f === 'golem') return has('sentinella') && false ? ['machine', {}] : ['golem', {}];
+  if (f === 'macchina') {
+    if (has('valchiria')) return ['humanoid', { robot: true, wings: true, weapon: 'sword', armor: true }];
+    if (has('lupo')) return ['beast', { pose: 'pounce', species: 'wolf', metal: true }];
+    if (has('samurai')) return ['humanoid', { robot: true, weapon: 'katana', armor: true }];
+    return ['machine', { shield: has('scudo') || has('fortezza') || has('scudiero'), cannon: has('lanciere') || has('carro') || has('gru') || has('orbitale'), round: has('droide') || has('robottino') || has('drone'), treads: has('carro') || has('gru') || has('fortezza'), headK: has('gigante') ? 'mono' : null }];
+  }
+  if (f === 'angelo') return ['humanoid', { wings: true, halo: true, robe: !has('paladin') && !has('valchiria'), armor: has('paladin') || has('valchiria'), weapon: has('paladin') || has('valchiria') ? 'sword' : 'staff', hair: '#ffe9a8', longHair: !has('cherubino'), small: has('cherubino'), hat: has('arcangela') || has('dea') || has('serafino') ? 'crown' : null }];
+  if (f === 'fata') return ['humanoid', { wings: !has('sirena') && !has('driade'), small: true, robe: true, cape: false, longHair: true, hair: has('sirena') ? '#5ad1c8' : has('driade') ? '#3a8a2a' : '#ffc2ea', hat: has('regina') ? 'crown' : null, weapon: 'staff' }];
+  if (f === 'pirata') return ['humanoid', { hat: 'pirate', weapon: 'sword', hair: '#3a2a1a', angry: true }];
+  if (f === 'gigante') return ['humanoid', { big: true, armor: true, weapon: has('signore') || has('re dei') ? 'trident' === 'x' ? 'staff' : 'staff' : 'none', hair: '#cfe8ff', longHair: true, hat: has('signore') || has('re dei') ? 'crown' : null, angry: true }];
+  if (f === 'guerriero') return ['humanoid', { hat: has('imperatore') ? 'crown' : 'helm', weapon: 'sword', armor: true, angry: true }];
+  if (f === 'abissale') return ['sea', { kind: 'fish' }];
+  return ['beast', {}];
+}
+const P_EYE = { purple: '#ff4a7a' };
+
+// ---------- composizioni uniche delle X-Rare ----------
+const XSPEC = {
+  r11: { pose: 'roar', aura: 'sun', crown: true }, r12: { pose: 'fly', aura: 'stars' }, r36: { pose: 'stand', aura: 'flames', crown: true }, r37: { aura: 'phoenix' }, r38: { pose: 'roar', aura: 'eruption' },
+  p11: { aura: 'void', pose: 'action' }, p12: { pose: 'roar', aura: 'bones' }, p36: { aura: 'runes', pose: 'action' }, p37: { pose: 'fly', aura: 'void' }, p38: { aura: 'moon', pose: 'action' },
+  g11: { pose: 'pounce', aura: 'leaves' }, g12: { pose: 'stand', aura: 'bloom' }, g36: { pose: 'stand', aura: 'forest' }, g37: { aura: 'leaves' }, g38: { aura: 'bloom' },
+  w11: { aura: 'gears' }, w12: { pose: 'fly', aura: 'crystal' }, w36: { aura: 'gears' }, w37: { pose: 'roar', aura: 'crystal' }, w38: { aura: 'blizzard', pose: 'action' },
+  y11: { aura: 'sun', pose: 'action' }, y12: { aura: 'phoenix', pose: 'spread' }, y36: { aura: 'halo', pose: 'action' }, y37: { pose: 'fly', aura: 'sun' }, y38: { aura: 'stars', pose: 'action' },
+  r63: { pose: 'roar', aura: 'eruption' }, r64: { pose: 'fly', aura: 'crystal' }, r65: { aura: 'flames', pose: 'action' },
+  p63: { aura: 'void', pose: 'action' }, p64: { pose: 'roar', aura: 'moon' }, p65: { aura: 'runes', pose: 'action' },
+  g63: { pose: 'pounce', aura: 'leaves' }, g64: { pose: 'fly', aura: 'bloom' }, g65: { aura: 'forest' },
+  w63: { aura: 'gears' }, w64: { aura: 'halo', pose: 'action' }, w65: { aura: 'blizzard', pose: 'action' },
+  y63: { aura: 'sun', pose: 'action' }, y64: { pose: 'roar', aura: 'stars' }, y65: { aura: 'halo', pose: 'action' },
+  b63: { aura: 'whirl', pose: 'action' }, b64: { pose: 'stand', aura: 'storm' }, b65: { aura: 'abyss' },
+  r81: { pose: 'roar', aura: 'sun' }, r82: { aura: 'flames' }, y81: { pose: 'spread', aura: 'stars' }, y82: { aura: 'stars' },
+  g81: { pose: 'stand', aura: 'forest' }, g82: { aura: 'leaves' }, b81: { aura: 'storm' }, b82: { aura: 'whirl' },
+  w81: { aura: 'gears' }, w82: { aura: 'crystal' }, y83: { aura: 'phoenix', pose: 'spread' }, y84: { aura: 'sun' },
+  p81: { aura: 'moon', pose: 'spread' }, p82: { aura: 'void' }, r83: { pose: 'roar', aura: 'eruption' }, r84: { aura: 'flames' },
+  p83: { aura: 'void', pose: 'action' }, p84: { aura: 'runes' }, w83: { aura: 'void' }, w84: { aura: 'blizzard' },
+  b11: { aura: 'whirl', pose: 'action' }, b12: { aura: 'storm' }, b36: { aura: 'whirl', pose: 'action' }, b37: { aura: 'abyss' }, b38: { pose: 'roar', aura: 'storm' },
+};
+function xAura(kind, P, g, r) {
+  const ring = (rad, w, c, op) => `<circle cx="100" cy="70" r="${rad}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${op}"/>`;
+  switch (kind) {
+    case 'sun': return `<circle cx="100" cy="62" r="50" fill="#fff6c0" opacity=".35"/>` + Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2; return `<path d="M${100 + Math.cos(a) * 52} ${62 + Math.sin(a) * 52} L${100 + Math.cos(a) * 70} ${62 + Math.sin(a) * 70}" stroke="#fff2a0" stroke-width="3" opacity=".7"/>`; }).join('');
+    case 'stars': return Array.from({ length: 22 }, () => sparkle(r() * 200, r() * 110, 1.5 + r() * 4)).join('') + ring(60, 1.5, '#fff', .5);
+    case 'flames': case 'eruption': return Array.from({ length: kind === 'eruption' ? 12 : 8 }, (_, i) => { const x = 10 + i * (180 / (kind === 'eruption' ? 11 : 7)); return `<path d="M${x} 140 Q${x - 12} 100 ${x + 2} ${60 + r() * 30} Q${x + 14} 100 ${x + 10} 140Z" fill="url(#${g}fx)" opacity=".75"/>`; }).join('');
+    case 'phoenix': return `<path d="M100 70 Q40 20 0 30 Q40 50 100 80 Q160 50 200 30 Q160 20 100 70Z" fill="url(#${g}fx)" opacity=".5"/>` + ring(62, 2, P.acc, .6);
+    case 'void': return `<circle cx="100" cy="66" r="58" fill="#05000f" opacity=".55"/>` + ring(58, 3, P.fx, .8) + ring(66, 1, P.light, .6) + Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return `<path d="M${100 + Math.cos(a) * 58} ${66 + Math.sin(a) * 58} q${Math.cos(a + 1) * 14} ${Math.sin(a + 1) * 14} ${Math.cos(a) * 22} ${Math.sin(a) * 22}" stroke="${P.fx}" stroke-width="2" fill="none" opacity=".7"/>`; }).join('');
+    case 'bones': return Array.from({ length: 6 }, (_, i) => `<path d="M${16 + i * 34} 140 Q${20 + i * 34} 110 ${10 + i * 34} 96" stroke="#eee" stroke-width="5" fill="none" opacity=".55" stroke-linecap="round"/>`).join('') + ring(60, 2, P.fx, .6);
+    case 'runes': return ring(62, 2, P.acc, .8) + ring(52, 1, P.acc, .6) + Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return `<text x="${100 + Math.cos(a) * 57}" y="${72 + Math.sin(a) * 57}" font-size="8" fill="${P.acc}" text-anchor="middle" opacity=".9">${'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ'[i]}</text>`; }).join('');
+    case 'moon': return `<circle cx="100" cy="56" r="52" fill="#f4eaff" opacity=".9"/><circle cx="100" cy="56" r="52" fill="url(#${g}gl)"/>`;
+    case 'leaves': case 'forest': return Array.from({ length: 26 }, () => { const x = r() * 200, y = r() * 130, a = r() * 360; return `<path d="M${x} ${y} q6 -7 12 0 q-6 7 -12 0Z" transform="rotate(${a} ${x} ${y})" fill="${pick(r, [P.acc, P.light, P.main])}" opacity=".85" ${O(.6)}/>`; }).join('');
+    case 'bloom': return Array.from({ length: 10 }, () => { const x = r() * 200, y = 20 + r() * 100; return [0, 72, 144, 216, 288].map(a => `<ellipse cx="${x}" cy="${y - 4}" rx="2.6" ry="5" transform="rotate(${a} ${x} ${y})" fill="#ffc2ea" ${O(.5)}/>`).join('') + `<circle cx="${x}" cy="${y}" r="2" fill="${P.acc}"/>`; }).join('');
+    case 'gears': return [[30, 30, 22], [172, 40, 18], [160, 112, 14]].map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="${k}" fill="none" stroke="${P.light}" stroke-width="${k / 3}" stroke-dasharray="${k / 3} ${k / 4}" opacity=".6"/><circle cx="${x}" cy="${y}" r="${k / 2.5}" fill="none" stroke="${P.light}" stroke-width="2" opacity=".6"/>`).join('');
+    case 'crystal': case 'blizzard': return Array.from({ length: kind === 'blizzard' ? 30 : 9 }, () => { const x = r() * 200, y = r() * 130, k = kind === 'blizzard' ? 1.5 + r() * 2 : 6 + r() * 10; return kind === 'blizzard' ? `<circle cx="${x}" cy="${y}" r="${k}" fill="#fff" opacity=".8"/>` : `<path d="M${x} ${y - k} L${x + k * .5} ${y} L${x} ${y + k} L${x - k * .5} ${y}Z" fill="${P.acc}" opacity=".55" ${O(.8)}/>`; }).join('');
+    case 'halo': return ring(58, 6, '#fff3a0', .7) + ring(58, 1.5, '#fff', .9) + ring(46, 1, '#fff', .5);
+    case 'whirl': case 'storm': case 'abyss': return Array.from({ length: 5 }, (_, i) => `<path d="M${100 - 20 - i * 14} 70 a${20 + i * 14} ${14 + i * 10} 0 1 1 ${40 + i * 28} 0" stroke="${P.acc}" stroke-width="${2.5 - i * .3}" fill="none" opacity="${.7 - i * .1}"/>`).join('') + (kind === 'storm' ? `<path d="M40 0 L30 30 L40 30 L26 60" stroke="#fff36b" stroke-width="3" fill="none"/><path d="M168 0 L176 26 L166 26 L178 52" stroke="#fff36b" stroke-width="3" fill="none"/>` : '');
+    default: return '';
+  }
+}
+
+
+// ---------- unicità delle illustrazioni: scenari, inquadrature, dettagli legati al nome ----------
+// scenario alternativo (sopra lo sfondo di base): 4 varianti per colore, scelte dalla carta
+function sceneLayer(def, P, r, g) {
+  const v = Math.floor(seeded(def.id + 'scene')() * 4); if (v === 0) return '';
+  const dk = P.bg1, md = P.dark, lt = P.light;
+  const S = {
+    red: [, `<path d="M0 140 V96 L20 96 L20 80 L30 80 L30 70 L40 70 L40 80 L50 80 L50 96 H150 L150 74 L160 74 L160 62 L172 62 L172 74 L182 74 L182 96 H200 V140Z" fill="${dk}" opacity=".9"/><rect x="164" y="66" width="4" height="6" fill="${P.acc}"/>`,
+      `<circle cx="150" cy="40" r="22" fill="${P.acc}" opacity=".8"/><path d="M0 140 Q40 104 90 116 T200 108 V140Z" fill="${md}" opacity=".9"/><path d="M0 128 Q60 112 120 126 T200 124" stroke="${lt}" stroke-width="2" fill="none" opacity=".5"/>`,
+      `<path d="M0 118 Q50 108 100 120 T200 116 V140 H0Z" fill="${P.fx}" opacity=".85"/><path d="M0 124 Q50 114 100 126 T200 122" stroke="#fff3a0" stroke-width="2" fill="none" opacity=".8"/>${Array.from({ length: 6 }, () => `<circle cx="${r() * 200}" cy="${110 + r() * 14}" r="${1 + r() * 2}" fill="#fff3a0"/>`).join('')}`],
+    purple: [, Array.from({ length: 6 }, (_, i) => `<path d="M${14 + i * 34} 120 v-22 M${8 + i * 34} 106 h12" stroke="${dk}" stroke-width="4" opacity=".85"/>`).join(''),
+      `<path d="M120 140 V70 L130 60 L140 70 V52 L150 40 L160 52 V70 L170 60 L180 70 V140Z" fill="${dk}" opacity=".9"/><rect x="146" y="60" width="6" height="8" fill="${P.eye}" opacity=".8"/>`,
+      Array.from({ length: 4 }, (_, i) => `<path d="M${10 + i * 56} 140 Q${14 + i * 56} 100 ${6 + i * 56} 80 M${10 + i * 56} 108 l-10 -10 M${11 + i * 56} 96 l12 -12" stroke="${dk}" stroke-width="4" fill="none" stroke-linecap="round"/>`).join('')],
+    green: [, Array.from({ length: 3 }, (_, i) => `<path d="M${20 + i * 80} 140 V112" stroke="#e8dcc0" stroke-width="6"/><path d="M${4 + i * 80} 114 Q${20 + i * 80} 92 ${36 + i * 80} 114Z" fill="${i % 2 ? '#e04a4a' : P.acc}" stroke="${OL}" stroke-width="1.2"/>`).join(''),
+      `<path d="M150 0 H200 V140 H160 Q150 80 156 40Z" fill="${dk}" opacity=".85"/><path d="M162 0 Q158 60 168 140" stroke="#bfefff" stroke-width="8" opacity=".55"/>`,
+      `<path d="M0 140 Q50 100 100 118 T200 112 V140Z" fill="${md}"/>${Array.from({ length: 10 }, () => `<circle cx="${r() * 200}" cy="${116 + r() * 20}" r="2" fill="${pick(r, ['#fff', '#ffd2f0', P.acc])}"/>`).join('')}`],
+    white: [, Array.from({ length: 6 }, (_, i) => `<rect x="${i * 34}" y="${70 + (i % 3) * 12}" width="20" height="${70 - (i % 3) * 12}" fill="${md}" opacity=".7"/><rect x="${i * 34 + 8}" y="${78 + (i % 3) * 12}" width="4" height="6" fill="${P.eye}" opacity=".9"/>`).join(''),
+      Array.from({ length: 8 }, (_, i) => `<path d="M${i * 26} 0 L${i * 26 + 8} ${18 + (i % 3) * 10} L${i * 26 + 16} 0Z" fill="#eaf6ff" opacity=".85" stroke="${OL}" stroke-width=".8"/>`).join(''),
+      `<path d="M0 30 Q50 10 100 30 T200 24" stroke="#7affc8" stroke-width="8" fill="none" opacity=".35"/><path d="M0 44 Q60 22 120 42 T200 36" stroke="#b07aff" stroke-width="6" fill="none" opacity=".3"/>`],
+    yellow: [, Array.from({ length: 4 }, (_, i) => `<rect x="${16 + i * 50}" y="40" width="12" height="80" fill="#fffaf0" opacity=".75" stroke="${OL}" stroke-width="1"/>`).join(''),
+      `<circle cx="100" cy="128" r="40" fill="#fff6c0" opacity=".7"/><path d="M0 120 H200 V140 H0Z" fill="#c8a020" opacity=".7"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${i * 17} 140 l4 -14 4 14" fill="#e8c04a"/>`).join('')}`,
+      `<path d="M120 50 Q150 40 180 50 L170 68 Q150 74 130 68Z" fill="#fffaf0" opacity=".9" stroke="${OL}" stroke-width="1"/><path d="M140 68 l6 16 6 -16" fill="${md}" opacity=".6"/>`],
+    blue: [, Array.from({ length: 5 }, (_, i) => `<path d="M${10 + i * 44} 140 Q${4 + i * 44} 116 ${14 + i * 44} 100 Q${20 + i * 44} 116 ${16 + i * 44} 140" fill="${pick(r, ['#ff7a9a', '#ffb35c', '#7affc8'])}" opacity=".8" stroke="${OL}" stroke-width="1"/>`).join(''),
+      `<path d="M120 96 h70 l-10 14 h-50Z" fill="#3a2a1a" opacity=".85"/><path d="M150 96 V40 L182 84Z" fill="#e8e8e8" opacity=".8"/><path d="M150 46 l-24 34 h24" fill="#cfcfcf" opacity=".7"/>`,
+      Array.from({ length: 5 }, (_, i) => `<path d="M${30 + i * 36} 0 L${10 + i * 36} 140 L${44 + i * 36} 140 L${44 + i * 36} 0Z" fill="#bfefff" opacity=".07"/>`).join('')],
+  };
+  return (S[def.color] || [])[v] || '';
+}
+// dettagli legati al nome della carta
+function nameDeco(def, P, r, g) {
+  const n = def.name.toLowerCase(), has = (...w) => w.some(x => n.includes(x));
+  let back = '', front = '';
+  if (has('fiamm', 'brace', 'fuoco', 'ardent', 'ignis', 'pyr', 'cener', 'lava', 'magma', 'vulcan', 'fornace', 'solar'))
+    back += Array.from({ length: 7 }, (_, i) => { const x = 40 + i * 20 + r() * 8; return `<path d="M${x} 126 Q${x - 8} 100 ${x + 2} ${78 + r() * 20} Q${x + 10} 100 ${x + 6} 126Z" fill="url(#${g}fx)" opacity=".6"/>`; }).join('');
+  if (has('ghiacc', 'glacial', 'neve', 'polar', 'gelo', 'brina', 'cristall', 'frost', 'hiem'))
+    front += Array.from({ length: 5 }, () => { const x = 30 + r() * 140, y = 30 + r() * 80, k = 4 + r() * 6; return `<path d="M${x} ${y - k} L${x + k * .5} ${y} L${x} ${y + k} L${x - k * .5} ${y}Z" fill="#dff6ff" opacity=".85" stroke="${OL}" stroke-width=".8"/>`; }).join('');
+  if (has('tempest', 'tuono', 'tonante', 'fulmin', 'elettric', 'storm'))
+    front += `<path d="M30 4 L20 34 L30 34 L16 64" stroke="#fff36b" stroke-width="3" fill="none"/><path d="M176 6 L184 30 L174 30 L186 56" stroke="#fff36b" stroke-width="3" fill="none"/>`;
+  if (has('ombra', 'notte', 'oscur', 'crepusc', 'tenebr', 'nyx', 'nocturn', 'eclis'))
+    back += Array.from({ length: 5 }, () => `<ellipse cx="${30 + r() * 140}" cy="${90 + r() * 30}" rx="${20 + r() * 20}" ry="8" fill="#000" opacity=".35"/>`).join('');
+  if (has('stell', 'astra', 'celest', 'cometa', 'meteor'))
+    back += Array.from({ length: 10 }, () => sparkle(r() * 200, r() * 80, 2 + r() * 3, '#fffbe0')).join('') + `<path d="M150 14 L110 40" stroke="#fff" stroke-width="2" opacity=".7"/>`;
+  if (has('muschi', 'foglie', 'fronde', 'radic', 'liana', 'spore', 'germogl', 'bosco', 'silv'))
+    front += Array.from({ length: 6 }, () => { const x = 30 + r() * 140, y = 40 + r() * 80; return `<path d="M${x} ${y} q5 -7 11 0 q-5 7 -11 0Z" fill="${pick(r, [P.acc, P.light])}" ${O(.7)}/>`; }).join('');
+  if (has('catene', 'mietitor', 'tomb', 'lament', 'anime', 'spettral'))
+    back += `<circle cx="100" cy="118" r="44" fill="none" stroke="${P.acc}" stroke-width="1.5" opacity=".5" stroke-dasharray="3 4"/>`;
+  if (has('scudo', 'guardian', 'bastion', 'fortezz', 'corazz', 'sentinell', 'testuggin'))
+    front += `<path d="M14 84 h22 v22 q-11 12 -22 0Z" fill="url(#${g}me)" ${O(1.2)}/><path d="M25 88 v20 M17 96 h16" stroke="${P.dark}" stroke-width="1.5"/>`;
+  if (/\b(re|dio|dea)\b/.test(n) || has('regina', 'imperat', 'sovran', 'signor'))
+    front += `<path d="M170 14 l3 -8 4 5 3 -8 3 8 4 -5 3 8Z" fill="url(#${g}go)" ${O(1)}/>`;
+  if (has('maree', 'abiss', 'mare', 'onda', 'sirena', 'corall', 'sommers'))
+    back += Array.from({ length: 8 }, () => `<circle cx="${r() * 200}" cy="${20 + r() * 100}" r="${1.5 + r() * 3}" fill="none" stroke="#dff6ff" stroke-width="1" opacity=".7"/>`).join('');
+  if (has('sole', 'alba', 'luce', 'aurora', 'lucent', 'dorat', 'aure'))
+    back += `<circle cx="${pick(r, [40, 160])}" cy="30" r="16" fill="#fff6c0" opacity=".8"/>`;
+  if (has('veleno', 'sangue', 'maledett', 'vampir'))
+    front += Array.from({ length: 4 }, () => { const x = 40 + r() * 120, y = 40 + r() * 60; return `<path d="M${x} ${y} q-3 6 0 8 q3 -2 0 -8Z" fill="#d0224a" ${O(.6)}/>`; }).join('');
+  if (has('vento', 'tornado', 'vortic', 'gorgo', 'turbin'))
+    back += Array.from({ length: 3 }, (_, i) => `<path d="M${20 + i * 10} ${40 + i * 20} q40 -20 80 0 t80 0" stroke="#fff" stroke-width="2" fill="none" opacity=".35"/>`).join('');
+  if (has('rune', 'patto', 'rituale', 'profeta', 'sacerdot', 'negromant', 'strega'))
+    back += `<ellipse cx="100" cy="124" rx="56" ry="9" fill="none" stroke="${P.acc}" stroke-width="2" opacity=".7"/><ellipse cx="100" cy="124" rx="46" ry="6" fill="none" stroke="${P.acc}" stroke-width="1" opacity=".6" stroke-dasharray="4 3"/>`;
+  return { back, front };
+}
+// segni particolari sul corpo (strisce, macchie, rune) sovrapposti con trasparenza
+function markings(def, P, r, kind) {
+  if (!['dragon', 'beast', 'ghost', 'insect', 'sea', 'machine', 'golem'].includes(kind)) return '';
+  const t = Math.floor(seeded(def.id + 'mark')() * 5), col = pick(r, [P.acc, P.light, '#ffffff', P.eye]);
+  if (t === 0) return '';
+  if (t === 1) return Array.from({ length: 3 }, (_, i) => `<path d="M${88 + i * 9} 76 q4 8 0 18" stroke="${col}" stroke-width="2.5" fill="none" opacity=".75"/>`).join('');
+  if (t === 2) return Array.from({ length: 4 }, () => `<circle cx="${84 + r() * 34}" cy="${76 + r() * 24}" r="${1.5 + r() * 2}" fill="${col}" opacity=".8"/>`).join('');
+  if (t === 3) return `<path d="M94 82 l6 -6 6 6 -6 6Z M98 94 h6" stroke="${col}" stroke-width="1.6" fill="none" opacity=".85"/>`;
+  return `<path d="M82 88 Q100 80 118 88" stroke="${col}" stroke-width="3" fill="none" opacity=".7"/>`;
+}
+const ART_CACHE = {}; let ART_N = 0;
+function cardArtBase(def) {
+  if (ART_CACHE[def.id]) return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
+  const P = PAL[def.color], r = seeded(def.id), g = '__G__';
+  let [kind, opt] = artSpec(def);
+  const X = def.rarity === 'X' || def.rarity === 'K' ? (XSPEC[def.id] || {}) : null;
+  if (X) opt = Object.assign({}, opt, X.pose ? { pose: X.pose } : {});
+  const twin = /gemell|gemin|gemello|gemelle/i.test(def.name) && !['sigil', 'place', 'item'].includes(kind);
+  const body0 = (twin ? `<g transform="translate(-34 -8) scale(.78) translate(28 34)" opacity=".75">${DRAW[kind](seeded(def.id + 'tw'), P, g, opt)}</g>` : '') + DRAW[kind](r, P, g, opt) + markings(def, P, r, kind);
+  const action = opt.pose === 'action' || opt.pose === 'pounce' || opt.pose === 'dive' || opt.pose === 'roar';
+  const rc = seeded(def.id + 'cam');
+  // inquadratura: figura intera, primo piano, dal basso o di lato
+  const cam = X ? 'full' : pick(rc, ['full', 'full', 'close', 'low', 'side']);
+  const camT = cam === 'close' ? 'translate(100 118) scale(1.28) translate(-100 -92)' : cam === 'low' ? 'translate(0 8) translate(100 124) scale(1.12) translate(-100 -124)' : cam === 'side' ? `translate(${rc() < .5 ? -22 : 22} 0)` : '';
+  const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { hue: Math.round((r() - .5) * 30), sat: (.9 + r() * .45).toFixed(2), bri: (.92 + r() * .16).toFixed(2), sc: (X ? 1.04 : .92 + r() * .12).toFixed(2), flip: r() < .5 ? -1 : 1 };
+  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${vary.sc * vary.flip} ${vary.sc}) translate(-100 -124)" style="filter:hue-rotate(${vary.hue}deg) saturate(${vary.sat}) brightness(${vary.bri})">${body0}</g></g>` : body0;
+  const deco = nameDeco(def, P, seeded(def.id + 'deco'), g);
+  const crown = X && X.crown ? `<g transform="translate(0 -4)">${''}</g>` : '';
+  const xfx = X ? xAura(X.aura, P, g, r) : '';
+  const frame = def.rarity === 'K' ? `<defs><linearGradient id="${g}rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset=".25" stop-color="#ffd34d"/><stop offset=".5" stop-color="#5af0a0"/><stop offset=".75" stop-color="#5ab4ff"/><stop offset="1" stop-color="#c47bff"/></linearGradient></defs><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}rb)" stroke-width="4"/>${sparkle(14, 14, 7)}${sparkle(186, 126, 7)}${sparkle(186, 14, 5)}${sparkle(14, 126, 5)}`
+    : X ? `<rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}go)" stroke-width="3"/>${sparkle(14, 14, 6)}${sparkle(186, 126, 6)}` : '';
+  ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${background(def, P, r, g, { speed: action })}${sceneLayer(def, P, seeded(def.id + 'sl'), g)}${xfx}${deco.back}${body}${deco.front}${crown}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
+  return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
+}
+
+// ---------- ritratti dei personaggi della storia (originali, stile anime) ----------
+function portrait(ch) {
+  const P = PAL[ch.color] || PAL.white, id = 'pt' + (++ART_N);
+  const hair = ch.hair || P.dark, skin = ch.ghost ? '#d8ccff' : ch.skin || '#f6d2b4', outfit = ch.outfit || P.main, angry = ch.mood === 'angry';
+  const st = ch.hairStyle || 'short';
+  const back = st === 'long' ? `<path d="M24 44 Q20 12 50 10 Q80 12 76 44 L80 92 Q66 86 62 66 L38 66 Q34 86 20 92Z" fill="${hair}" ${O(1.6)}/>`
+    : st === 'hood' ? `<path d="M16 96 Q12 14 50 8 Q88 14 84 96Z" fill="${P.dark}" ${O(1.6)}/><path d="M24 90 Q22 22 50 16 Q78 22 76 90" fill="${P.bg1}"/>` : '';
+  const front = st === 'spiky' ? `<path d="M26 44 L18 22 L32 28 L30 8 L42 22 L50 2 L58 20 L70 6 L70 26 L84 20 L76 42 L70 30 L62 36 L56 26 L50 36 L42 26 L36 36 L30 30Z" fill="${hair}" ${O(1.6)}/>`
+    : st === 'long' ? `<path d="M27 42 Q26 14 50 12 Q74 14 73 42 L68 30 L60 36 L54 24 L46 34 L38 26 L32 36Z" fill="${hair}" ${O(1.6)}/>`
+    : st === 'hood' ? `<path d="M30 30 Q50 18 70 30 L66 24 Q50 16 34 24Z" fill="${hair}" opacity=".9"/>`
+    : `<path d="M27 42 Q26 14 50 12 Q74 14 73 42 L70 32 L62 36 L58 26 L50 34 L42 26 L36 36 L30 32Z" fill="${hair}" ${O(1.6)}/>`;
+  const acc = ch.acc === 'scar' ? `<path d="M62 36 l7 12" stroke="#b5504a" stroke-width="2"/>`
+    : ch.acc === 'glasses' ? `<circle cx="41" cy="46" r="7" fill="#bfe6ff" fill-opacity=".25" ${O(1.6)}/><circle cx="59" cy="46" r="7" fill="#bfe6ff" fill-opacity=".25" ${O(1.6)}/><path d="M48 46h4" ${O(1.6)}/>`
+    : ch.acc === 'crown' ? `<path d="M34 20 l4 -12 6 7 6 -10 6 10 6 -7 4 12Z" fill="url(#${id}go)" ${O(1.4)}/><circle cx="50" cy="12" r="2" fill="${P.eye}"/>`
+    : ch.acc === 'mask' ? `<path d="M28 40 Q50 34 72 40 L70 50 Q50 46 30 50Z" fill="#1a1a2a" ${O(1.2)}/><circle cx="41" cy="45" r="2.4" fill="${P.eye}"/><circle cx="59" cy="45" r="2.4" fill="${P.eye}"/>`
+    : ch.acc === 'band' ? `<path d="M26 30 Q50 24 74 30 L74 36 Q50 30 26 36Z" fill="${P.main}" ${O(1.2)}/><path d="M74 32 l12 -4 -4 8Z" fill="${P.main}" ${O(1)}/>` : '';
+  const eyes = ch.acc === 'mask' ? '' : `${eye(41, 46, .95, ch.eyeCol || P.eye === '#ffe94a' ? '#c8501a' : P.eye, { round: !angry, angry })}${eye(59, 46, .95, ch.eyeCol || P.eye === '#ffe94a' ? '#c8501a' : P.eye, { round: !angry, angry })}`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.bg2}"/><stop offset="1" stop-color="${P.bg1}"/></linearGradient>
+    <linearGradient id="${id}go" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".55" stop-color="#ffd34d"/><stop offset=".55" stop-color="#b8860b"/></linearGradient>
+    <linearGradient id="${id}sk" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${skin}"/><stop offset=".62" stop-color="${skin}"/><stop offset=".62" stop-color="#d89a7c" stop-opacity=".9"/></linearGradient></defs>
+    <rect width="100" height="100" rx="14" fill="url(#${id}bg)"/>${Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return `<path d="M50 50 L${50 + Math.cos(a) * 90} ${50 + Math.sin(a) * 90} L${50 + Math.cos(a + .12) * 90} ${50 + Math.sin(a + .12) * 90}Z" fill="#fff" opacity=".06"/>`; }).join('')}
+    ${back}<path d="M10 100 Q12 74 50 70 Q88 74 90 100Z" fill="${outfit}" ${O(1.6)}/><path d="M38 72 L50 88 L62 72" fill="#fff" ${O(1.2)}/><path d="M22 86 Q30 78 36 84" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5"/>
+    <path d="M44 58 h12 v14 h-12Z" fill="url(#${id}sk)" ${O(1.2)}/>
+    <path d="M28 42 Q28 18 50 18 Q72 18 72 42 Q72 58 50 66 Q28 58 28 42Z" fill="url(#${id}sk)" ${O(1.6)}/>
+    ${eyes}<path d="M34 ${angry ? 36 : 37} l12 ${angry ? 3 : -1} M66 ${angry ? 36 : 37} l-12 ${angry ? 3 : -1}" ${O(1.6)}/>
+    <path d="M45 ${ch.mood === 'sad' ? 58 : 56} Q50 ${ch.mood === 'sad' ? 55 : angry ? 56 : 60} 55 ${ch.mood === 'sad' ? 58 : 56}" ${O(1.4)} fill="none"/><path d="M36 52 q3 2 6 0 M58 52 q3 2 6 0" stroke="#ff9a9a" stroke-width="1.4" fill="none" opacity="${angry ? 0 : .7}"/>
+    ${front}${acc}</svg>`;
+}
+
+
+function cardArt(def) { return cardArtBase(def); }

@@ -673,3 +673,12 @@ li .flashmk.sm,.dln .flashmk.sm{margin:0 4px 0 2px;vertical-align:middle}
 .flip{height:430px}
 .flip .fr .fc{height:430px}
 .flip .fr .fc.v2 .lvrows,.flip .fr .fc.v2 .mgt{overflow:hidden}
+
+/* scelta del pacchetto e bustine di colore */
+.pcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
+.pcopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px;border:2px solid var(--cc,var(--gold));background:linear-gradient(160deg,color-mix(in srgb,var(--cc,#f5c84a) 30%,#141a3a),#141a3a)}
+.pcopt i{width:22px;height:22px;border-radius:50%;background:var(--cc);box-shadow:0 0 10px var(--cc)}
+.pcopt b{font:700 16px "Chakra Petch",sans-serif}.pcopt span{font-size:12px;color:var(--mute)}
+.pcopt.std{--cc:#f5c84a;grid-column:1/-1}
+.pcbuy{flex-wrap:wrap;gap:6px}.pcbuy button{display:inline-flex;align-items:center;gap:6px;border-color:var(--cc)}.pcbuy button i{width:12px;height:12px;border-radius:50%;background:var(--cc)}
+.pcgrid{grid-template-columns:repeat(6,1fr)}@media (max-width:760px){.pcgrid{grid-template-columns:repeat(3,1fr)}}

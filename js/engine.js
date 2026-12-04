@@ -24,7 +24,7 @@ const COLORS = {
 const TYPE_IT = { spirit: 'Spirito', nexus: 'Nexus', magic: 'Magia', brave: 'Brave' };
 const TRIGGER_IT = {
   summon: 'Quando evocato', attack: 'Quando attacca', block: 'Quando blocca',
-  main: 'Principale', flash: 'Flash', turnStart: "All'inizio del tuo turno", destroyed: 'Quando viene distrutto',
+  main: 'Principale', flash: 'Flash', turnStart: 'Inizio del tuo turno', destroyed: 'Quando distrutto',
   allyAttack: 'Quando un tuo spirito attacca', allyBlock: 'Quando un tuo spirito blocca', lifeLost: 'Quando perdi vite',
   allyDestroyed: 'Quando un tuo spirito viene distrutto',
 };
@@ -35,15 +35,15 @@ function whoText(w, trig) {
   if (w.color) parts.push(COLORS[w.color].it);
   if (w.family) parts.push(w.family);
   let t = parts.join(' ');
-  if (w.minCost) t += ` con costo ${w.minCost} o più`;
-  if (w.maxCost) t += ` con costo ${w.maxCost} o meno`;
+  if (w.minCost) t += ` di costo ≥ ${w.minCost}`;
+  if (w.maxCost) t += ` di costo ≤ ${w.maxCost}`;
   const verb = { allyAttack: 'attacca', allyBlock: 'blocca', allyDestroyed: 'viene distrutto' }[trig];
   return `Quando ${t} ${verb}`;
 }
 function discountText(x) {
   const what = x.type === 'magic' ? 'Le tue magie' : x.type === 'brave' ? 'I tuoi Brave' : x.type === 'nexus' ? 'I tuoi Nexus' :
-    `I tuoi spiriti${x.color ? ' ' + COLOR_PL[x.color] : ''}${x.family ? ' ' + x.family : ''}${x.minCost ? ` con costo ${x.minCost} o più` : ''}`;
-  return `${x.level ? `[LV${x.level}] ` : ''}[Riduzione] ${what} costano ${x.n} in meno.`;
+    `I tuoi spiriti${x.color ? ' ' + COLOR_PL[x.color] : ''}${x.family ? ' ' + x.family : ''}${x.minCost ? ` di costo ≥ ${x.minCost}` : ''}`;
+  return `${x.level ? `[LV${x.level}] ` : ''}[Riduzione] ${what}: −${x.n} al costo.`;
 }
 const RARITY_IT = { C: 'Comune', R: 'Rara', X: 'X-Rara', K: 'Chiave' };
 const COLOR_PL = { red: 'Rossi', purple: 'Viola', green: 'Verdi', white: 'Bianchi', yellow: 'Gialli', blue: 'Blu' };
@@ -51,72 +51,67 @@ const KW_IT = { clash: 'Scontro', double: 'Doppio colpo' };
 const colorsOf = def => def.colors || [def.color];
 function kwText(k) {
   const lv = k.level ? `[LV${k.level}] ` : '';
-  if (k.k === 'clash') return `${lv}[Scontro] Quando questo spirito attacca, l'avversario deve bloccarlo se può.`;
-  if (k.k === 'double') return `${lv}[Doppio colpo] Se non viene bloccato, l'avversario perde 1 vita in più (al massimo 2 vite per attacco).`;
-  if (k.k === 'armor') return `${lv}[Armatura: ${k.colors.map(c => COLORS[c].it).join('/')}] Non può essere scelto dagli effetti avversari di ${k.colors.length > 1 ? 'questi colori' : 'questo colore'}.`;
+  if (k.k === 'clash') return `${lv}[Scontro] Quando attacca, l'avversario deve bloccarlo se può.`;
+  if (k.k === 'double') return `${lv}[Doppio colpo] Se non è bloccato, toglie 1 vita in più.`;
+  if (k.k === 'armor') return `${lv}[Armatura: ${k.colors.map(c => COLORS[c].it).join('/')}] Immune agli effetti nemici di ${k.colors.length > 1 ? 'questi colori' : 'questo colore'}.`;
   return '';
 }
 
 // ----- Generatore di testo in italiano a partire dalla logica -----
 function fmtBP(n) { return n.toLocaleString('it-IT'); }
+// testi brevi (v22.1): frasi corte con simboli (≤, ◆); le spiegazioni lunghe sono nel glossario della scheda
+const TURNO = ' fino a fine turno';
 function actionText(a) {
+  const bp = n => fmtBP(n);
   switch (a.do) {
-    case 'destroy':
-      return a.maxBP != null
-        ? `Distruggi 1 spirito avversario con BP ${fmtBP(a.maxBP)} o meno.`
-        : `Distruggi 1 spirito avversario con costo ${a.maxCost} o meno.`;
-    case 'coreShoot':
-      return `Togli ${a.n} core da 1 spirito avversario e mettil${a.n > 1 ? 'i' : 'o'} nella ${a.toMe ? 'tua' : 'sua'} Riserva.`;
-    case 'revive': return `Prendi 1 spirito con costo ${a.maxCost} o meno dal tuo Cimitero e mettilo in mano.`;
-    case 'raise': return `Evoca gratis dal tuo Cimitero 1 spirito con costo ${a.maxCost} o meno, con 1 core dal Vuoto.`;
-    case 'barrier': return a.n > 1 ? `Barriera: i prossimi ${a.n} attacchi non bloccati di questo turno non ti tolgono vite.` : 'Barriera: il prossimo attacco non bloccato di questo turno non ti toglie vite.';
-    case 'smashNexus': return 'Distruggi il Nexus avversario.';
-    case 'rally': return `Ripristina 1 tuo spirito${a.maxCost ? ` con costo ${a.maxCost} o meno` : ''}.`;
-    case 'discard': return a.n > 1 ? `Poi scarta ${a.n} carte dalla tua mano.` : 'Poi scarta 1 carta dalla tua mano.';
-    case 'seek': return `Guarda le prime ${a.n} carte del tuo mazzo: prendi in mano ${a.what === 'magic' ? '1 magia' : a.what === 'nexus' ? '1 Nexus' : '1 spirito o Brave'} e metti le altre in fondo al mazzo.`;
-    case 'destroyAll': return `Distruggi tutti gli spiriti avversari con BP ${fmtBP(a.maxBP)} o meno.`;
-    case 'exhaust':
-      return a.n > 1 ? `Esaurisci ${a.n} spiriti avversari.` : 'Esaurisci 1 spirito avversario.';
-    case 'bounce':
-      return `Fai tornare in mano al proprietario 1 spirito avversario con costo ${a.maxCost} o meno.`;
+    case 'destroy': return a.maxBP != null ? `Distruggi 1 spirito nemico ≤ ${bp(a.maxBP)} BP.` : `Distruggi 1 spirito nemico di costo ≤ ${a.maxCost}.`;
+    case 'coreShoot': return `Togli ${a.n}◆ a 1 spirito nemico${a.toMe ? ' e mettili nella tua Riserva' : ''}.`;
+    case 'revive': return `Riprendi in mano dal Cimitero 1 spirito di costo ≤ ${a.maxCost}.`;
+    case 'raise': return `Evoca gratis dal Cimitero 1 spirito di costo ≤ ${a.maxCost} (con 1◆).`;
+    case 'barrier': return a.n > 1 ? `Barriera: i prossimi ${a.n} attacchi non bloccati non ti tolgono vite.` : 'Barriera: il prossimo attacco non bloccato non ti toglie vite.';
+    case 'smashNexus': return 'Distruggi il Nexus nemico.';
+    case 'rally': return `Ripristina 1 tuo spirito${a.maxCost ? ` di costo ≤ ${a.maxCost}` : ''}.`;
+    case 'discard': return a.n > 1 ? `Poi scarta ${a.n} carte.` : 'Poi scarta 1 carta.';
+    case 'seek': return `Guarda le prime ${a.n} carte del mazzo e prendi ${a.what === 'magic' ? '1 magia' : a.what === 'nexus' ? '1 Nexus' : '1 spirito o Brave'}.`;
+    case 'destroyAll': return `Distruggi tutti gli spiriti nemici ≤ ${bp(a.maxBP)} BP.`;
+    case 'exhaust': return a.n > 1 ? `Esaurisci ${a.n} spiriti nemici.` : 'Esaurisci 1 spirito nemico.';
+    case 'bounce': return `Rimanda in mano 1 spirito nemico di costo ≤ ${a.maxCost}.`;
     case 'boost':
-      if (a.target === 'ally') return `Quello spirito riceve +${fmtBP(a.bp)} BP fino alla fine del turno.`;
-      if (a.target === 'all') return `Tutti i tuoi spiriti ricevono +${fmtBP(a.bp)} BP fino alla fine del turno.`;
-      return a.target === 'self'
-        ? `Questo spirito riceve +${fmtBP(a.bp)} BP fino alla fine del turno.`
-        : `1 tuo spirito riceve +${fmtBP(a.bp)} BP fino alla fine del turno.`;
-    case 'refresh': if (a.target === 'ally') return 'Ripristina quello spirito.'; { const m = a.max || REFRESH_MAX; return `Ripristina questo spirito (${m === 1 ? '1 volta' : m + ' volte'} per turno al massimo).`; }
-    case 'coreCharge': return `Metti ${a.n} core dal Vuoto nella tua Riserva.`;
+      if (a.target === 'ally') return `Quello spirito: +${bp(a.bp)} BP${TURNO}.`;
+      if (a.target === 'all') return `Tutti i tuoi spiriti: +${bp(a.bp)} BP${TURNO}.`;
+      return a.target === 'self' ? `+${bp(a.bp)} BP${TURNO}.` : `1 tuo spirito: +${bp(a.bp)} BP${TURNO}.`;
+    case 'refresh': if (a.target === 'ally') return 'Ripristina quello spirito.'; { const m = a.max || REFRESH_MAX; return `Si ripristina (${m}/turno).`; }
+    case 'coreCharge': return `+${a.n}◆ nella tua Riserva.`;
     case 'draw': return a.n > 1 ? `Pesca ${a.n} carte.` : 'Pesca 1 carta.';
-    case 'change': return `[Cambio] 1 tuo spirito in battaglia torna in mano; al suo posto evoca gratis dalla tua mano 1 spirito con costo ${a.maxCost} o meno, che prende i suoi core e continua la battaglia.`;
-    case 'grant': return `1 tuo spirito ottiene ${a.kw.map(k => KW_IT[k]).join(' e ')} fino alla fine del turno.`;
-    case 'mill': return a.n > 1 ? `Manda nel Cimitero le prime ${a.n} carte del mazzo avversario.` : 'Manda nel Cimitero la prima carta del mazzo avversario.';
-    case 'heal': return `Metti ${a.n} core dal Vuoto sulle tue Vite (non oltre le vite iniziali).`;
-    case 'weaken': if (a.target === 'all') return `Tutti gli spiriti avversari ricevono −${fmtBP(a.bp)} BP fino alla fine del turno. Chi arriva a 0 BP viene distrutto.`; return `1 spirito avversario riceve −${fmtBP(a.bp)} BP fino alla fine del turno. Se arriva a 0 BP viene distrutto.`;
+    case 'change': return `[Cambio] Scambia 1 tuo spirito in battaglia con uno di costo ≤ ${a.maxCost} dalla mano (gratis, con i suoi core).`;
+    case 'grant': return `1 tuo spirito ottiene ${a.kw.map(k => KW_IT[k]).join(' e ')}${TURNO}.`;
+    case 'mill': return a.n > 1 ? `Macina ${a.n} carte del mazzo nemico.` : 'Macina 1 carta del mazzo nemico.';
+    case 'heal': return a.n > 1 ? `Recupera ${a.n} vite.` : 'Recupera 1 vita.';
+    case 'weaken': return a.target === 'all' ? `Tutti gli spiriti nemici: −${bp(a.bp)} BP${TURNO} (a 0 BP sono distrutti).` : `1 spirito nemico: −${bp(a.bp)} BP${TURNO} (a 0 BP è distrutto).`;
     default: return '?';
   }
 }
 function effectText(e) {
   const lv = e.level ? `[LV${e.level}] ` : '';
-  const soul = (e.soul ? '[Con il Soul Core su questo spirito] ' : '') + (e.ifFam ? `[Con un altro ${e.ifFam} in campo] ` : '');
-  const per = e.perTurn ? ` (${e.perTurn === 1 ? '1 volta' : e.perTurn + ' volte'} per turno)` : '';
+  const soul = (e.soul ? '[Soul Core] ' : '') + (e.ifFam ? `[Con un altro ${e.ifFam}] ` : '');
+  const per = e.perTurn ? ` (${e.perTurn}/turno)` : '';
   return `${lv}${soul}[${whoText(e.who, e.trigger)}] ` + e.actions.map(actionText).join(' ') + per;
 }
 function cardTexts(def) {
   const out = (def.kw || []).map(kwText);
   const sym = Object.values(def.symbols || {}).reduce((a, b) => a + b, 0);
-  if (sym >= 2 && def.type === 'spirit') out.push(`[Doppio simbolo] Se non viene bloccato, l'avversario perde 2 vite. Riduce di 2 il costo delle carte del suo colore.`);
+  if (sym >= 2 && def.type === 'spirit') out.push(`[Doppio simbolo] Se non è bloccato toglie 2 vite; riduce di 2 il costo delle carte del suo colore.`);
   if (def.discount) out.push(discountText(def.discount));
-  if (def.aura && def.aura.family) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Famiglia: ${def.aura.family}] I tuoi altri spiriti ${def.aura.family} ricevono +${fmtBP(def.aura.bp)} BP.`);
-  else if (def.aura) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Bonus ${COLORS[def.aura.color].it}] I tuoi spiriti ${COLOR_PL[def.aura.color]} ricevono +${fmtBP(def.aura.bp)} BP.`);
-  if (def.pack) out.push(`${def.pack.level ? `[LV${def.pack.level}] ` : ''}[Branco: ${def.pack.family}] +${fmtBP(def.pack.bp)} BP per ogni altro tuo spirito ${def.pack.family} in campo (massimo ${def.pack.max || 3}).`);
-  if (def.kin) out.push(`[Richiamo: ${def.kin.family}] Costa ${def.kin.n} in meno se hai uno spirito ${def.kin.family} in campo.`);
+  if (def.aura && def.aura.family) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Famiglia: ${def.aura.family}] Gli altri tuoi ${def.aura.family}: +${fmtBP(def.aura.bp)} BP.`);
+  else if (def.aura) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Bonus ${COLORS[def.aura.color].it}] I tuoi spiriti ${COLOR_PL[def.aura.color]}: +${fmtBP(def.aura.bp)} BP.`);
+  if (def.pack) out.push(`${def.pack.level ? `[LV${def.pack.level}] ` : ''}[Branco: ${def.pack.family}] +${fmtBP(def.pack.bp)} BP per ogni altro tuo ${def.pack.family} (max ${def.pack.max || 3}).`);
+  if (def.kin) out.push(`[Richiamo: ${def.kin.family}] Costa ${def.kin.n} in meno se hai un ${def.kin.family} in campo.`);
   out.push(...(def.effects || []).map(effectText));
   if (def.brave) {
     const kws = (def.brave.kw || []).map(k => k.k === 'armor' ? `[Armatura: ${k.colors.map(c => COLORS[c].it).join('/')}]` : `[${KW_IT[k.k]}]`);
-    out.push(`[Brave] Si può unire a 1 tuo spirito con costo ${def.brave.minCost} o più: lo spirito unito riceve +${fmtBP(def.brave.bp)} BP` +
+    out.push(`[Brave] Unito a 1 tuo spirito di costo ≥ ${def.brave.minCost}: +${fmtBP(def.brave.bp)} BP` +
       (kws.length ? ', ' + kws.join(' e ') : '') +
-      (def.brave.effects && def.brave.effects.length ? ' e questo effetto: ' + def.brave.effects.map(effectText).join(' ') : '.'));
+      (def.brave.effects && def.brave.effects.length ? ' e ' + def.brave.effects.map(effectText).join(' ') : '.'));
   }
   return out;
 }

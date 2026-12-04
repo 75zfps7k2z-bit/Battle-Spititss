@@ -16,9 +16,17 @@ const PACKS = {
   G: { name: 'Pacchetto Oro', price: 600, desc: '2 comuni, 2 rare, ultima: chiave 10%, X-Rara 35%, altrimenti rara' },
   L: { name: 'Pacchetto Leggendario', price: 1200, desc: '1 comune, 2 rare, 1 X-Rara garantita, ultima: chiave 20%, X-Rara 30%, altrimenti rara' },
 };
-const PRICE_NOTE = 1;
+const PRICE_NOTE = 1, COLOR_PACK_PRICE = 180;
+// premi in pacchetti (v22.1): quando vinci un pacchetto scegli all'apertura se standard o di un colore
+const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ['G', 'L'];
+const TOUR_PACK = i => i >= 7 ? 'G' : i >= 4 ? 'S' : 'N', REPLAY_EVERY = 3;
+const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario (capitoli 5 e 10: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa: campione Oro (8) o Leggendario (16), finalista Argento. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
 const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400 }, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
 const GLOSS = {
+  'Macina': 'Manda nel Cimitero le prime carte del mazzo avversario: se resta senza carte da pescare, perde.',
+  'fino a fine turno': "L'effetto dura fino alla fine del turno in corso.",
+  'Ripristina': 'Lo spirito torna pronto (non esaurito): può attaccare o bloccare di nuovo.',
+  'Esaurisci': 'Lo spirito viene girato: non può attaccare né bloccare finché non si ripristina.',
   'Branco': 'Lo spirito riceve i BP indicati per ogni altro tuo spirito della stessa famiglia in campo, fino al massimo scritto.',
   'Famiglia': 'Finché lo spirito è in campo, gli altri tuoi spiriti della famiglia indicata ricevono BP in più.',
   'Richiamo': 'La carta costa meno se quando la giochi hai in campo uno spirito della famiglia indicata.',
@@ -43,7 +51,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '22.0';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '22.1';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -636,16 +644,18 @@ const keyOwnersUnlocked = () => ['leo', ...save.beaten.map(k => k.replace('2', '
 const unlockedKeys = () => ALL_IDS.filter(id => CARDS[id].rarity === 'K' && keyOwnersUnlocked().includes(CARDS[id].owner));
 const buyable = id => CARDS[id].rarity !== 'K' || unlockedKeys().includes(id);
 // garanzia: se nelle ultime 6 bustine non è uscita una X-Rara, la 7ª ne contiene una
-function rollPack(kind) {
-  const ids = rollPack0(kind), st = save.story;
+function rollPack(kind, col) {
+  const ids = rollPack0(kind, col), st = save.story;
   if (ids.some(id => CARDS[id].rarity === 'X')) st.pity = 0;
-  else if ((st.pity || 0) + 1 >= PITY) { const pool = ALL_IDS.filter(id => CARDS[id].rarity === 'X'); ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)]; st.pity = 0; }
+  else if ((st.pity || 0) + 1 >= PITY) { const pool = ALL_IDS.filter(id => CARDS[id].rarity === 'X' && inCol(id, col)); ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)]; st.pity = 0; }
   else st.pity = (st.pity || 0) + 1;
   return ids;
 }
-function rollPack0(kind) {
-  const pick = r => { const pool = ALL_IDS.filter(id => CARDS[id].rarity === r); return pool[Math.floor(Math.random() * pool.length)]; };
-  const keys = unlockedKeys(), R = Math.random;
+// col: se indicato, solo carte di quel colore (bicolore comprese)
+const inCol = (id, col) => !col || colorsOf(CARDS[id]).includes(col);
+function rollPack0(kind, col) {
+  const pick = r => { let pool = ALL_IDS.filter(id => CARDS[id].rarity === r && inCol(id, col)); if (!pool.length) pool = ALL_IDS.filter(id => CARDS[id].rarity === r); return pool[Math.floor(Math.random() * pool.length)]; };
+  const keys = unlockedKeys().filter(id => inCol(id, col)), R = Math.random;
   const last = (k, x) => { const r = R(); return keys.length && r < k ? keys[Math.floor(R() * keys.length)] : r < k + x ? pick('X') : pick('R'); };
   if (kind === 'X') return [pick('C'), pick('C'), pick('C'), R() < .35 ? pick('R') : pick('C'), pick('X')];
   if (kind === 'S') return [pick('C'), pick('C'), pick('C'), R() < .7 ? pick('R') : pick('C'), last(.06, .18)];
@@ -714,7 +724,7 @@ async function showRewards() {
   if (rewardBusy || (!rewardQ.cr && !rewardQ.packs.length)) return;
   rewardBusy = true;
   const q = rewardQ; rewardQ = { cr: 0, packs: [] };
-  const packs = q.packs.map((k, i) => { const [c, n] = PACK_LOOK[k] || PACK_LOOK.N; const nm = k === 'N' ? 'Bustina' : (PACKS[k] || {}).name || n;
+  const packs = q.packs.map((k0, i) => { const k = packKind(k0); const [c, n] = PACK_LOOK[k] || PACK_LOOK.N; const nm = k === 'N' ? 'Bustina' : (PACKS[k] || {}).name || n;
     return `<div class="rwpack" style="--pc:${c};--d:${300 + i * 180}ms"><div class="rwp"><span>✦</span></div><small>${esc(nm)}</small></div>`; }).join('');
   const html = `<div class="rwglow"></div><div class="rwbox"><div class="rwtitle">Premi ottenuti!</div>
     ${q.cr ? `<div class="rwcr"><span class="rwgem">◆</span><b id="rwNum">0</b><small>cristalli</small></div>` : ''}
@@ -736,16 +746,28 @@ async function showRewards() {
   }
   rewardBusy = false;
 }
+// voci dei pacchetti: 'N' = premio (colore da scegliere all'apertura), 'N:red' = di un colore, 'N:std' = standard
+const packKind = e => String(e).split(':')[0], packCol = e => { const c = String(e).split(':')[1]; return c && c !== 'std' ? c : null; };
+const packName = e => { const k = packKind(e), c = packCol(e), base = k === 'X' ? 'Bustina speciale' : (PACKS[k] || PACKS.N).name; return c ? `${base} ${COLORS[c].it}` : base; };
+function choosePackColor(kind, left) {
+  const base = kind === 'X' ? 'Bustina speciale (X-Rara garantita)' : (PACKS[kind] || PACKS.N).name;
+  return new Promise(res => modal(`<h2>${esc(base)}</h2><p class="mute">Scegli che pacchetto aprire: standard (tutti i colori) o con le carte di un solo colore (bicolore comprese).${left ? ` Altri pacchetti da aprire dopo questo: ${left}.` : ''}</p>
+    <div class="pcgrid"><button class="pcopt std" data-pc="std"><b>Standard</b><span>Tutti i colori</span></button>${COLS.map(c => `<button class="pcopt" data-pc="${c}" style="--cc:${COLORS[c].hex}"><i></i><b>${COLORS[c].it}</b><span>${ALL_IDS.filter(id => inCol(id, c)).length} carte</span></button>`).join('')}</div>`,
+    (box, close) => box.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { close(); res(b.dataset.pc); })));
+}
 async function openPacks(back) {
   await showRewards();
   while (save.story.packs.length) {
-    const kind = save.story.packs.shift();
-    const ids = rollPack(kind);
+    let entry = save.story.packs[0];
+    if (!String(entry).includes(':')) { entry = packKind(entry) + ':' + await choosePackColor(packKind(entry), save.story.packs.length - 1); }
+    save.story.packs.shift();
+    const kind = packKind(entry), col = packCol(entry);
+    const ids = rollPack(kind, col);
     ids.forEach(id => save.story.coll[id] = (save.story.coll[id] || 0) + 1);
     persist();
     await new Promise(res => {
       show('pack');
-      $('packTitle').textContent = (kind === 'X' ? 'Bustina speciale: X-Rara garantita' : (PACKS[kind] || PACKS.N).name) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '');
+      $('packTitle').textContent = (kind === 'X' ? packName(entry) + ': X-Rara garantita' : packName(entry)) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '');
       $('packRow').innerHTML = ids.map((id, i) => `<div class="flip" tabindex="0" role="button" aria-label="Scopri la carta ${i + 1}"><div class="bk">✦</div><div class="fr">${fullCard(CARDS[id], { count: save.story.coll[id] })}</div></div>`).join('');
       // prima tocco: scopre la carta; tocco su una carta già scoperta: la mostra ingrandita (testo completo)
       $('packRow').querySelectorAll('.flip').forEach((f, i) => { f.onclick = () => { if (f.classList.contains('open')) zoom(CARDS[ids[i]]); else f.classList.add('open'); }; f.onkeydown = e => { if (e.key === 'Enter') f.click(); }; });
@@ -774,6 +796,8 @@ function renderShop(tab) {
     const keys = unlockedKeys();
     $('shopBody').innerHTML = `<p class="mute">Garanzia: X-Rara sicura entro <b>${PITY - (st.pity || 0)}</b> bustin${PITY - (st.pity || 0) === 1 ? 'a' : 'e'} (si azzera quando ne trovi una).</p><div class="list">${Object.entries(PACKS).map(([k, p]) => `<div class="item pack${k}"><div><h3>${p.name}</h3><span class="mute" style="font-size:14px">${p.desc}${keys.length ? '' : ' (le carte chiave escono dopo aver sbloccato un personaggio)'}</span></div>
       <div class="row"><button data-buy="${k}" ${st.crystals >= p.price ? '' : 'disabled'}>Compra · ◆ ${p.price}</button></div></div>`).join('')}
+      <div class="item"><div><h3>Bustine di colore</h3><span class="mute" style="font-size:14px">Come la Bustina, ma solo carte di un colore (bicolore comprese).</span></div><div class="row pcbuy">${COLS.map(c => `<button data-buyc="${c}" style="--cc:${COLORS[c].hex}" ${st.crystals >= COLOR_PACK_PRICE ? '' : 'disabled'} title="Bustina ${COLORS[c].it}"><i></i>${COLORS[c].it} · ◆ ${COLOR_PACK_PRICE}</button>`).join('')}</div></div>
+      <div class="item"><div><h3>Dove si vincono i pacchetti</h3><span class="mute" style="font-size:14px">${DROP_NOTE}</span></div></div>
       ${st.packs.length ? `<div class="item"><span>Pacchetti da aprire: ${st.packs.length}</span><button class="main" id="shopOpen">Apri (${st.packs.length})</button></div>` : ''}
       <div class="item"><div><h3>Prezzi delle carte singole</h3><span class="mute" style="font-size:14px">Comune ◆ ${PRICE.C} · Rara ◆ ${PRICE.R} · X-Rara ◆ ${PRICE.X} · Chiave ◆ ${PRICE.K}. Vendita: Comune ◆ ${SELL.C} · Rara ◆ ${SELL.R} · X-Rara ◆ ${SELL.X} · Chiave ◆ ${SELL.K}.</span></div></div>
       <div class="item"><div><h3>Carte chiave sbloccate: ${keys.length}/20</h3><span class="mute" style="font-size:14px">Si sbloccano battendo i personaggi della storia; quelle di Leo sono disponibili da subito.</span></div></div></div>`;
@@ -798,7 +822,8 @@ $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (b && b.
 $('shopBody').onclick = async e => {
   const b = e.target.closest('button'); const st = save.story;
   if (!b) { const c = e.target.closest('[data-cid]'); if (c) zoom(CARDS[c.dataset.cid]); return; }
-  if (b.dataset.buy) { const p = PACKS[b.dataset.buy]; if (st.crystals >= p.price) { st.crystals -= p.price; grantPacks(1, 0, b.dataset.buy, true); renderShop(); } }
+  if (b.dataset.buy) { const p = PACKS[b.dataset.buy]; if (st.crystals >= p.price) { st.crystals -= p.price; grantPacks(1, 0, b.dataset.buy + ':std', true); renderShop(); } }
+  if (b.dataset.buyc) { if (st.crystals >= COLOR_PACK_PRICE) { st.crystals -= COLOR_PACK_PRICE; grantPacks(1, 0, 'N:' + b.dataset.buyc, true); renderShop(); } }
   if (b.id === 'shopOpen') openPacks('shop');
   if (b.dataset.one) { const id = b.dataset.one, p = PRICE[CARDS[id].rarity]; if (st.crystals >= p) { st.crystals -= p; st.coll[id] = (st.coll[id] || 0) + 1; persist(); renderShop(); } }
   if (b.dataset.sell) { const id = b.dataset.sell; if (st.coll[id] - reserved(id) > 0) { st.coll[id]--; if (!st.coll[id]) delete st.coll[id]; st.crystals += SELL[CARDS[id].rarity]; persist(); renderShop(); } }
@@ -884,7 +909,8 @@ async function playChapter(ch) {
     const first = !save.story.done.includes(ch.id);
     if (first) save.story.done.push(ch.id);
     if (!save.beaten.includes(ch.foe)) save.beaten.push(ch.foe);
-    grantPacks(first ? (ch.reward === 'X' ? 2 : 1) : 1, first && ch.reward === 'X' ? 1 : 0);
+    if (first) { for (const k of STORY_PACKS(ch)) grantPacks(1, 0, k); if (ch.reward === 'X') grantPacks(1, 1); }
+    else { save.story.replayWins = (save.story.replayWins || 0) + 1; if (save.story.replayWins % REPLAY_EVERY === 0) grantPacks(1); }
     persist();
     await dialog(ch, ch.outro);
     await openPacks('story');
@@ -913,7 +939,7 @@ $('tourBody').onclick = async e => {
   const champ = +b.dataset.st === TOURNAMENT.length - 1;
   const win = await startGame({ mine, foe: presetDeck(s.colors), foeName: s.name, level: s.diff, rules: s.rules, mode: 'tour', deckName: (save.story.decks[save.story.active] || {}).name, bonus: champ ? 500 : 0, bonusLabel: 'Campione del torneo' });
   if (win == null) return show('tour');
-  if (win) { save.tour.stage++; save.tour.wins++; grantPacks(1, s.reward === 'X' ? 1 : 0); persist(); await openPacks('tour'); }
+  if (win) { const i = +b.dataset.st; save.tour.stage++; save.tour.wins++; grantPacks(1, 0, TOUR_PACK(i)); if (s.reward === 'X') grantPacks(1, 1); persist(); if (save.story.packs.length) await openPacks('tour'); else show('tour'); }
   else show('tour');
 };
 
@@ -1183,14 +1209,14 @@ $('draftBody').onclick = async e => {
   if (b.id === 'drGo') { if (d.deck.length >= DRAFT_MIN) { d.stage = 'play'; persist(); renderDraft(); } return; }
   if (b.id === 'drView') return viewDeck({ name: 'Mazzo del draft', colors: deckColors(d.deck), ids: d.deck });
   if (b.id === 'drQuit') { if (await confirmBox('Abbandonare il draft? Le carte restano nella collezione, gli incontri non giocati sono persi.', 'Abbandona')) { save.draft = null; persist(); renderDraft(); } return; }
-  if (b.id === 'drEnd') { const w = d.wins; save.draft = null; persist(); if (w === 3) { await openPacks('draft'); } renderDraft(); return; }
+  if (b.id === 'drEnd') { save.draft = null; persist(); if (save.story.packs.length) await openPacks('draft'); renderDraft(); return; }
   if (b.id === 'drPlay') {
     const o = d.opps[d.round];
     const win = await startGame({ mine: [...d.deck], foe: o.deck, foeName: o.name, level: 'normal', noReward: true, mode: 'draft', deckName: 'Mazzo del draft',
       onEnd: w => { const out = []; if (w) { earn(50); out.push('Vittoria nel draft: +50'); } return out; } });
     if (win == null) { show('draft'); return; }
     d.res[d.round] = win ? 1 : 0; if (win) d.wins++; d.round++;
-    if (d.round === 3 && d.wins === 3) { grantPacks(1, 0, 'S'); }
+    if (d.round === 3 && d.wins >= 2) grantPacks(1, 0, d.wins === 3 ? 'S' : 'N');
     persist(); show('draft');
   }
 };

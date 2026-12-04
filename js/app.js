@@ -43,7 +43,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.2';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '21.3';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -92,6 +92,7 @@ function show(id, opts = {}) {
   current = id; window.scrollTo(0, 0);
   const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
   if (init) init();
+  if (id !== 'game' && id !== 'pack' && (rewardQ.cr || rewardQ.packs.length)) setTimeout(function wait() { if (document.querySelector('#modal.on, .fxov')) return setTimeout(wait, 300); showRewards(); }, 120);
 }
 function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
 document.addEventListener('click', e => {
@@ -139,6 +140,10 @@ function gemsHTML(def, small) {
   const t = noSym ? `Colore ${colorsOf(def).map(c => COLORS[c].it).join(' / ')} (le magie non hanno simboli)` : Object.entries(def.symbols).map(([c, n]) => `${n} simbol${n === 1 ? 'o' : 'i'} ${COLORS[c].it}`).join(', ');
   return `<span class="gems${small ? ' sm' : ''}" title="${t}">${list.map(c => `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="#0008" stroke-width=".8">${GEM[c](...GEM_COL[c])}</g><circle cx="7" cy="6" r="1.4" fill="#fff" opacity=".9"/></svg>`).join('')}</span>`;
 }
+// simbolo lampo per le carte con effetto Flash (si possono usare durante le battaglie)
+const isFlashDef = d => (d.effects || []).some(e => e.trigger === 'flash');
+const FLASH_SVG = '<svg viewBox="0 0 24 24"><path d="M14 2L4 14h7l-2 8 11-13h-7z" fill="currentColor"/></svg>';
+const flashMark = (d, small) => isFlashDef(d) ? `<span class="flashmk${small ? ' sm' : ''}" title="Flash: si può usare durante le battaglie">${FLASH_SVG}</span>` : '';
 function fullCard(def, o = {}) {
   const col = COLORS[def.color].hex, cols = colorsOf(def), col2 = cols[1] ? COLORS[cols[1]].hex : col;
   const red = Object.entries(def.reduction || {}).map(([k, n]) => `${n}×${COLORS[k].it}`).join(' ');
@@ -147,7 +152,7 @@ function fullCard(def, o = {}) {
   const full = def.rarity === 'X' || def.rarity === 'K';
   return `<div class="fc r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${full ? 'full' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
     ${full ? `<div class="art fa"><div class="fabg">${cardArt(def)}</div><div class="fafg">${cardArt(def)}</div></div>` : ''}
-    <div class="top"><div class="cost">${def.cost}</div><div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
+    <div class="top"><div class="cost">${def.cost}</div>${flashMark(def)}<div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
     ${full ? '<div class="faspace"></div>' : `<div class="art">${cardArt(def)}</div>`}
     <div class="ty"><span>${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}">${def.rarity === 'K' ? '★ Chiave' : def.rarity}</span></div>${def.owner ? `<div class="ty"><span>Carta chiave di ${esc(CHARS[def.owner].name)}</span></div>` : ''}
     <div class="ty"><span>${cols.map(c => COLORS[c].it).join(' / ')}</span><span>${red ? '↓ ' + red : ''}</span></div>
@@ -244,7 +249,30 @@ function showPreview(target) {
 // ================= HOME =================
 function renderHome() {
   SPEED = save.speed || 1; $('speed').value = String(SPEED); initSortSelects();
+  const st = save.story, done = st.done || [], next = CHAPTERS.find(c => !done.includes(c.id));
+  // barra delle risorse
+  $('resCr').querySelector('b').textContent = (st.crystals || 0).toLocaleString('it-IT');
+  $('resPk').querySelector('b').textContent = st.packs.length; $('resPk').classList.toggle('hot', st.packs.length > 0); $('resPk').disabled = !st.packs.length;
+  $('resCol').querySelector('b').textContent = `${Object.keys(st.coll).filter(id => st.coll[id] > 0).length}/${Object.keys(CARDS).length}`;
+  // riquadro della storia
+  const keyOf = owner => Object.values(CARDS).find(d => d.rarity === 'K' && d.owner === owner);
+  const art = keyOf(next ? next.foe : 'orrath') || keyOf('leo');
+  $('storyArt').innerHTML = art ? cardArt(art) : '';
+  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 10 capitoli con dialoghi.'; $('storyBtn').textContent = 'Inizia la storia'; }
+  else if (next) { $('storyKicker').textContent = `Storia · Capitolo ${next.id} di ${CHAPTERS.length}`; $('storyTitle').textContent = next.title; $('storySub').textContent = `${next.place} · contro ${CHARS[next.foe] ? CHARS[next.foe].name : ''} · ${DIFF_IT[next.diff]}`; $('storyBtn').textContent = 'Continua'; }
+  else { $('storyKicker').textContent = 'Storia completata'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Hai finito tutti i capitoli: rigiocali o sfida il Torneo.'; $('storyBtn').textContent = 'Apri'; }
+  $('storyBar').style.width = Math.round(100 * done.length / CHAPTERS.length) + '%';
+  // stato delle modalità
+  const t = (id, txt, hot) => { const el = $(id); if (!el) return; el.textContent = txt; el.closest('.mtile').classList.toggle('hot', !!hot); };
+  t('tDaily', save.dailyDone === today() ? 'Premio di oggi già vinto' : 'Premio disponibile: 150 ◆ e una Bustina', save.dailyDone !== today() && st.started);
+  t('tDraft', save.draft ? `Draft in corso: ${save.draft.stage === 'build' ? 'costruisci il mazzo' : `incontro ${Math.min(3, save.draft.round + 1)} di 3`}` : save.draftFree !== today() ? 'Il draft di oggi è gratis' : `Prossimo draft: ${DRAFT_COST} ◆`, !!save.draft || (save.draftFree !== today() && st.started));
+  t('tPuz', `Risolti ${(save.puz || []).length} su ${PUZZLES.length}`);
+  t('tTour', st.started ? `Tappa ${Math.min(save.tour.stage + 1, TOURNAMENT.length)} di ${TOURNAMENT.length}` : 'Dopo aver iniziato la storia');
+  t('tCup', save.cup ? 'Coppa in corso: riprendila' : `Coppe vinte: ${(save.cupHist || []).filter(h => h.res === 'Campione').length}`, !!save.cup);
+  t('tDecks', `${st.decks.length} della storia · ${save.free.decks.length} liberi`);
+  t('tShop', st.packs.length ? `${st.packs.length} pacchetti da aprire` : 'Bustine e carte singole', st.packs.length > 0);
 }
+$('resPk').onclick = () => { if (save.story.packs.length) openPacks('home'); };
 
 // ================= COLLEZIONE / FILTRI =================
 const ABIL = [
@@ -370,7 +398,7 @@ function deckListHTML(ids) {
   const cnt = {}; ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
   const order = Object.keys(cnt).sort((x, y) => CARDS[x].cost - CARDS[y].cost || x.localeCompare(y));
   const by = t => order.filter(id => CARDS[id].type === t);
-  return ['spirit', 'brave', 'magic', 'nexus'].filter(t => by(t).length).map(t => `<h3 class="dkh">${TYPE_IT[t]} (${by(t).reduce((s, id) => s + cnt[id], 0)})</h3><div class="dkgrid">${by(t).map(id => `<div class="dli" data-cid="${id}" style="--c:${COLORS[CARDS[id].color].hex}"><div class="dla">${cardArt(CARDS[id])}</div><div class="dln"><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span> ${esc(CARDS[id].name)} ${gemsHTML(CARDS[id], true)}</div><b>×${cnt[id]}</b></div>`).join('')}</div>`).join('');
+  return ['spirit', 'brave', 'magic', 'nexus'].filter(t => by(t).length).map(t => `<h3 class="dkh">${TYPE_IT[t]} (${by(t).reduce((s, id) => s + cnt[id], 0)})</h3><div class="dkgrid">${by(t).map(id => `<div class="dli" data-cid="${id}" style="--c:${COLORS[CARDS[id].color].hex}"><div class="dla">${cardArt(CARDS[id])}</div><div class="dln"><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span>${flashMark(CARDS[id], true)} ${esc(CARDS[id].name)} ${gemsHTML(CARDS[id], true)}</div><b>×${cnt[id]}</b></div>`).join('')}</div>`).join('');
 }
 function viewDeck(d, opts = {}) {
   const ids = typeof d.ids === 'function' ? d.ids() : d.ids;
@@ -523,7 +551,7 @@ function drawEditor() {
     return fullCard(CARDS[id], { count: ED.tab === 'story' ? `${cnt[id] || 0}/${max}` : (cnt[id] || 0), attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(CARDS[id].name)}"` }).replace('class="cnt ', 'class="cnt ');
   }).join('') || '<p class="mute">Nessuna carta.</p>';
   const groups = Object.keys(cnt).sort((a, b) => CARDS[a].cost - CARDS[b].cost || a.localeCompare(b));
-  $('edList').innerHTML = groups.map(id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span><span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`).join('');
+  $('edList').innerHTML = groups.map(id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span>${flashMark(CARDS[id], true)}<span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`).join('');
   const curve = Array(8).fill(0); ED.ids.forEach(id => curve[Math.min(7, CARDS[id].cost)]++);
   const mx = Math.max(1, ...curve);
   $('edCurve').innerHTML = curve.map((n, c) => `<div style="height:${n / mx * 100}%" title="${n} carte di costo ${c}${c === 7 ? '+' : ''}"><span>${c}${c === 7 ? '+' : ''}</span></div>`).join('');
@@ -625,11 +653,42 @@ function checkGoals() {
   for (const [id, name, , r, f] of GOALS) if (!save.stats.goals.includes(id) && f(save.stats)) { save.stats.goals.push(id); earn(r); out.push(`Obiettivo «${name}»: +${r}`); }
   return out;
 }
-function earn(n) { if (!save.story.started || !n) return 0; save.story.crystals = (save.story.crystals || 0) + n; persist(); return n; }
+// premi in attesa di essere mostrati nella schermata premio (cristalli guadagnati e pacchetti ricevuti)
+let rewardQ = { cr: 0, packs: [] }, rewardBusy = false;
+function earn(n) { if (!save.story.started || !n) return 0; save.story.crystals = (save.story.crystals || 0) + n; rewardQ.cr += n; persist(); return n; }
 // copie necessarie ai mazzi della storia (non si possono vendere)
 function reserved(id) { return Math.max(0, ...save.story.decks.map(d => d.ids.filter(x => x === id).length)); }
-function grantPacks(n, x = 0, kind = 'N') { for (let i = 0; i < n; i++) save.story.packs.push(i < x ? 'X' : kind); persist(); }
+function grantPacks(n, x = 0, kind = 'N', quiet = false) { for (let i = 0; i < n; i++) { const k = i < x ? 'X' : kind; save.story.packs.push(k); if (!quiet) rewardQ.packs.push(k); } persist(); }
+const PACK_LOOK = { N: ['#3a7bff', 'Bustina'], S: ['#c8d4e6', 'Pacchetto Argento'], G: ['#f5c84a', 'Pacchetto Oro'], L: ['#c47bff', 'Pacchetto Leggendario'], X: ['#ff7af0', 'Bustina speciale'] };
+// schermata premio: cristalli che si contano e pacchetti che cadono, poi i cristalli volano verso il contatore; un tocco salta
+async function showRewards() {
+  if (rewardBusy || (!rewardQ.cr && !rewardQ.packs.length)) return;
+  rewardBusy = true;
+  const q = rewardQ; rewardQ = { cr: 0, packs: [] };
+  const packs = q.packs.map((k, i) => { const [c, n] = PACK_LOOK[k] || PACK_LOOK.N; const nm = k === 'N' ? 'Bustina' : (PACKS[k] || {}).name || n;
+    return `<div class="rwpack" style="--pc:${c};--d:${300 + i * 180}ms"><div class="rwp"><span>✦</span></div><small>${esc(nm)}</small></div>`; }).join('');
+  const html = `<div class="rwglow"></div><div class="rwbox"><div class="rwtitle">Premi ottenuti!</div>
+    ${q.cr ? `<div class="rwcr"><span class="rwgem">◆</span><b id="rwNum">0</b><small>cristalli</small></div>` : ''}
+    ${packs ? `<div class="rwpacks">${packs}</div>${q.packs.length > 1 ? `<div class="mute" style="font-size:13px;margin-top:4px">${q.packs.length} pacchetti da aprire</div>` : ''}` : ''}</div>`;
+  const dur = 1900 + q.packs.length * 180;
+  const p = fxOverlay('rwov', html, dur);
+  if (q.cr) { const el = document.getElementById('rwNum'), t0 = performance.now(), D = ms(900);
+    const step = t => { const k = Math.min(1, (t - t0) / D); if (el && el.isConnected) { el.textContent = Math.round(q.cr * (1 - Math.pow(1 - k, 3))).toLocaleString('it-IT'); if (k < 1) requestAnimationFrame(step); } }; requestAnimationFrame(step); }
+  await p;
+  // cristalli che volano verso il contatore visibile (menu o negozio)
+  const tgt = [...document.querySelectorAll('#resCr, #shopGems')].find(e => e.offsetParent);
+  if (q.cr && tgt) {
+    const r = tgt.getBoundingClientRect(), n = Math.min(12, 4 + Math.round(q.cr / 50));
+    for (let i = 0; i < n; i++) { const g = document.createElement('div'); g.className = 'rwfly'; g.textContent = '◆';
+      g.style.left = innerWidth / 2 + (Math.random() - .5) * 120 + 'px'; g.style.top = innerHeight / 2 + (Math.random() - .5) * 80 + 'px'; document.body.appendChild(g);
+      setTimeout(() => { g.style.transform = `translate(${r.left + r.width / 2 - parseFloat(g.style.left)}px,${r.top + r.height / 2 - parseFloat(g.style.top)}px) scale(.6)`; g.style.opacity = '.2'; }, 30 + i * 45);
+      setTimeout(() => g.remove(), ms(700) + i * 45 + 100); }
+    setTimeout(() => { tgt.classList.remove('bump'); void tgt.offsetWidth; tgt.classList.add('bump'); }, ms(650));
+  }
+  rewardBusy = false;
+}
 async function openPacks(back) {
+  await showRewards();
   while (save.story.packs.length) {
     const kind = save.story.packs.shift();
     const ids = rollPack(kind);
@@ -639,7 +698,8 @@ async function openPacks(back) {
       show('pack');
       $('packTitle').textContent = (kind === 'X' ? 'Bustina speciale: X-Rara garantita' : (PACKS[kind] || PACKS.N).name) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '');
       $('packRow').innerHTML = ids.map((id, i) => `<div class="flip" tabindex="0" role="button" aria-label="Scopri la carta ${i + 1}"><div class="bk">✦</div><div class="fr">${fullCard(CARDS[id], { count: save.story.coll[id] })}</div></div>`).join('');
-      $('packRow').querySelectorAll('.flip').forEach(f => { f.onclick = () => f.classList.add('open'); f.onkeydown = e => { if (e.key === 'Enter') f.classList.add('open'); }; });
+      // prima tocco: scopre la carta; tocco su una carta già scoperta: la mostra ingrandita (testo completo)
+      $('packRow').querySelectorAll('.flip').forEach((f, i) => { f.onclick = () => { if (f.classList.contains('open')) zoom(CARDS[ids[i]]); else f.classList.add('open'); }; f.onkeydown = e => { if (e.key === 'Enter') f.click(); }; });
       $('packDone').textContent = save.story.packs.length ? `Apri la prossima (${save.story.packs.length})` : 'Continua';
       $('packDone').onclick = async () => {
         const closed = [...$('packRow').querySelectorAll('.flip:not(.open)')];
@@ -666,7 +726,7 @@ function renderShop(tab) {
     $('shopBody').innerHTML = `<p class="mute">Garanzia: X-Rara sicura entro <b>${PITY - (st.pity || 0)}</b> bustin${PITY - (st.pity || 0) === 1 ? 'a' : 'e'} (si azzera quando ne trovi una).</p><div class="list">${Object.entries(PACKS).map(([k, p]) => `<div class="item pack${k}"><div><h3>${p.name}</h3><span class="mute" style="font-size:14px">${p.desc}${keys.length ? '' : ' (le carte chiave escono dopo aver sbloccato un personaggio)'}</span></div>
       <div class="row"><button data-buy="${k}" ${st.crystals >= p.price ? '' : 'disabled'}>Compra · ◆ ${p.price}</button></div></div>`).join('')}
       ${st.packs.length ? `<div class="item"><span>Pacchetti da aprire: ${st.packs.length}</span><button class="main" id="shopOpen">Apri (${st.packs.length})</button></div>` : ''}
-      <div class="item"><div><h3>Prezzi delle carte singole</h3><span class="mute" style="font-size:14px">Comune ◆ ${PRICE.C} · Rara ◆ ${PRICE.R} · X-Rara ◆ ${PRICE.X} · Chiave ◆ ${PRICE.K}. Vendita: un quinto del prezzo.</span></div></div>
+      <div class="item"><div><h3>Prezzi delle carte singole</h3><span class="mute" style="font-size:14px">Comune ◆ ${PRICE.C} · Rara ◆ ${PRICE.R} · X-Rara ◆ ${PRICE.X} · Chiave ◆ ${PRICE.K}. Vendita: Comune ◆ ${SELL.C} · Rara ◆ ${SELL.R} · X-Rara ◆ ${SELL.X} · Chiave ◆ ${SELL.K}.</span></div></div>
       <div class="item"><div><h3>Carte chiave sbloccate: ${keys.length}/20</h3><span class="mute" style="font-size:14px">Si sbloccano battendo i personaggi della storia; quelle di Leo sono disponibili da subito.</span></div></div></div>`;
     return;
   }
@@ -689,7 +749,7 @@ $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (b && b.
 $('shopBody').onclick = async e => {
   const b = e.target.closest('button'); const st = save.story;
   if (!b) { const c = e.target.closest('[data-cid]'); if (c) zoom(CARDS[c.dataset.cid]); return; }
-  if (b.dataset.buy) { const p = PACKS[b.dataset.buy]; if (st.crystals >= p.price) { st.crystals -= p.price; grantPacks(1, 0, b.dataset.buy); renderShop(); } }
+  if (b.dataset.buy) { const p = PACKS[b.dataset.buy]; if (st.crystals >= p.price) { st.crystals -= p.price; grantPacks(1, 0, b.dataset.buy, true); renderShop(); } }
   if (b.id === 'shopOpen') openPacks('shop');
   if (b.dataset.one) { const id = b.dataset.one, p = PRICE[CARDS[id].rarity]; if (st.crystals >= p) { st.crystals -= p; st.coll[id] = (st.coll[id] || 0) + 1; persist(); renderShop(); } }
   if (b.dataset.sell) { const id = b.dataset.sell; if (st.coll[id] - reserved(id) > 0) { st.coll[id]--; if (!st.coll[id]) delete st.coll[id]; st.crystals += SELL[CARDS[id].rarity]; persist(); renderShop(); } }
@@ -1599,7 +1659,7 @@ function miniCard(c, pid, mode) {
 }
 function miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode) {
   return `<div class="mc r${d.rarity} ${cols[1] ? 'bi' : ''} ${mode === 'hand' ? 'hand' : ''} ${c.exhausted && mode !== 'hand' ? 'ex' : ''} ${ok ? 'ok' : ''} ${d.rarity === 'X' ? 'X' : ''} ${an.cls}" style="--c:${col};--c2:${col2};${an.style}" data-uid="${c.uid}" data-cid="${d.id}" ${mode === 'pick' ? 'tabindex="0" role="button"' : ''}>
-    <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div><div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
+    <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div>${flashMark(d, true)}<div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
     <div class="art">${cardArt(d)}</div>${body}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 const pile = (n, cls, soul) => { const shown = Math.min(n, 14); let h = soul ? '<i class="core soul"></i>' : ''; h += `<i class="core ${cls}"></i>`.repeat(Math.max(0, shown - (soul ? 1 : 0))); if (n > shown) h += `<span class="more">+${n - shown}</span>`; return h; };
@@ -1781,5 +1841,5 @@ function startGame(cfg) {
 // avvio
 show('home');
 // esposto per i test automatici
-window.__arena = { get G() { return G; }, get save() { return save; }, chooseUI: (...a) => chooseUI(...a), revealRare: (...a) => revealRare(...a), CARDS, castNotice: (...a) => castNotice(...a) };
+window.__arena = { get G() { return G; }, get save() { return save; }, chooseUI: (...a) => chooseUI(...a), revealRare: (...a) => revealRare(...a), CARDS, earn: n => earn(n), grantPacks: (...a) => grantPacks(...a), show: (...a) => show(...a), castNotice: (...a) => castNotice(...a) };
 }

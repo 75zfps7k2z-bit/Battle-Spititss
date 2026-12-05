@@ -1047,4 +1047,12 @@ function starterDeck(color) {
   return buildFrom(commons, { skip: 0 });
 }
 
+// carte ibride (due colori): una gemma per colore. Con 2+ simboli si dividono tra i due colori;
+// con 1 simbolo la gemma è divisa a metà e conta per entrambi i colori nelle riduzioni (le vite tolte non cambiano)
+for (const d of Object.values(CARDS)) {
+  if (!d.colors || d.colors.length < 2 || !d.symbols || d.type === 'magic') continue;
+  const [c1, c2] = d.colors, n = Object.values(d.symbols).reduce((a, b) => a + b, 0);
+  if (n >= 2) d.symbols = { [c1]: Math.ceil(n / 2), [c2]: Math.floor(n / 2) };
+  else if (n === 1) d.hybridGem = [c1, c2];
+}
 if (typeof module !== 'undefined') module.exports = { mixedPlan, CARDS, COLOR_KEYS, cardsOfColor, buildFrom, presetDeck, mixedDeck, MT_TUNED, recommendedDeck, bestRecipe, DECK_WR, starterDeck, themeDeck, THEMES, rivalDeckOf, CARD_RATING, COMPETITIVE, competitiveDeck, bestDeck };

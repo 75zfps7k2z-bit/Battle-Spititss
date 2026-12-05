@@ -15,7 +15,7 @@
 <title>Arena degli Spiriti</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=23.0">
+<link rel="stylesheet" href="css/style.css?v=23.1">
 </head>
 <body>
 <!-- HOME -->
@@ -59,7 +59,8 @@
     <button class="mtile" data-go="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><div><b>Statistiche</b><span>Come stai andando</span></div></button>
   </div>
   <div class="row homeopts"><span class="pill" id="saveState">Salvataggio: su questo dispositivo</span>
-    <label class="row mute" style="font-size:14px">Animazioni <select id="speed"><option value="1">Normali</option><option value="1.8">Veloci</option></select></label></div>
+    <label class="row mute" style="font-size:14px">Animazioni <select id="speed"><option value="1">Normali</option><option value="1.8">Veloci</option></select></label>
+    <label class="row mute" style="font-size:14px">Frecce delle azioni <select id="actfx"><option value="1">Normali</option><option value="1.7">Lente</option><option value="0">Spente</option></select></label></div>
   <details class="rules">
     <summary>Regole in breve</summary>
     <p>Si parte con 8 vite, 4 core in Riserva (uno è il Soul Core, azzurro) e 4 carte; chi inizia pesca 1 carta in più. Prima di cominciare puoi cambiare la mano iniziale una volta. Ogni turno: un core in più, pesca, i core spesi tornano dal Cimitero dei core alla Riserva e le carte si ripristinano. Poi fase principale e fase d'attacco.</p>
@@ -159,7 +160,7 @@
 <section class="screen" id="editor">
   <div class="bar"><h2 id="edTitle">Modifica mazzo</h2><div class="row"><button id="edCancel" class="ghost">Annulla</button><button id="edSave" class="main">Salva mazzo</button></div></div>
   <div class="ed">
-    <div><div class="filters" id="edF"></div><p class="tip-touch">Tocca una carta per aggiungerla al mazzo · tienila premuta per vederne le specifiche</p><div class="pool" id="edPool"></div></div>
+    <div><div class="filters" id="edF"></div><div class="edtabs" id="edTabs"></div><p class="tip-touch">Tocca una carta o «+» per aggiungerla, «−» per toglierla · tienila premuta per vederne le specifiche</p><div class="pool" id="edPool"></div></div>
     <aside class="deckbox"><label class="f">Nome<input id="edName" maxlength="40"></label><div id="edInfo"></div><div class="curve" id="edCurve"></div><ul class="dl" id="edList"></ul></aside>
   </div>
 </section>
@@ -180,18 +181,18 @@
   <div class="zones" id="z0w"></div>
   <div class="fld" id="f0" data-empty="Il tuo campo è vuoto: evoca uno spirito dalla mano"></div>
   <div class="xz" id="x0"></div>
-  <div class="handw"><div class="row" style="justify-content:space-between"><b class="who2">La tua mano</b><button class="ghost" id="quit" style="min-height:32px">Abbandona</button></div><div id="hand"></div></div>
+  <div class="handw"><div class="row" style="justify-content:space-between"><b class="who2">La tua mano</b><span class="row" style="gap:6px"><button class="ghost" id="actBtn" style="min-height:32px" title="Velocità delle frecce delle azioni">Azioni: normali</button><button class="ghost" id="quit" style="min-height:32px">Abbandona</button></span></div><div id="hand"></div></div>
   <aside class="side"><div id="preview"><p class="mute"><span class="hv">Passa sopra una carta per vederla per intero</span><span class="tc">Tocca una carta per vedere tutte le sue specifiche</span></p></div><div id="log" aria-live="polite"></div></aside>
 </section>
 
 <div id="fx" aria-hidden="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
-<script src="js/engine.js?v=23.0"></script>
-<script src="js/cards.js?v=23.0"></script>
-<script src="js/art.js?v=23.0"></script>
-<script src="js/story.js?v=23.0"></script>
-<script src="js/app.js?v=23.0"></script>
+<script src="js/engine.js?v=23.1"></script>
+<script src="js/cards.js?v=23.1"></script>
+<script src="js/art.js?v=23.1"></script>
+<script src="js/story.js?v=23.1"></script>
+<script src="js/app.js?v=23.1"></script>
 <script>
 // app installabile: funziona offline, avvisa quando c'è una versione nuova
 if ('serviceWorker' in navigator) {

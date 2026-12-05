@@ -695,3 +695,46 @@ li .flashmk.sm,.dln .flashmk.sm{margin:0 4px 0 2px;vertical-align:middle}
 .item.tower.boss{border-color:#ff6b5a88;box-shadow:0 0 16px #ff6b5a33}
 
 .acth{margin:16px 0 6px;font:700 15px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+
+/* v23.1: colonna destra sempre visibile e scorrevole, carta in anteprima intera */
+@media(min-width:1000px){
+  #game.on .side{position:sticky;top:8px;align-self:start;height:auto;min-height:0;max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #game.on #preview{min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+  #game.on #preview .fc{width:min(230px,calc((100dvh - 120px) * .56));flex:none}
+  #game.on #preview .pinfo{align-self:stretch}
+  #game.on #log{flex:none;height:150px;min-height:150px}
+}
+
+/* v23.1 draft a turni */
+.drhead{display:grid;gap:6px;margin-bottom:12px}
+.drbar{height:6px;border-radius:4px;background:#ffffff14;overflow:hidden}.drbar i{display:block;height:100%;background:var(--gold)}
+.drhead .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 3px 0 6px;vertical-align:-1px}
+.droffer{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-bottom:14px}
+.droffer .drc{width:220px}.droffer .drc .fc{width:100%}
+
+/* v23.1 frecce delle azioni */
+.actsvg{position:fixed;inset:0;overflow:visible;pointer-events:none}
+.actsvg .actp{fill:none;stroke:var(--ac);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 6px var(--ac))}
+.actsvg .ahp{fill:var(--ac)}
+.k-destroy{--ac:#ff4b3a}.k-shoot{--ac:#b06bff}.k-exhaust{--ac:#7fb2ff}.k-bounce{--ac:#4fd6c9}.k-boost{--ac:#4fd66a}.k-weaken{--ac:#ff8a3a}.k-refresh{--ac:#ffd24a}.k-attack{--ac:#ff5a3d}.k-block{--ac:#8fd0ff}.k-life{--ac:#ff3b5c}
+.acttag{position:fixed;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;animation:acttag both ease-out;z-index:2}
+.acttag i{font-style:normal;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,#0d1230 55%,transparent 56%);border:3px solid var(--ac);color:var(--ac);font-size:24px;box-shadow:0 0 18px var(--ac)}
+.acttag b{background:#0b0f26ee;border:1px solid var(--ac);color:#fff;border-radius:8px;padding:2px 8px;font:700 14px "Chakra Petch",sans-serif;white-space:nowrap;text-shadow:0 0 6px var(--ac)}
+@keyframes acttag{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}35%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-62%)}100%{opacity:0;transform:translate(-50%,-75%)}}
+
+/* v23.1 editor: tipi ben distinti e pulsanti − / + */
+.ty-spirit{--ty:#e8b828}.ty-magic{--ty:#b06bff}.ty-brave{--ty:#ff7a3a}.ty-nexus{--ty:#3ac8b8}.ty-all{--ty:#cfd8ff}
+.edtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.edtab{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ty) 55%,transparent);color:var(--ink);background:#0b0f26}
+.edtab span{color:var(--mute);font-size:12px;margin-left:4px}.edtab em{font-style:normal;margin-left:6px;background:var(--ty);color:#111;border-radius:999px;padding:0 6px;font-size:12px;font-weight:700}
+.edtab.on{background:color-mix(in srgb,var(--ty) 28%,#0b0f26);border-color:var(--ty);box-shadow:0 0 0 1px var(--ty) inset}
+.edc{display:flex;flex-direction:column;align-items:center;gap:4px;width:150px;justify-self:center;border-radius:12px;padding:0 0 4px;outline:2px solid color-mix(in srgb,var(--ty) 40%,transparent);outline-offset:2px}
+.edc.in{outline-color:var(--ok)}
+.edc .tyrib{align-self:stretch;text-align:center;font:700 11px "Chakra Petch",sans-serif;letter-spacing:.12em;text-transform:uppercase;background:var(--ty);color:#141414;border-radius:8px 8px 3px 3px;padding:2px 0}
+.edq{display:flex;align-items:center;gap:6px}
+.edq button{min-height:30px;width:38px;padding:0;font-size:18px;font-weight:700;border-radius:8px}
+.edq b{min-width:42px;text-align:center;font-size:15px}.edq b small{color:var(--mute);font-weight:400;font-size:12px}
+.edc.in .edq b{color:var(--ok)}
+.dl li.dlh{border-bottom:2px solid var(--ty);margin-top:8px;padding:2px 0;font:700 13px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ty)}
+.dl li.dlh b{flex:1}
+.droffer .drc.pick{opacity:.92}.droffer .drc.pick.in{opacity:1}

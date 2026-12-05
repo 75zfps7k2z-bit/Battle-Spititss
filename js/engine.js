@@ -100,7 +100,7 @@ function effectText(e) {
 function cardTexts(def) {
   const out = (def.kw || []).map(kwText);
   const sym = Object.values(def.symbols || {}).reduce((a, b) => a + b, 0);
-  if (sym >= 2 && def.type === 'spirit') out.push(`[Doppio simbolo] Se non è bloccato toglie 2 vite; riduce di 2 il costo delle carte del suo colore.`);
+  if (sym >= 2 && def.type === 'spirit') out.push(Object.keys(def.symbols).length > 1 ? `[Doppio simbolo] Se non è bloccato toglie 2 vite; un simbolo ${Object.keys(def.symbols).map(c => COLORS[c].it).join(' e uno ')}.` : `[Doppio simbolo] Se non è bloccato toglie 2 vite; riduce di 2 il costo delle carte del suo colore.`);
   if (def.discount) out.push(discountText(def.discount));
   if (def.aura && def.aura.family) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Famiglia: ${def.aura.family}] Gli altri tuoi ${def.aura.family}: +${fmtBP(def.aura.bp)} BP.`);
   else if (def.aura) out.push(`${def.aura.level ? `[LV${def.aura.level}] ` : ''}[Bonus ${COLORS[def.aura.color].it}] I tuoi spiriti ${COLOR_PL[def.aura.color]}: +${fmtBP(def.aura.bp)} BP.`);
@@ -223,6 +223,7 @@ class Game {
     for (const c of this.P(pid).field) {
       const all = [c.def.symbols || {}, c.brave ? (c.brave.def.symbols || {}) : {}];
       for (const sy of all) for (const k in sy) s[k] = (s[k] || 0) + sy[k];
+      for (const d of [c.def, c.brave && c.brave.def]) if (d && d.hybridGem) { const k = d.hybridGem.find(k => !(d.symbols || {})[k]); if (k) s[k] = (s[k] || 0) + 1; }
     }
     return s;
   }
@@ -459,7 +460,7 @@ class Game {
       if (this.hasKw(att, 'double')) this.log(`Doppio colpo di «${att.def.name}»!`);
       if (op.barrier > 0) { op.barrier--; dmg = 0; this.log(`La barriera di ${op.name} ferma l'attacco!`); this.fx({ k: 'barrier', pid: o }); }
       const lost = Math.min(dmg, op.life);
-      if (lost) this.fx({ k: 'lifeLoss', pid: o, n: lost });
+      if (lost) this.fx({ k: 'lifeLoss', pid: o, n: lost, src: att.uid });
       if (lost) {
         this.fx({ k: 'cores', pid: o, from: 'life', to: 'reserve', n: lost, hit: true });
         op.life -= lost; op.reserve += lost;
@@ -494,12 +495,12 @@ class Game {
         case 'destroy': {
           const opts = this.targetable(this.spirits(o), src).filter(c => a.maxBP != null ? this.bp(c) <= a.maxBP : c.def.cost <= a.maxCost);
           const t = await this.pick(pid, actionText(a), opts);
-          if (t) { this.log(`Effetto di «${src.def.name}»: distrugge «${t.def.name}».`); this.destroy(o, t); }
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'destroy', txt: 'Distrutto' }); this.log(`Effetto di «${src.def.name}»: distrugge «${t.def.name}».`); this.destroy(o, t); }
           break;
         }
         case 'coreShoot': {
           const t = await this.pick(pid, actionText(a), this.targetable(this.spirits(o), src).filter(c => c.cores > 0));
-          if (t) { const n = this.takeFrom(op, t, a.n);
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'shoot', txt: `−${Math.min(a.n, t.cores)}◆` }); const n = this.takeFrom(op, t, a.n);
             if (a.toMe && n) { op.reserve -= n; p.reserve += n; this.fx({ k: 'cores', pid, from: 'void', to: 'reserve', n }); }
             this.log(`Effetto di «${src.def.name}»: toglie ${n} core da «${t.def.name}»${a.toMe ? ' e li prende per sé' : ''}.`); }
           break;
@@ -507,18 +508,18 @@ class Game {
         case 'exhaust':
           for (let k = 0; k < a.n; k++) {
             const t = await this.pick(pid, actionText(a), this.targetable(this.spirits(o), src).filter(c => !c.exhausted));
-            if (t) { t.exhausted = true; this.log(`Effetto di «${src.def.name}»: esaurisce «${t.def.name}».`); }
+            if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'exhaust', txt: 'Esaurito' }); t.exhausted = true; this.log(`Effetto di «${src.def.name}»: esaurisce «${t.def.name}».`); }
           }
           break;
         case 'bounce': {
           const t = await this.pick(pid, actionText(a), this.targetable(this.spirits(o), src).filter(c => c.def.cost <= a.maxCost));
-          if (t) { this.leaveField(o, t); op.hand.push(t); this.log(`Effetto di «${src.def.name}»: «${t.def.name}» torna in mano.`); }
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'bounce', txt: 'In mano' }); this.leaveField(o, t); op.hand.push(t); this.log(`Effetto di «${src.def.name}»: «${t.def.name}» torna in mano.`); }
           break;
         }
         case 'boost': {
-          if (a.target === 'all') { for (const t of this.spirits(pid)) t.boost += a.bp; this.log(`I tuoi spiriti ricevono +${fmtBP(a.bp)} BP.`); break; }
+          if (a.target === 'all') { for (const t of this.spirits(pid)) { this.fx({ k: 'hit', pid, src: src.uid, tpid: pid, tgt: t.uid, kind: 'boost', txt: `+${fmtBP(a.bp)}`, group: true }); t.boost += a.bp; } this.log(`I tuoi spiriti ricevono +${fmtBP(a.bp)} BP.`); break; }
           const t = a.target === 'self' ? src : a.target === 'ally' ? this.ally : await this.pick(pid, actionText(a), this.spirits(pid));
-          if (t && p.field.includes(t)) { t.boost += a.bp; this.log(`«${t.def.name}» riceve +${fmtBP(a.bp)} BP.`); }
+          if (t && p.field.includes(t)) { this.fx({ k: 'hit', pid, src: src.uid, tpid: pid, tgt: t.uid, kind: 'boost', txt: `+${fmtBP(a.bp)}` }); t.boost += a.bp; this.log(`«${t.def.name}» riceve +${fmtBP(a.bp)} BP.`); }
           break;
         }
         case 'refresh': {
@@ -527,13 +528,13 @@ class Game {
           if (!p.field.includes(src)) break;
           if (src.refreshTurn !== this.turn) { src.refreshTurn = this.turn; src.refreshN = 0; }
           if (src.refreshN >= (a.max || REFRESH_MAX)) { this.log(`«${src.def.name}» si è già ripristinato in questo turno.`); break; }
-          src.refreshN++; src.exhausted = false; this.log(`«${src.def.name}» si ripristina.`); break;
+          src.refreshN++; if (src.exhausted) this.fx({ k: 'hit', pid, src: src.uid, tpid: pid, tgt: src.uid, kind: 'refresh', txt: 'Ripristinato' }); src.exhausted = false; this.log(`«${src.def.name}» si ripristina.`); break;
         }
         case 'heal': { const n = Math.min(a.n, (p.maxLife || this.rules.life) - p.life); if (n) this.fx({ k: 'cores', pid, from: 'void', to: 'life', n }); p.life += n; this.log(`${p.name} recupera ${n} vit${n === 1 ? 'a' : 'e'}.`); break; }
         case 'weaken': {
-          if (a.target === 'all') { for (const t of this.targetable(this.spirits(o), src)) t.boost -= a.bp; this.log(`Gli spiriti di ${op.name} ricevono −${fmtBP(a.bp)} BP.`); break; }
+          if (a.target === 'all') { for (const t of this.targetable(this.spirits(o), src)) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'weaken', txt: `−${fmtBP(a.bp)}`, group: true }); t.boost -= a.bp; } this.log(`Gli spiriti di ${op.name} ricevono −${fmtBP(a.bp)} BP.`); break; }
           const t = await this.pick(pid, actionText(a), this.targetable(this.spirits(o), src));
-          if (t) { t.boost -= a.bp; this.log(`«${t.def.name}» riceve −${fmtBP(a.bp)} BP.`); }
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'weaken', txt: `−${fmtBP(a.bp)}` }); t.boost -= a.bp; this.log(`«${t.def.name}» riceve −${fmtBP(a.bp)} BP.`); }
           break;
         }
         case 'grant': {
@@ -580,12 +581,12 @@ class Game {
         case 'barrier': p.barrier = (p.barrier || 0) + (a.n || 1); this.log(`${p.name} alza una barriera: ${a.n > 1 ? `i prossimi ${a.n} attacchi` : 'il prossimo attacco'} non gli tolgono vite.`); break;
         case 'smashNexus': {
           const t = this.targetable(op.field.filter(c => c.def.type === 'nexus'), src)[0];
-          if (t) { this.log(`Effetto di «${src.def.name}»: distrugge il Nexus «${t.def.name}».`); this.destroy(o, t); }
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'destroy', txt: 'Distrutto' }); this.log(`Effetto di «${src.def.name}»: distrugge il Nexus «${t.def.name}».`); this.destroy(o, t); }
           break;
         }
         case 'rally': {
           const t = await this.pick(pid, actionText(a), this.spirits(pid).filter(c => c.exhausted && (!a.maxCost || c.def.cost <= a.maxCost)));
-          if (t) { t.exhausted = false; this.log(`«${t.def.name}» si ripristina.`); }
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: pid, tgt: t.uid, kind: 'refresh', txt: 'Ripristinato' }); t.exhausted = false; this.log(`«${t.def.name}» si ripristina.`); }
           break;
         }
         case 'discard':
@@ -606,7 +607,7 @@ class Game {
         case 'destroyAll': {
           const list = this.targetable(this.spirits(o), src).filter(c => this.bp(c) <= a.maxBP);
           if (list.length) this.log(`Effetto di «${src.def.name}»: distrugge ${list.map(c => '«' + c.def.name + '»').join(', ')}.`);
-          for (const t of list) this.destroy(o, t);
+          for (const t of list) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'destroy', txt: 'Distrutto', group: true }); this.destroy(o, t); }
           break;
         }
         case 'mill': {

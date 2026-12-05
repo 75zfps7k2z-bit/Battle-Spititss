@@ -51,7 +51,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.0';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.1';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -107,6 +107,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, { tab: b.dataset.tab });
 });
 $('speed').onchange = () => { SPEED = +$('speed').value; save.speed = SPEED; persist(); };
+$('actfx').onchange = () => { save.actFx = +$('actfx').value; persist(); actBtnTxt(); };
+const ACT_LBL = { 1: 'Azioni: normali', 1.7: 'Azioni: lente', 0: 'Azioni: spente' };
+function actBtnTxt() { const b = $('actBtn'); if (b) b.textContent = ACT_LBL[actK()] || ACT_LBL[1]; }
+$('actBtn').onclick = () => { const k = actK(); save.actFx = k === 1 ? 1.7 : k === 1.7 ? 0 : 1; persist(); actBtnTxt(); $('actfx').value = String(save.actFx); };
 window.onArtReady = () => { if (current === 'game') scheduleRender(); else if (['coll', 'shop', 'editor'].includes(current)) { if (current === 'coll') drawColl(); else if (current === 'shop') renderShop(); else drawEditor(); } };
 
 
@@ -140,12 +144,15 @@ const GEM = {
   blue: (c, l) => `<path d="M10 1.5 Q17 10 15.5 13.5 A6 6 0 0 1 4.5 13.5 Q3 10 10 1.5Z" fill="${c}"/><ellipse cx="8" cy="12" rx="2.2" ry="3" fill="${l}" opacity=".7"/>`,
 };
 const GEM_COL = { red: ['#e0263c', '#ffb0b8'], purple: ['#8a3ae0', '#e0b8ff'], green: ['#1fa856', '#b8ffd2'], white: ['#f2f6ff', '#ffffff'], yellow: ['#f2b81e', '#fff3b0'], blue: ['#1e6ae0', '#b8dcff'] };
+let HG_N = 0;
 function gemsHTML(def, small) {
   const list = []; for (const [c, n] of Object.entries(def.symbols || {})) for (let i = 0; i < n; i++) list.push(c);
   // le magie non hanno simboli: mostrano comunque la gemma del loro colore, solo come segno
   const noSym = !list.length; if (noSym) list.push(...colorsOf(def));
   if (!list.length) return '';
   const t = noSym ? `Colore ${colorsOf(def).map(c => COLORS[c].it).join(' / ')} (le magie non hanno simboli)` : Object.entries(def.symbols).map(([c, n]) => `${n} simbol${n === 1 ? 'o' : 'i'} ${COLORS[c].it}`).join(', ');
+  if (def.hybridGem && !noSym) { const [c1, c2] = def.hybridGem, u = 'hg' + (++HG_N);
+    return `<span class="gems${small ? ' sm' : ''}" title="1 simbolo ${COLORS[c1].it}/${COLORS[c2].it}: conta per entrambi i colori nelle riduzioni"><svg viewBox="0 0 20 20" aria-hidden="true"><defs><clipPath id="${u}a"><rect x="0" y="0" width="10" height="20"/></clipPath><clipPath id="${u}b"><rect x="10" y="0" width="10" height="20"/></clipPath></defs><g stroke="#0008" stroke-width=".8"><g clip-path="url(#${u}a)">${GEM[c1](...GEM_COL[c1])}</g><g clip-path="url(#${u}b)">${GEM[c2](...GEM_COL[c2])}</g></g><path d="M10 1 V19" stroke="#0009" stroke-width="1"/><circle cx="7" cy="6" r="1.4" fill="#fff" opacity=".9"/></svg></span>`; }
   return `<span class="gems${small ? ' sm' : ''}" title="${t}">${list.map(c => `<svg viewBox="0 0 20 20" aria-hidden="true"><g stroke="#0008" stroke-width=".8">${GEM[c](...GEM_COL[c])}</g><circle cx="7" cy="6" r="1.4" fill="#fff" opacity=".9"/></svg>`).join('')}</span>`;
 }
 // simbolo lampo per le carte con effetto Flash (si possono usare durante le battaglie)
@@ -261,13 +268,15 @@ function showPreview(target) {
   const def = CARDS[el.dataset.cid]; if (!def) return;
   const inst = el.dataset.uid && G ? findCard(el.dataset.uid) : null;
   const onBrave = el.classList.contains('tuck') || el.classList.contains('brv');
+  { const sd = $('preview').closest('.side'); if (sd) sd.scrollTop = 0; }
   if (onBrave && inst && inst.brave) { $('preview').innerHTML = fullCard(inst.brave.def) + `<div class="pinfo"><p><b>Unito a «${esc(inst.def.name)}»</b></p>${braveInfo(inst)}${glossFor(inst.brave.def) ? `<div class="gloss">${glossFor(inst.brave.def)}</div>` : ''}</div>`; return; }
   $('preview').innerHTML = fullCard(def, { lv: inst ? G.level(inst) : 0 }) + `<div class="pinfo">${infoHTML(def, inst)}</div>`;
+  const sd = $('preview').closest('.side'); if (sd) sd.scrollTop = 0;
 }
 
 // ================= HOME =================
 function renderHome() {
-  SPEED = save.speed || 1; $('speed').value = String(SPEED); initSortSelects();
+  SPEED = save.speed || 1; $('speed').value = String(SPEED); $('actfx').value = String(actK()); actBtnTxt(); initSortSelects();
   const st = save.story, done = st.done || [], next = CHAPTERS.find(c => !done.includes(c.id));
   // barra delle risorse
   $('resCr').querySelector('b').textContent = (st.crystals || 0).toLocaleString('it-IT');
@@ -284,7 +293,7 @@ function renderHome() {
   // stato delle modalità
   const t = (id, txt, hot) => { const el = $(id); if (!el) return; el.textContent = txt; el.closest('.mtile').classList.toggle('hot', !!hot); };
   t('tDaily', save.dailyDone === today() ? 'Premio di oggi già vinto' : 'Premio disponibile: 150 ◆ e una Bustina', save.dailyDone !== today() && st.started);
-  t('tDraft', save.draft ? `Draft in corso: ${save.draft.stage === 'build' ? 'costruisci il mazzo' : `incontro ${Math.min(3, save.draft.round + 1)} di 3`}` : save.draftFree !== today() ? 'Il draft di oggi è gratis' : `Prossimo draft: ${DRAFT_COST} ◆`, !!save.draft || (save.draftFree !== today() && st.started));
+  t('tDraft', save.draft ? `Draft in corso: ${save.draft.stage === 'pick' ? `turno ${save.draft.turn + 1} di ${DRAFT_ROUNDS}` : save.draft.stage === 'build' ? 'costruisci il mazzo' : `incontro ${Math.min(3, save.draft.round + 1)} di 3`}` : save.draftFree !== today() ? 'Il draft di oggi è gratis' : `Prossimo draft: ${DRAFT_COST} ◆`, !!save.draft || (save.draftFree !== today() && st.started));
   t('tPuz', `Risolti ${(save.puz || []).length} su ${PUZZLES.length}`);
   t('tTour', st.started ? `Tappa ${Math.min(save.tour.stage + 1, TOURNAMENT.length)} di ${TOURNAMENT.length}` : 'Dopo aver iniziato la storia');
   t('tCup', save.cup ? 'Coppa in corso: riprendila' : `Coppe vinte: ${(save.cupHist || []).filter(h => h.res === 'Campione').length}`, !!save.cup);
@@ -601,14 +610,20 @@ function openEditor(tab, idx) {
 }
 function drawEditor() {
   const cnt = {}; ED.ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
-  let pool = applyFilter(ALL_IDS, edF);
-  if (ED.tab === 'story') pool = pool.filter(id => save.story.coll[id]);
+  let pool0 = applyFilter(ALL_IDS, edF);
+  if (ED.tab === 'story') pool0 = pool0.filter(id => save.story.coll[id]);
+  const ET = ED.type || 'all', TYS = ['spirit', 'magic', 'brave', 'nexus'];
+  const tyN = t => pool0.filter(id => CARDS[id].type === t).length, inN = t => ED.ids.filter(id => CARDS[id].type === t).length;
+  $('edTabs').innerHTML = [['all', 'Tutte', pool0.length, ED.ids.length], ...TYS.map(t => [t, TYPE_PL[t], tyN(t), inN(t)])].map(([k, l, n, m]) => `<button class="edtab ty-${k} ${ET === k ? 'on' : ''}" data-ty="${k}">${l} <span>${n}</span>${m ? `<em title="nel mazzo">${m}</em>` : ''}</button>`).join('');
+  const pool = ET === 'all' ? pool0 : pool0.filter(id => CARDS[id].type === ET);
   $('edPool').innerHTML = pool.map(id => {
-    const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3;
-    return fullCard(CARDS[id], { count: ED.tab === 'story' ? `${cnt[id] || 0}/${max}` : (cnt[id] || 0), attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(CARDS[id].name)}"` }).replace('class="cnt ', 'class="cnt ');
+    const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3, k = cnt[id] || 0, d = CARDS[id];
+    return `<div class="edc ty-${d.type} ${k ? 'in' : ''}"><div class="tyrib">${TYPE_IT[d.type]}</div>${fullCard(d, { attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(d.name)}"` })}
+      <div class="edq"><button data-rm="${id}" ${k ? '' : 'disabled'} aria-label="Togli">−</button><b>${k}<small>/${max}</small></b><button data-add="${id}" ${k < max && ED.ids.length < 60 ? '' : 'disabled'} aria-label="Aggiungi">+</button></div></div>`;
   }).join('') || '<p class="mute">Nessuna carta.</p>';
-  const groups = Object.keys(cnt).sort((a, b) => CARDS[a].cost - CARDS[b].cost || a.localeCompare(b));
-  $('edList').innerHTML = groups.map(id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span>${flashMark(CARDS[id], true)}<span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`).join('');
+  const groups0 = Object.keys(cnt).sort((a, b) => CARDS[a].cost - CARDS[b].cost || a.localeCompare(b));
+  const row = id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span>${flashMark(CARDS[id], true)}<span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`;
+  $('edList').innerHTML = TYS.filter(t => inN(t)).map(t => `<li class="dlh ty-${t}"><b>${TYPE_PL[t]}</b><span>${inN(t)}</span></li>` + groups0.filter(id => CARDS[id].type === t).map(row).join('')).join('');
   const curve = Array(8).fill(0); ED.ids.forEach(id => curve[Math.min(7, CARDS[id].cost)]++);
   const mx = Math.max(1, ...curve);
   $('edCurve').innerHTML = curve.map((n, c) => `<div style="height:${n / mx * 100}%" title="${n} carte di costo ${c}${c === 7 ? '+' : ''}"><span>${c}${c === 7 ? '+' : ''}</span></div>`).join('');
@@ -622,7 +637,11 @@ function edAdd(id) {
   const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3;
   if (n < max && ED.ids.length < 60) { ED.ids.push(id); drawEditor(); }
 }
-$('edPool').onclick = e => { const c = e.target.closest('[data-cid]'); if (c) edAdd(c.dataset.cid); };
+const TYPE_PL = { spirit: 'Spiriti', magic: 'Magie', brave: 'Brave', nexus: 'Nexus' };
+$('edTabs').onclick = e => { const b = e.target.closest('[data-ty]'); if (b) { ED.type = b.dataset.ty; drawEditor(); } };
+$('edPool').onclick = e => { const b = e.target.closest('button');
+  if (b) { if (b.dataset.add) edAdd(b.dataset.add); else if (b.dataset.rm) { const i = ED.ids.indexOf(b.dataset.rm); if (i >= 0) { ED.ids.splice(i, 1); drawEditor(); } } return; }
+  const c = e.target.closest('[data-cid]'); if (c) edAdd(c.dataset.cid); };
 $('edPool').onkeydown = e => { const c = e.target.closest('[data-cid]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); edAdd(c.dataset.cid); } };
 $('edPool').oncontextmenu = e => { const c = e.target.closest('[data-cid]'); if (c) { e.preventDefault(); zoom(CARDS[c.dataset.cid]); } };
 $('edList').onclick = e => {
@@ -1154,7 +1173,22 @@ function renderDaily() {
 }
 
 // ================= DRAFT =================
-const DRAFT_COST = 300, DRAFT_MIN = 20;
+const DRAFT_COST = 300, DRAFT_MIN = 20, DRAFT_ROUNDS = 20, DRAFT_DECK = 40;
+// un turno del draft: 3 carte diverse (mai una quarta copia di una carta già presa)
+function draftOffer(have) {
+  const out = []; let guard = 0;
+  while (out.length < 3 && guard++ < 60) { const p = rollPack0('N'), id = p[Math.floor(Math.random() * p.length)];
+    if (out.includes(id) || have.filter(x => x === id).length >= 3) continue; out.push(id); }
+  return out;
+}
+// scelta automatica di 2 carte su 3: valore della carta + coerenza con i colori già presi
+function draftChoose(offer, have) {
+  const cnt = {}; have.forEach(id => (CARDS[id].colors || [CARDS[id].color]).forEach(c => cnt[c] = (cnt[c] || 0) + 1));
+  const top = Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]), w = Math.min(1, have.length / 8);
+  const sc = id => (CARD_RATING[id] || .5) + ((CARDS[id].colors || [CARDS[id].color]).some(c => top.includes(c)) ? .7 * w : 0);
+  return [...offer].sort((x, y) => sc(y) - sc(x)).slice(0, 2);
+}
+function draftOppDeck() { const have = []; for (let r = 0; r < DRAFT_ROUNDS; r++) have.push(...draftChoose(draftOffer(have), have)); return have; }
 function draftAutoDeck(pool) {
   const ids = [...pool].sort((x, y) => (CARD_RATING[y] || .5) - (CARD_RATING[x] || .5));
   // si tengono i 2 colori più presenti tra le carte migliori, poi le carte migliori di quei colori
@@ -1169,9 +1203,19 @@ function renderDraft() {
   if (!st.started) { body.innerHTML = `<div class="item"><span>Le carte del draft finiscono nella collezione della storia: inizia prima la storia.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
   if (!d) {
     const free = save.draftFree !== today();
-    body.innerHTML = `<p class="mute">Apri 6 bustine, costruisci un mazzo di almeno ${DRAFT_MIN} carte con quello che trovi e affronta 3 avversari che hanno fatto lo stesso. Tutte le carte aperte restano nella tua collezione. Premi: 50 cristalli per vittoria, e con 3 vittorie su 3 un Pacchetto Argento.</p>
+    body.innerHTML = `<p class="mute">${DRAFT_ROUNDS} turni: a ogni turno ti vengono offerte 3 carte e ne prendi 2. Alla fine le ${DRAFT_DECK} carte scelte sono il tuo mazzo, e affronti 3 avversari che hanno fatto lo stesso. Le carte prese restano nella tua collezione. Premi: 50 cristalli per vittoria, e con 3 vittorie su 3 un Pacchetto Argento.</p>
       <div class="item"><div><b>${free ? 'Il draft di oggi è gratis' : `Ingresso: ${DRAFT_COST} cristalli`}</b><div class="mute" style="font-size:13px">${free ? 'Il prossimo, fino a domani, costerà ' + DRAFT_COST + ' cristalli.' : 'Domani il primo draft torna gratis. Hai ' + (st.crystals || 0) + ' cristalli.'}</div></div>
       <button class="main" id="drStart" ${free || (st.crystals || 0) >= DRAFT_COST ? '' : 'disabled'}>Inizia il draft</button></div>`;
+    return;
+  }
+  if (d.stage === 'pick') {
+    const cnt = {}; d.deck.forEach(id => (CARDS[id].colors || [CARDS[id].color]).forEach(c => cnt[c] = (cnt[c] || 0) + 1));
+    const ty = t => d.deck.filter(id => CARDS[id].type === t).length;
+    body.innerHTML = `<div class="drhead"><div><b>Turno ${d.turn + 1} di ${DRAFT_ROUNDS}</b> · scegli 2 carte su 3</div>
+        <div class="drbar"><i style="width:${Math.round(100 * d.turn / DRAFT_ROUNDS)}%"></i></div>
+        <div class="mute" style="font-size:13px">Prese: <b>${d.deck.length}</b>/${DRAFT_DECK} · ${Object.entries(cnt).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<span class="dot" style="background:${COLORS[c].hex}"></span>${n}`).join(' ') || 'nessun colore ancora'} · Spiriti ${ty('spirit')} · Magie ${ty('magic')} · Brave ${ty('brave')} · Nexus ${ty('nexus')}</div></div>
+      <div class="droffer">${d.offer.map((id, i) => `<div class="drc pick ${d.sel.includes(i) ? 'in' : ''}" data-dp="${i}">${fullCard(CARDS[id])}<span class="drn">${d.sel.includes(i) ? 'Scelta' : 'Tocca per sceglierla'}</span></div>`).join('')}</div>
+      <div class="row" style="justify-content:center"><button id="drAuto2">Scegli per me</button><button class="main" id="drTake" ${d.sel.length === 2 ? '' : 'disabled'}>Prendi le 2 carte</button><button id="drView">Guarda le carte prese</button></div>`;
     return;
   }
   if (d.stage === 'build') {
@@ -1192,19 +1236,27 @@ function renderDraft() {
 $('draftBody').onclick = async e => {
   const st = save.story, d = save.draft, t = e.target;
   const card = t.closest('[data-dr]');
+  const dp = t.closest('[data-dp]');
+  if (dp && d && d.stage === 'pick') { const i = +dp.dataset.dp; if (d.sel.includes(i)) d.sel = d.sel.filter(x => x !== i); else { d.sel.push(i); if (d.sel.length > 2) d.sel.shift(); } persist(); renderDraft(); return; }
   if (card && d && d.stage === 'build') { const id = card.dataset.dr, n = d.pool.filter(x => x === id).length, k = d.deck.filter(x => x === id).length;
     if (k < n) d.deck.push(id); else d.deck = d.deck.filter(x => x !== id); persist(); renderDraft(); return; }
   const b = t.closest('button'); if (!b) return;
   if (b.id === 'drStart') {
     const free = save.draftFree !== today();
     if (!free) { if ((st.crystals || 0) < DRAFT_COST) return; st.crystals -= DRAFT_COST; } else save.draftFree = today();
-    const pool = []; for (let i = 0; i < 6; i++) pool.push(...rollPack('N'));
-    pool.forEach(id => st.coll[id] = (st.coll[id] || 0) + 1);
     const names = cupShuffle([...CUP_NAMES]);
-    const opps = [0, 1, 2].map(i => { const p = []; for (let k = 0; k < 6; k++) p.push(...rollPack0('N')); return { name: names[i], deck: draftAutoDeck(p) }; });
-    save.draft = { stage: 'build', pool, deck: [], opps, round: 0, wins: 0, res: [] }; persist();
-    await modal(`<h2>Le tue 30 carte</h2><p class="mute">Sono già nella tua collezione. Ora costruisci il mazzo.</p><div class="grid gygrid">${pool.map(id => fullCard(CARDS[id])).join('')}</div><div class="row" style="margin-top:12px"><button class="main" id="mYes">Costruisci il mazzo</button></div>`, (box, close) => { $('mYes').onclick = () => close(); });
+    const opps = [0, 1, 2].map(i => ({ name: names[i], deck: draftOppDeck() }));
+    save.draft = { stage: 'pick', turn: 0, offer: draftOffer([]), sel: [], deck: [], opps, round: 0, wins: 0, res: [] }; persist();
     renderDraft(); return;
+  }
+  if (b.id === 'drAuto2' && d && d.stage === 'pick') { const ch = draftChoose(d.offer, d.deck); d.sel = ch.map(id => d.offer.indexOf(id)); persist(); renderDraft(); return; }
+  if (b.id === 'drTake' && d && d.stage === 'pick' && d.sel.length === 2) {
+    const got = d.sel.map(i => d.offer[i]); d.deck.push(...got); got.forEach(id => st.coll[id] = (st.coll[id] || 0) + 1);
+    d.turn++; d.sel = [];
+    if (d.turn >= DRAFT_ROUNDS) { d.stage = 'play'; d.offer = []; persist(); renderDraft();
+      await modal(`<h2>Il tuo mazzo da ${d.deck.length} carte è pronto</h2><p class="mute">Tutte le carte prese sono nella collezione. Ora affronta i 3 avversari.</p><div class="row" style="margin-top:12px"><button class="main" id="mYes">Avanti</button></div>`, (box, close) => { $('mYes').onclick = () => close(); });
+      return; }
+    d.offer = draftOffer(d.deck); persist(); renderDraft(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
   }
   if (b.id === 'drAuto') { d.deck = draftAutoDeck(d.pool); persist(); renderDraft(); return; }
   if (b.id === 'drClear') { d.deck = []; persist(); renderDraft(); return; }
@@ -1697,9 +1749,12 @@ function onFx(e) {
       g.innerHTML = html; $('fx').appendChild(g); await sleep(ms(500)); g.remove();
       await flyCard(r, rectOf(`z${e.pid}-gy`), e.id ? miniFace(e.id) : BACK); ptrash[e.pid] = Math.max(0, ptrash[e.pid] - 1); scheduleRender(); });
       ptrash[e.pid]++; }
-  } else if (e.k === 'lifeLoss') { fxq.push(() => banner(e.pid === HUMAN ? `Perdi ${e.n} vit${e.n === 1 ? 'a' : 'e'}!` : `${G.P(e.pid).name}: −${e.n} vit${e.n === 1 ? 'a' : 'e'}`));
-  } else if (e.k === 'attack') { setAnim(e.uid, e.pid === HUMAN ? 'lungeUp' : 'lungeDown', 650); fxq.push(() => sleep(ms(550))); }
-  else if (e.k === 'block') { setAnim(e.uid, 'guard', 520); fxq.push(() => sleep(ms(420))); }
+  } else if (e.k === 'hit') {
+    const fr = cardRect(e.src) || (e.tpid === e.pid ? null : rectOf(`mp${e.pid}`)), job = actFx(e.src === e.tgt ? null : fr, cardRect(e.tgt) || (e.tpid != null ? rectOf('f' + e.tpid) : null), e.kind, e.txt, e.group);
+    if (job) fxq.push(job);
+  } else if (e.k === 'lifeLoss') { const job = actFx(cardRect(e.src), rectOf(`z${e.pid}-life`), 'life', `−${e.n} vit${e.n === 1 ? 'a' : 'e'}`); if (job) fxq.push(job); fxq.push(() => banner(e.pid === HUMAN ? `Perdi ${e.n} vit${e.n === 1 ? 'a' : 'e'}!` : `${G.P(e.pid).name}: −${e.n} vit${e.n === 1 ? 'a' : 'e'}`));
+  } else if (e.k === 'attack') { setAnim(e.uid, e.pid === HUMAN ? 'lungeUp' : 'lungeDown', 650); const job = actFx(cardRect(e.uid), rectOf('f' + G.opp(e.pid)), 'attack', 'Attacca'); fxq.push(job || (() => sleep(ms(550)))); }
+  else if (e.k === 'block') { setAnim(e.uid, 'guard', 520); const job = actFx(cardRect(e.uid), cardRect(e.vs), 'block', 'Blocca'); fxq.push(job || (() => sleep(ms(420)))); }
   else if (e.k === 'enter') {
     const c = findCard(e.uid);
     if (c && (c.def.rarity === 'X' || c.def.rarity === 'K')) fxq.push(async () => { await revealRare(c.def, e.pid); setAnim(e.uid, 'enter', 620); });
@@ -1735,6 +1790,33 @@ function onFx(e) {
     });
   }
   runFx();
+}
+// --- frecce delle azioni: chi agisce → bersaglio, con icona e scritta sul bersaglio ---
+const ACT_ICON = { destroy: '✖', shoot: '◆', exhaust: '⏸', bounce: '↩', boost: '▲', weaken: '▼', refresh: '↻', attack: '⚔', block: '🛡', life: '♥' };
+const actK = () => save.actFx == null ? 1 : +save.actFx;
+const cardRect = uid => { const el = uid != null && document.querySelector(`.mc[data-uid="${uid}"]`); return el ? el.getBoundingClientRect() : null; };
+function actFx(fromR, toR, kind, txt, short) {
+  const K = actK(); if (!K || !toR || !toR.width) return null;
+  const dur = ms(900) * K;
+  return async () => {
+    const layer = $('fx'), [tx, ty] = center(toR), NS = 'http://www.w3.org/2000/svg';
+    let svg = null;
+    if (fromR && fromR.width && Math.hypot(center(fromR)[0] - tx, center(fromR)[1] - ty) > 30) {
+      const [fx, fy] = center(fromR), dx = tx - fx, dy = ty - fy, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const sx = fx + ux * Math.min(40, L * .2), sy = fy + uy * Math.min(40, L * .2), ex = tx - ux * Math.min(34, L * .2), ey = ty - uy * Math.min(34, L * .2);
+      const mx = (sx + ex) / 2 - uy * L * .12, my = (sy + ey) / 2 + ux * L * .12;
+      svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', `actsvg k-${kind}`); svg.setAttribute('width', innerWidth); svg.setAttribute('height', innerHeight);
+      svg.innerHTML = `<defs><marker id="ah-${kind}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahp"/></marker></defs><path class="actp" d="M${sx} ${sy} Q${mx} ${my} ${ex} ${ey}"/>`;
+      layer.appendChild(svg);
+      const p = svg.querySelector('.actp'), len = p.getTotalLength(); p.style.strokeDasharray = len; p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: dur * .35, fill: 'forwards', easing: 'ease-out' }).onfinish = () => p.setAttribute('marker-end', `url(#ah-${kind})`);
+    }
+    await sleep(svg ? dur * .3 : 0);
+    const tag = document.createElement('div'); tag.className = `acttag k-${kind}`; tag.style.left = tx + 'px'; tag.style.top = ty + 'px'; tag.style.animationDuration = dur * .8 + 'ms';
+    tag.innerHTML = `<i>${ACT_ICON[kind] || '•'}</i>${txt ? `<b>${esc(txt)}</b>` : ''}`; layer.appendChild(tag);
+    const t = document.elementFromPoint(tx, ty), mc = t && t.closest && t.closest('.mc'); if (mc) mc.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }], { duration: dur * .4 });
+    await sleep(short ? dur * .25 : dur * .7);
+    setTimeout(() => { tag.remove(); svg && svg.remove(); }, short ? dur * .6 : dur * .2);
+  };
 }
 function runFx() {
   if (fxRunning || !fxq.length) return;

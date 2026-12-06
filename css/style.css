@@ -745,3 +745,10 @@ li .flashmk.sm,.dln .flashmk.sm{margin:0 4px 0 2px;vertical-align:middle}
 .fmtbar button{min-height:32px;border-radius:999px;padding:0 14px}
 .fmtbar button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
 .fmtbar .fi{font-size:12.5px;flex:1 1 260px}
+
+/* v23.4 rarità Zodiaco */
+.fc.Z{box-shadow:0 0 0 2px #cfe0ff,0 0 28px #6a8cffcc,0 0 60px #b48cff55}
+.fc.Z::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 12% 20%,#fff,#0000),radial-gradient(1.5px 1.5px at 70% 12%,#fff,#0000),radial-gradient(1px 1px at 85% 60%,#fff,#0000),radial-gradient(1.5px 1.5px at 30% 80%,#fff,#0000),radial-gradient(1px 1px at 55% 45%,#fff,#0000),linear-gradient(115deg,#0000 25%,#8ab4ff33 42%,#e0c8ff40 50%,#8ab4ff33 58%,#0000 75%);background-size:100% 100%,100% 100%,100% 100%,100% 100%,100% 100%,250% 100%;animation:shine 3.6s infinite linear}
+.rar.rZ{color:#fff;background:linear-gradient(135deg,#1a2a6a,#5a3aa8,#1a2a6a);box-shadow:0 0 8px #8ab4ff;font-size:14px;padding:0 5px}
+.fc .own.zod{background:linear-gradient(90deg,#1a2a6acc,#5a3aa8cc);color:#e8eeff;letter-spacing:.04em}
+.flip.zflip .bk{background:radial-gradient(circle at 50% 40%,#5a3aa8,#0b1030);color:#cfe0ff;box-shadow:0 0 24px #8ab4ff}

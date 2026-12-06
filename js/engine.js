@@ -45,7 +45,7 @@ function discountText(x) {
     `I tuoi spiriti${x.color ? ' ' + COLOR_PL[x.color] : ''}${x.family ? ' ' + x.family : ''}${x.minCost ? ` di costo ≥ ${x.minCost}` : ''}`;
   return `${x.level ? `[LV${x.level}] ` : ''}[Riduzione] ${what}: −${x.n} al costo.`;
 }
-const RARITY_IT = { C: 'Comune', R: 'Rara', X: 'X-Rara', K: 'Chiave' };
+const RARITY_IT = { C: 'Comune', R: 'Rara', X: 'X-Rara', K: 'Chiave', Z: 'Zodiaco' };
 const COLOR_PL = { red: 'Rossi', purple: 'Viola', green: 'Verdi', white: 'Bianchi', yellow: 'Gialli', blue: 'Blu' };
 const KW_IT = { clash: 'Scontro', double: 'Doppio colpo' };
 const colorsOf = def => def.colors || [def.color];
@@ -53,6 +53,7 @@ function kwText(k) {
   const lv = k.level ? `[LV${k.level}] ` : '';
   if (k.k === 'clash') return `${lv}[Scontro] Quando attacca, l'avversario deve bloccarlo se può.`;
   if (k.k === 'double') return `${lv}[Doppio colpo] Se non è bloccato, toglie 1 vita in più.`;
+  if (k.k === 'assault') return `${lv}[Assalto] Quando attacca, paga 1 core dalla Riserva: si ripristina (1/turno).`;
   if (k.k === 'swift') return `${lv}[Evocazione Lampo] Puoi evocarlo nella fase Flash, anche durante l'attacco avversario prima di bloccare.`;
   if (k.k === 'armor') return `${lv}[Armatura: ${k.colors.map(c => COLORS[c].it).join('/')}] Immune agli effetti nemici di ${k.colors.length > 1 ? 'questi colori' : 'questo colore'}.`;
   return '';
@@ -429,6 +430,11 @@ class Game {
     this.log(`${p.name} attacca con «${att.def.name}» (BP ${fmtBP(this.bp(att))}).`);
     await this.triggers(att, 'attack', pid);
     if (p.field.includes(att) && this.winner == null) await this.nexusTrig(pid, 'allyAttack', att);
+    // Assalto: paga 1 core dalla Riserva e lo spirito si ripristina (una volta per turno)
+    if (p.field.includes(att) && this.winner == null && this.hasKw(att, 'assault') && att.assaultTurn !== this.turn && p.reserve - (p.soul === 'reserve' ? 1 : 0) >= 1) {
+      att.assaultTurn = this.turn; this.pay(p, 1); att.exhausted = false;
+      this.fx({ k: 'hit', pid, src: att.uid, tpid: pid, tgt: att.uid, kind: 'refresh', txt: 'Assalto' }); this.log(`Assalto: «${att.def.name}» paga 1 core e si ripristina.`);
+    }
     if (!p.field.includes(att) || this.winner != null) { this.check(); return true; }
     // Evocazione Lampo: prima di bloccare, chi difende può evocare uno spirito con [Evocazione Lampo]
     if (this.winner == null && op.hand.some(c => this.isSwift(c.def))) {

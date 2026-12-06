@@ -407,6 +407,14 @@ function artSpec(def) {
       : has('ali') ? 'wings' : has('aureola') ? 'halo' : has('corno') ? 'horn' : has('zanne') ? 'claw' : has('cannone') ? 'cannon' : has('ancora') ? 'anchor' : has('falce') ? 'scythe' : 'sword';
     return ['item', { kind: k, fire: def.color === 'red' }];
   }
+  if (f === 'zodiaco') {
+    const Z = { ariete: ['beast', { species: 'boar', pose: 'pounce' }], leone: ['beast', { species: 'lion', pose: 'roar' }], scorpione: ['insect', { blades: true, shell: true, horn: true }],
+      capricorno: ['beast', { species: 'deer', unicorn: false }], toro: ['beast', { species: 'rhino', pose: 'stand' }], vergine: ['humanoid', { halo: true, robe: true, longHair: true, weapon: 'staff', hair: '#c8f5a0', wings: false }],
+      bilancia: ['machine', { shield: true, round: true }], acquario: ['humanoid', { robot: true, weapon: 'staff', armor: true, longHair: true, hair: '#bfefff' }],
+      sagittario: ['humanoid', { weapon: 'sword', armor: true, hat: 'helm', wings: true }], gemelli: ['humanoid', { robe: true, longHair: true, weapon: 'staff', hair: '#fff0b0', halo: true }],
+      pesci: ['sea', { kind: 'fish', glow: true }], cancro: ['sea', { kind: 'crab' }] };
+    const k = Object.keys(Z).find(w => has(w)); if (k) return Z[k];
+  }
   if (has('drag') || has('viverna') || f === 'rettile') return ['dragon', { wingless: f === 'rettile' || has('germoglio'), armored: has('corazzat') || has('bicorno'), wingType: has('celeste') || has('glaciale') || has('cristallino') ? 'feather' : null, headType: has('bicorno') || has('gemello') ? 'twin' : has('marino') ? 'crest' : null }];
   if (has('pipistrello')) return ['bird', { bat: true }];
   if (f === 'guerriero') return ['humanoid', { hat: has('imperatore') ? 'crown' : 'helm', weapon: 'sword', armor: true, angry: true, wings: has('grifone') }];
@@ -577,7 +585,7 @@ function cardArtBase(def) {
   if (ART_CACHE[def.id]) return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
   const P = PAL[def.color], r = seeded(def.id), g = '__G__';
   let [kind, opt] = artSpec(def);
-  const X = def.rarity === 'X' || def.rarity === 'K' ? (XSPEC[def.id] || {}) : null;
+  const X = def.rarity === 'X' || def.rarity === 'K' ? (XSPEC[def.id] || {}) : def.rarity === 'Z' ? { aura: 'stars' } : null;
   if (X) opt = Object.assign({}, opt, X.pose ? { pose: X.pose } : {});
   const twin = /gemell|gemin|gemello|gemelle/i.test(def.name) && !['sigil', 'place', 'item'].includes(kind);
   const body0 = (twin ? `<g transform="translate(-34 -8) scale(.78) translate(28 34)" opacity=".75">${DRAW[kind](seeded(def.id + 'tw'), P, g, opt)}</g>` : '') + DRAW[kind](r, P, g, opt) + markings(def, P, r, kind);
@@ -591,7 +599,8 @@ function cardArtBase(def) {
   const deco = nameDeco(def, P, seeded(def.id + 'deco'), g);
   const crown = X && X.crown ? `<g transform="translate(0 -4)">${''}</g>` : '';
   const xfx = X ? xAura(X.aura, P, g, r) : '';
-  const frame = def.rarity === 'K' ? `<defs><linearGradient id="${g}rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset=".25" stop-color="#ffd34d"/><stop offset=".5" stop-color="#5af0a0"/><stop offset=".75" stop-color="#5ab4ff"/><stop offset="1" stop-color="#c47bff"/></linearGradient></defs><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}rb)" stroke-width="4"/>${sparkle(14, 14, 7)}${sparkle(186, 126, 7)}${sparkle(186, 14, 5)}${sparkle(14, 126, 5)}`
+  const zframe = def.rarity === 'Z' ? `<g opacity=".85">${Array.from({ length: 9 }, () => `<circle cx="${(8 + r() * 184).toFixed(1)}" cy="${(6 + r() * 60).toFixed(1)}" r="${(.6 + r() * 1.2).toFixed(1)}" fill="#fff"/>`).join('')}</g><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="#cfe0ff" stroke-width="2.5"/><rect x="6" y="6" width="188" height="128" rx="5" fill="none" stroke="#8a6aff" stroke-width="1" stroke-dasharray="2 4"/><text x="186" y="24" text-anchor="end" font-size="20" fill="#e8eeff" opacity=".9" style="filter:drop-shadow(0 0 4px #8ab4ff)">${def.glyph || ''}</text>` : '';
+  const frame = def.rarity === 'Z' ? zframe : def.rarity === 'K' ? `<defs><linearGradient id="${g}rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset=".25" stop-color="#ffd34d"/><stop offset=".5" stop-color="#5af0a0"/><stop offset=".75" stop-color="#5ab4ff"/><stop offset="1" stop-color="#c47bff"/></linearGradient></defs><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}rb)" stroke-width="4"/>${sparkle(14, 14, 7)}${sparkle(186, 126, 7)}${sparkle(186, 14, 5)}${sparkle(14, 126, 5)}`
     : X ? `<rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}go)" stroke-width="3"/>${sparkle(14, 14, 6)}${sparkle(186, 126, 6)}` : '';
   ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${background(def, P, r, g, { speed: action })}${sceneLayer(def, P, seeded(def.id + 'sl'), g)}${xfx}${deco.back}${body}${deco.front}${crown}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
   return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));

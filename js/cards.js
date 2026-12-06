@@ -792,6 +792,37 @@ S('b75', 'Pesce Volante', 'C', 'Abissale', 2, L([1, 3000], [3, 5000]), [E('summo
 S('b76', 'Squalo Guardiano', 'R', 'Abissale', 4, L3([1, 7000], [3, 9000], [5, 12000]), [E('block', [bounce(3)])], KW(swift()));
 M('b77', 'Marea Ristoratrice', 'C', 3, [E('flash', [heal(1), draw(1)])]);
 
+// Set «Assalto» (78 e 80): [Assalto] paga 1 core e lo spirito si ripristina dopo aver attaccato (1/turno), meccanica dell'era Brave
+const assault = level => ({ k: 'assault', level });
+S('r78', 'Drago Assaltatore', 'C', 'Drago', 3, L([1, 3000], [3, 6000]), [], KW(assault()));
+S('r80', 'Berserker di Brace', 'R', 'Guerriero', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [destroy(3000)])], KW(assault()));
+S('p78', 'Spettro Predatore', 'C', 'Spettro', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
+S('p80', 'Cavaliere Dannato', 'R', 'Non morto', 5, L3([1, 6000], [3, 8000], [5, 11000]), [E('attack', [shoot(1)])], KW(assault()));
+S('g78', 'Lupo delle Steppe', 'C', 'Bestia', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
+S('g80', 'Mantide Lama', 'R', 'Insetto', 4, L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [exhaust(1)])], KW(assault()));
+S('w78', "Carro d'Assalto", 'C', 'Macchina', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
+S('w80', 'Valchiria Meccanica', 'R', 'Macchina', 5, L3([1, 7000], [3, 9000], [5, 12000]), [E('attack', [boostSelf(2000)])], KW(assault()));
+S('y78', 'Paladino Alato', 'C', 'Angelo', 3, L([1, 5000], [3, 8000]), [], KW(assault()));
+S('y80', 'Arcangelo Guerriero', 'R', 'Angelo', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('attack', [draw(1), boostSelf(2000)])], KW(assault()));
+S('b78', 'Pirata Arrembante', 'C', 'Pirata', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
+S('b80', 'Capitano Squalo', 'R', 'Pirata', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('attack', [bounce(3)])], KW(assault()));
+
+// ===== Zodiaco (rarità Z, sopra la X): 12 carte, 2 per colore, massimo 1 copia per mazzo =====
+// [Con un altro Zodiaco]: l'effetto si attiva se hai in campo anche un'altra carta Zodiaco
+function ZOD(id, sign, glyph) { const d = CARDS[id]; d.rarity = 'Z'; d.sign = sign; d.glyph = glyph; d.family = 'Zodiaco'; d.symbols = { [d.color]: 2 }; d.reduction = { [d.color]: 3 }; d.cost--; d.levels.forEach(l => l.bp += 1000); }
+S('r101', 'Ariete Ardente Krion', 'X', 'Zodiaco', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [destroy(4000)]), IF('Zodiaco', E('attack', [destroy(5000)]))], KW(clash())); ZOD('r101', 'Ariete', '♈');
+S('r102', 'Leone Solare Rhegal', 'X', 'Zodiaco', 7, L3([1, 8000], [3, 12000], [5, 15000]), [E('attack', [destroy(6000)]), IF('Zodiaco', E('attack', [boostSelf(3000)]))]); ZOD('r102', 'Leone', '♌');
+S('p101', 'Scorpione Velenoso Skorr', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [shoot(2)]), IF('Zodiaco', E('destroyed', [shoot(2)]))]); ZOD('p101', 'Scorpione', '♏');
+S('p102', 'Capricorno degli Inferi Kaprax', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [revive(5)]), IF('Zodiaco', E('attack', [shoot(1)]))]); ZOD('p102', 'Capricorno', '♑');
+S('g101', 'Toro di Smeraldo Tauron', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 14000]), [E('summon', [charge(2)]), IF('Zodiaco', E('attack', [exhaust(2)]))]); ZOD('g101', 'Toro', '♉');
+S('g102', 'Vergine dei Raccolti Virel', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 7000], [5, 10000]), [E('summon', [heal(1), charge(1)]), IF('Zodiaco', E('turnStart', [charge(1)]))]); ZOD('g102', 'Vergine', '♍');
+S('w101', "Bilancia d'Argento Libris", 'X', 'Zodiaco', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('block', [refresh]), IF('Zodiaco', E('block', [boostSelf(3000)]))], KW(armor(['red', 'purple', 'green', 'yellow', 'blue']))); ZOD('w101', 'Bilancia', '♎');
+S('w102', 'Acquario dei Ghiacci Aquor', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 13000]), [E('attack', [exhaust(2)]), IF('Zodiaco', E('summon', [exhaust(1)]))]); ZOD('w102', 'Acquario', '♒');
+S('y101', 'Sagittario Celeste Saghir', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [weaken(4000)]), IF('Zodiaco', E('summon', [heal(1)]))]); ZOD('y101', 'Sagittario', '♐');
+S('y102', 'Gemelli Stellari Dioskar', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [draw(1)]), IF('Zodiaco', E('attack', [boost(3000)]))]); ZOD('y102', 'Gemelli', '♊');
+S('b101', "Pesci dell'Abisso Ichtar", 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [bounce(4)]), IF('Zodiaco', E('summon', [draw(1)]))]); ZOD('b101', 'Pesci', '♓');
+S('b102', 'Cancro Corazzato Karkin', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 13000]), [E('block', [bounce(5)]), IF('Zodiaco', E('attack', [mill(3)]))], KW(armor(['purple', 'red']))); ZOD('b102', 'Cancro', '♋');
+
 // Atto II: carte chiave di Selene (Blu/Giallo) e Dario (Viola/Rosso)
 S2('b79', 'Balena delle Memorie', 'X', 'Abissale', 6, 'yellow', L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [weaken(3000)], { level: 2 })]); KEY('b79', 'selene');
 M('y79', 'Pagina Ritrovata', 'X', 3, [E('main', [revive(6), draw(1)])]); CARDS.y79.colors = ['yellow', 'blue']; KEY('y79', 'selene');
@@ -870,6 +901,15 @@ const cardsOfColor0 = c => Object.keys(CARDS).filter(id => (CARDS[id].colors || 
 if (!(typeof globalThis !== 'undefined' && globalThis.NO_V232)) {
   CARDS.p16.effects[0].actions[1].n = 1;
   CARDS.p65.aura.bp = 1000; CARDS.p70.aura.bp = 1000; CARDS.w65.aura.bp = 2000;
+  // v23.4 carte deboli rifatte (le meno scelte secondo le simulazioni)
+  const T = (id, f) => { if (CARDS[id]) f(CARDS[id]); }, up = (d, n) => (d.levels || []).forEach(l => { if (l.bp != null) l.bp += n; });
+  T('r46', d => d.cost = Math.max(1, d.cost - 1)); T('r69', d => d.effects[0].actions.push(draw(1)));
+  T('p95', d => { up(d, 1000); d.effects[0].actions[0].maxBP = 3000; }); T('p88', d => d.effects[0].actions[0].maxCost = 6);
+  T('g87', d => d.effects[0].actions.push(charge(1))); T('g89', d => d.effects[0].trigger = 'flash');
+  T('w47', d => d.effects[0].actions.push(draw(1))); T('w85', d => d.effects[0].actions.push(draw(1)));
+  T('y93', d => d.effects.push(E('summon', [draw(1)]))); T('y99', d => { d.effects[0].level = undefined; });
+  T('y52', d => d.effects.push(E('block', [boostSelf(2000)]))); T('y22', d => up(d, 1000));
+  T('b97', d => up(d, 1000)); T('b93', d => { up(d, 1000); d.effects.push(E('summon', [mill(2)])); });
   // il blu soffriva troppo il viola: alcune creature marine diventano immuni agli effetti viola
   for (const id of ['b01', 'b26', 'b63']) CARDS[id].kw = [...(CARDS[id].kw || []), armor(['purple'])];
   for (const id of cardsOfColor0('purple')) { const d = CARDS[id]; if (d.rarity !== 'X' && d.rarity !== 'K') continue;
@@ -916,7 +956,9 @@ function abilityCount(d) {
 }
 
 const COLOR_KEYS = { red: 'r', purple: 'p', green: 'g', white: 'w', yellow: 'y', blue: 'b' };
-const cardsOfColor = col => Object.keys(CARDS).filter(id => id[0] === COLOR_KEYS[col]);
+// i costruttori di mazzi automatici non usano le carte Zodiaco (1 copia, solo bustine e Torre)
+const BUILD_IDS = () => Object.keys(CARDS).filter(id => CARDS[id].rarity !== 'Z');
+const cardsOfColor = col => Object.keys(CARDS).filter(id => id[0] === COLOR_KEYS[col] && CARDS[id].rarity !== 'Z');
 
 // Valutazione di ogni carta: percentuale di vittoria dei mazzi che la contengono (72.000 partite simulate con mazzi misti)
 const CARD_RATING = {"w94":0.5,"w98":0.542,"p98":0.539,"g98":0.537,"r95":0.537,"w92":0.5,"b94":0.51,"r98":0.529,"r92":0.51,"w91":0.51,"r94":0.51,"g96":0.51,"p94":0.51,"g94":0.51,"r96":0.512,"b96":0.512,"w96":0.509,"b92":0.509,"r91":0.508,"g92":0.508,"p99":0.503,"p96":0.502,"b91":0.501,"w93":0.498,"g93":0.493,"p92":0.493,"r97":0.492,"w95":0.491,"b95":0.489,"p93":0.488,"p91":0.484,"b98":0.482,"b99":0.476,"g97":0.475,"w99":0.475,"r93":0.472,"w97":0.472,"g91":0.471,"b93":0.468,"p97":0.468,"g95":0.467,"g99":0.466,"b97":0.465,"r99":0.461,"p95":0.455,"y94":0.489,"y92":0.483,"y98":0.472,"y96":0.47,"y91":0.465,"y95":0.456,"y97":0.455,"y99":0.441,"y93":0.428,"b63":0.617,"r65":0.613,"b64":0.61,"r81":0.609,"r64":0.606,"p38":0.606,"p65":0.605,"g38":0.603,"g64":0.6,"r63":0.597,"g65":0.595,"r12":0.595,"b37":0.595,"b81":0.593,"r83":0.592,"p81":0.59,"p37":0.589,"w36":0.589,"r36":0.588,"g12":0.587,"r38":0.587,"b82":0.586,"r37":0.586,"g37":0.586,"w83":0.585,"p63":0.584,"p11":0.584,"p12":0.583,"g36":0.582,"p36":0.581,"r11":0.58,"b65":0.58,"b38":0.579,"w38":0.575,"b12":0.574,"w63":0.572,"p83":0.572,"g90":0.571,"g11":0.571,"w12":0.571,"y65":0.571,"y83":0.569,"g81":0.568,"b36":0.566,"g82":0.566,"b11":0.565,"w64":0.564,"g63":0.563,"w11":0.563,"r82":0.555,"w65":0.554,"p84":0.554,"b60":0.553,"w81":0.553,"r84":0.552,"y16":0.549,"b66":0.548,"p86":0.547,"y84":0.547,"y64":0.546,"y63":0.545,"b32":0.545,"b33":0.543,"p14":0.543,"y11":0.542,"b15":0.541,"p64":0.539,"w37":0.539,"y74":0.537,"b43":0.537,"b41":0.536,"y38":0.536,"y81":0.536,"y37":0.535,"b29":0.535,"b35":0.534,"b52":0.534,"p74":0.534,"p82":0.534,"b42":0.533,"b19":0.533,"p07":0.533,"w90":0.533,"b90":0.531,"b30":0.531,"b61":0.53,"r61":0.53,"y88":0.53,"p16":0.53,"y12":0.53,"b08":0.528,"r74":0.528,"p39":0.528,"b09":0.527,"p13":0.527,"p43":0.527,"g29":0.527,"b14":0.526,"b40":0.526,"b48":0.525,"b74":0.525,"g43":0.525,"r66":0.524,"p50":0.524,"b39":0.524,"y36":0.524,"p72":0.524,"g15":0.522,"w74":0.522,"b58":0.521,"y90":0.52,"w43":0.519,"g48":0.519,"b44":0.518,"b10":0.518,"b62":0.518,"r90":0.518,"b02":0.517,"b07":0.517,"r42":0.517,"p19":0.517,"b03":0.516,"r07":0.516,"b20":0.516,"g32":0.514,"b21":0.514,"b26":0.514,"r41":0.514,"b27":0.514,"r60":0.514,"b56":0.514,"r35":0.513,"g74":0.513,"b28":0.513,"w67":0.513,"b86":0.513,"y89":0.512,"g34":0.512,"p15":0.512,"b55":0.512,"b05":0.511,"g09":0.511,"g45":0.511,"y87":0.511,"p08":0.511,"y40":0.511,"b22":0.511,"w84":0.51,"w16":0.51,"b71":0.51,"b89":0.51,"w82":0.509,"p44":0.509,"g40":0.509,"r09":0.508,"g85":0.508,"p47":0.508,"b01":0.508,"r31":0.508,"b54":0.507,"r29":0.507,"g08":0.507,"r08":0.507,"r39":0.507,"r03":0.506,"w34":0.506,"b23":0.506,"r10":0.506,"p04":0.506,"g10":0.505,"r23":0.505,"w31":0.505,"p90":0.505,"b25":0.505,"w60":0.505,"b47":0.505,"b53":0.505,"b34":0.504,"g55":0.504,"g41":0.504,"r06":0.504,"g39":0.504,"r15":0.504,"g59":0.504,"y10":0.504,"r89":0.504,"r19":0.503,"y59":0.503,"b45":0.503,"g66":0.503,"b13":0.502,"r34":0.502,"g58":0.502,"r33":0.502,"w09":0.502,"g31":0.502,"r43":0.502,"p34":0.502,"p60":0.502,"p30":0.501,"w35":0.501,"b24":0.501,"b69":0.501,"b04":0.501,"g30":0.501,"b59":0.5,"b31":0.5,"g18":0.5,"r51":0.5,"g33":0.5,"r30":0.5,"g07":0.5,"p32":0.5,"r02":0.499,"g05":0.499,"g73":0.499,"g54":0.499,"g26":0.499,"w40":0.498,"p58":0.498,"g27":0.498,"b72":0.498,"w27":0.497,"r44":0.497,"r57":0.497,"p23":0.497,"w21":0.497,"y82":0.497,"b51":0.496,"b50":0.496,"p27":0.496,"g61":0.496,"p68":0.495,"r48":0.495,"w69":0.495,"p33":0.495,"g57":0.495,"r59":0.495,"b06":0.495,"p09":0.495,"b67":0.495,"b17":0.495,"p51":0.494,"p05":0.494,"w08":0.494,"w44":0.494,"r01":0.494,"g01":0.494,"w07":0.493,"g16":0.493,"r32":0.493,"r04":0.493,"w14":0.493,"p21":0.493,"g24":0.493,"g19":0.493,"b70":0.492,"w39":0.492,"r40":0.492,"r62":0.492,"r25":0.492,"p56":0.492,"b85":0.492,"r56":0.492,"g51":0.492,"g23":0.491,"w41":0.491,"p31":0.491,"g35":0.491,"w22":0.49,"y46":0.49,"r20":0.49,"g62":0.49,"p17":0.49,"p53":0.49,"g02":0.49,"g42":0.49,"r52":0.49,"p22":0.49,"r54":0.489,"w29":0.489,"p49":0.489,"g46":0.489,"b18":0.489,"g67":0.489,"w32":0.488,"w30":0.488,"g56":0.488,"r58":0.488,"w20":0.488,"g28":0.488,"b46":0.488,"p28":0.488,"y43":0.488,"w57":0.488,"w59":0.487,"w52":0.487,"p59":0.487,"w54":0.487,"w19":0.487,"r24":0.487,"g25":0.487,"p03":0.487,"w73":0.487,"p41":0.487,"w05":0.486,"y33":0.486,"r22":0.486,"r16":0.486,"g60":0.486,"p29":0.486,"r27":0.486,"p10":0.486,"g20":0.486,"w15":0.486,"p40":0.485,"y50":0.485,"r28":0.485,"b57":0.485,"g14":0.485,"g53":0.485,"p61":0.485,"p89":0.485,"b87":0.484,"y48":0.484,"g72":0.484,"w02":0.484,"r05":0.484,"w87":0.484,"g06":0.484,"r21":0.484,"g03":0.484,"p48":0.483,"y41":0.483,"r13":0.483,"r72":0.483,"b49":0.483,"g04":0.483,"p67":0.483,"y34":0.482,"y21":0.482,"w10":0.482,"g70":0.482,"p66":0.482,"w06":0.481,"w72":0.481,"y55":0.481,"r70":0.481,"p01":0.481,"y32":0.481,"y56":0.481,"w33":0.48,"p26":0.48,"g52":0.48,"r67":0.48,"w26":0.48,"p42":0.479,"y20":0.479,"w01":0.479,"b88":0.479,"p25":0.479,"w42":0.478,"w24":0.478,"r88":0.478,"y07":0.478,"r47":0.478,"y58":0.478,"g44":0.477,"p62":0.477,"y03":0.477,"y09":0.477,"w28":0.477,"r53":0.477,"y39":0.477,"p85":0.477,"w62":0.477,"y35":0.476,"r55":0.476,"y66":0.476,"g21":0.476,"w23":0.476,"w66":0.475,"b16":0.475,"p20":0.475,"w03":0.475,"y29":0.475,"r68":0.475,"g22":0.475,"r73":0.475,"y17":0.475,"g50":0.474,"w46":0.474,"w25":0.474,"b73":0.474,"y15":0.473,"y28":0.473,"p54":0.473,"p24":0.473,"g88":0.473,"r45":0.472,"y04":0.472,"g13":0.472,"y61":0.472,"p02":0.472,"y51":0.471,"b68":0.471,"r26":0.471,"w45":0.471,"r17":0.471,"p35":0.471,"y67":0.471,"y44":0.47,"p45":0.47,"r14":0.47,"w04":0.47,"g47":0.47,"y25":0.47,"g86":0.469,"p06":0.469,"y19":0.469,"p57":0.468,"y60":0.468,"y30":0.468,"y14":0.467,"w61":0.467,"r50":0.467,"p46":0.466,"y62":0.466,"y02":0.466,"w68":0.465,"y24":0.465,"w58":0.464,"y54":0.464,"y57":0.464,"w88":0.464,"r86":0.464,"y01":0.464,"y13":0.464,"w56":0.464,"w51":0.464,"y42":0.463,"y18":0.463,"w55":0.463,"r71":0.463,"p73":0.462,"y06":0.462,"p69":0.461,"g17":0.461,"y85":0.46,"g68":0.46,"w53":0.46,"y27":0.46,"g69":0.46,"r87":0.46,"r18":0.459,"r85":0.459,"r49":0.459,"r69":0.459,"w49":0.459,"y49":0.458,"y45":0.458,"y72":0.458,"p55":0.458,"y08":0.457,"p87":0.457,"y70":0.457,"y47":0.456,"p71":0.456,"p52":0.456,"y69":0.455,"y05":0.455,"p70":0.455,"w71":0.454,"y23":0.454,"w17":0.454,"y53":0.453,"g89":0.453,"p88":0.453,"r46":0.453,"y68":0.452,"y86":0.452,"y31":0.452,"p18":0.451,"w18":0.45,"w13":0.449,"y71":0.448,"w86":0.448,"y73":0.448,"y26":0.447,"y22":0.447,"g71":0.446,"w89":0.445,"w48":0.444,"y52":0.444,"w50":0.443,"w70":0.443,"g49":0.441,"g87":0.441,"w85":0.433,"w47":0.43};
@@ -943,7 +985,7 @@ function buildFrom(pool, o = {}) {
   for (const id of pick) { for (let k = 0; k < 3 && ids.length < 40; k++) ids.push(id); if (ids.length >= 40) break; }
   return ids.slice(0, 40);
 }
-const poolOf = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)) && CARDS[id].rarity !== 'K');
+const poolOf = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)) && CARDS[id].rarity !== 'K' && CARDS[id].rarity !== 'Z');
 // Mazzi pronti misti: carte migliori di tutti i set per ogni coppia di colori
 function presetDeck(colors) { return buildFrom(poolOf(colors)); }
 // Mazzi a tema
@@ -963,7 +1005,7 @@ const THEMES = [
 ];
 const MT_TUNED = (typeof globalThis !== 'undefined' && globalThis.MT_TUNED_OVERRIDE) || {"mred-purple":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":2},"wr":54},"mpurple-white":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":2},"wr":52},"mwhite-yellow":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"arch":"control","scale":0.7,"wr":51},"tt4":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":1,"wr":48},"tt10":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":2},"scale":2,"wr":47},"mred-green":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":3,"nexus":1},"wr":52},"mpurple-yellow":{"quota":{"low":3,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":1},"wr":58},"mwhite-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"wr":44},"tt5":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":1,"wr":49},"mred-white":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"wr":46},"mpurple-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":2,"brave":1,"x":2,"nexus":1},"arch":"aggro","scale":0.7,"wr":49},"myellow-blue":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":1,"nexus":2},"wr":47},"tt6":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":53},"mred-yellow":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":2,"nexus":1},"arch":"aggro","scale":0.7,"wr":46},"mgreen-white":{"quota":{"low":2,"mid":4,"high":2,"magic":1,"brave":1,"x":3,"nexus":2},"wr":57},"tt1":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":49},"tt7":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":2,"wr":50},"mred-blue":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"wr":43},"mgreen-yellow":{"quota":{"low":4,"mid":4,"high":1,"magic":2,"brave":1,"x":0,"nexus":0},"wr":0},"tt2":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":3,"nexus":2},"scale":0.2,"wr":60},"tt8":{"quota":{"low":2,"mid":3,"high":2,"magic":1,"brave":2,"x":1,"nexus":2},"scale":0.2,"wr":47},"mpurple-green":{"quota":{"low":3,"mid":5,"high":1,"magic":1,"brave":1,"x":3,"nexus":0},"wr":61},"mgreen-blue":{"quota":{"low":2,"mid":3,"high":3,"magic":3,"brave":0,"x":1,"nexus":2},"wr":52},"tt3":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":1,"nexus":2},"scale":2},"tt9":{"quota":{"low":2,"mid":4,"high":1,"magic":1,"brave":1,"x":3,"nexus":2},"scale":0.2,"wr":50}};
 // mazzi a tema e misti della sfida libera: ricette ottimizzate con le simulazioni (quote e peso del tema)
-const poolAll = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)));
+const poolAll = colors => BUILD_IDS().filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)));
 function themeDeck(id) {
   const t = THEMES.find(x => x.id === id), r = MT_TUNED['t' + id];
   if (!r) return buildFrom(poolOf(t.colors), { nexus: 2, bonus: d => t.f(d) ? .15 : -.05 });
@@ -974,7 +1016,7 @@ function themeDeck(id) {
 const famSupport = d => (d.pack && d.pack.family) || (d.kin && d.kin.family) || (d.aura && d.aura.family) || ((d.effects || []).find(e => e.ifFam) || {}).ifFam || null;
 function mixedPlan(colors) {
   const inPair = id => { const cs = CARDS[id].colors || [CARDS[id].color]; return cs.every(c => colors.includes(c)); };
-  const pool = Object.keys(CARDS).filter(inPair);
+  const pool = BUILD_IDS().filter(inPair);
   const fams = [];
   for (const c of colors) {
     const score = {};
@@ -1058,7 +1100,7 @@ for (const k of COMPETITIVE) Object.assign(k, COMP_TUNED[k.id] || {});
 // mazzo consigliato: la ricetta del miglior mazzo competitivo con gli stessi colori, con le carte disponibili
 function bestRecipe(cs) { return COMPETITIVE.filter(k => k.colors.length === cs.length && k.colors.every(c => cs.includes(c))).sort((a, b) => (b.wr || 0) - (a.wr || 0))[0]; }
 function recommendedDeck(cs, avail) {
-  const k = bestRecipe(cs), pool = Object.keys(CARDS).filter(id => cs.includes(CARDS[id].color));
+  const k = bestRecipe(cs), pool = BUILD_IDS().filter(id => cs.includes(CARDS[id].color));
   if (!k) return bestDeck(pool, { avail });
   const A = ARCH[k.arch], bf = k.bonus || A.bonus, sc = k.scale ?? 1;
   return bestDeck(pool, { avail, quota: k.quota || A.quota, bonus: d => bf(d) * sc });
@@ -1068,13 +1110,13 @@ const DECK_WR = {"mred-purple":48,"mpurple-white":52,"mwhite-yellow":52,"tt4":50
 function competitiveDeck(id) {
   const k = COMPETITIVE.find(x => x.id === id), A = ARCH[k.arch];
   const bf = k.barch ? ARCH[k.barch].bonus : (k.bonus || A.bonus), sc = k.scale ?? 1;
-  const pool = k.pool ? k.pool() : Object.keys(CARDS).filter(id => k.colors.includes(CARDS[id].color));
+  const pool = k.pool ? k.pool() : BUILD_IDS().filter(id => k.colors.includes(CARDS[id].color));
   return bestDeck(pool, { quota: k.quota || A.quota, bonus: d => bf(d) * sc });
 }
 
 // Mazzo iniziale della storia: monocolore, 40 carte, solo comuni di tutti i set scelte con la stessa curva dei mazzi dei bot
 function starterDeck(color) {
-  const commons = Object.keys(CARDS).filter(id => CARDS[id].color === color && CARDS[id].rarity === 'C' && !CARDS[id].colors);
+  const commons = BUILD_IDS().filter(id => CARDS[id].color === color && CARDS[id].rarity === 'C' && !CARDS[id].colors);
   return buildFrom(commons, { skip: 0 });
 }
 

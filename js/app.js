@@ -21,7 +21,8 @@ const PRICE_NOTE = 1, COLOR_PACK_PRICE = 180;
 const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 ? ['G', 'L'] : ch.id <= 12 ? ['S', 'G'] : ['G', 'G'];
 const TOUR_PACK = i => i >= 7 ? 'G' : i >= 4 ? 'S' : 'N', REPLAY_EVERY = 3;
 const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario · Atto II: 11–12 Argento e Oro, 13–14 due Ori, 15 Oro e Leggendario (capitoli 5, 10 e 15: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa (16 sfidanti): campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti si parte dall\'Oro. Torre: un pacchetto a ogni nuovo piano superato (più uno del colore del boss). Sfide dei personaggi: Bustina o Argento del suo colore. Missioni settimanali: cristalli o Bustine, tutte e 5 un Pacchetto Oro. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
-const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400 }, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
+const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400, Z: 800 },
+  maxCopies = id => CARDS[id] && CARDS[id].rarity === 'Z' ? 1 : 3, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
 const GLOSS = {
   'Macina': 'Manda nel Cimitero le prime carte del mazzo avversario: se resta senza carte da pescare, perde.',
   'fino a fine turno': "L'effetto dura fino alla fine del turno in corso.",
@@ -32,6 +33,7 @@ const GLOSS = {
   'Richiamo': 'La carta costa meno se quando la giochi hai in campo uno spirito della famiglia indicata.',
   'Con un altro': "L'effetto si attiva solo se hai in campo un altro spirito della famiglia indicata.",
   'Scontro': "Quando lo spirito attacca, l'avversario deve bloccarlo se ha uno spirito pronto.",
+  'Assalto': "Quando lo spirito attacca, se hai almeno 1 core libero in Riserva lo paghi e lo spirito si ripristina: potrà attaccare ancora o bloccare. Una volta per turno.",
   'Evocazione Lampo': "Lo spirito si può evocare nella fase Flash. Quando l'avversario attacca, prima di scegliere il blocco, puoi evocarlo pagando costo e core dalla Riserva e bloccare subito con lui.",
   'Doppio colpo': "Se l'attacco non viene bloccato, l'avversario perde 1 vita in più. Un attacco toglie al massimo 2 vite.",
   'Riduzione': 'Finché il Nexus è in campo (al livello indicato), le carte indicate ti costano meno. Due copie dello stesso Nexus non si sommano.',
@@ -52,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.3';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.4';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -204,15 +206,15 @@ function fullCard(def, o = {}) {
   const body = def.levels
     ? `<div class="lvrows">${def.levels.map((l, i) => `<div class="lvr ${o.lv === i + 1 ? 'on' : ''}"><div class="lvl"><b>LV${i + 1}</b>${l.bp != null ? `<span>${fmtBP(l.bp)}</span>` : ''}<i>${l.core}◆</i></div><div class="lvt">${rows[i].map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">—</p>'}</div></div>`).join('')}</div>`
     : `<div class="mgt">${plain.map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">Nessun effetto.</p>'}</div>`;
-  return `<div class="fc v2 r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
+  return `<div class="fc v2 r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${def.rarity === 'Z' ? 'Z' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
     <div class="top"><div class="cost">${def.cost}</div><div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
     <div class="art">${cardArt(def)}</div>
-    <div class="ty"><span class="tyl">${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="tyr">${red ? `<small title="Riduzione del costo">↓${red}</small>` : ''}${flashMark(def)}<span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}">${def.rarity === 'K' ? '★' : def.rarity}</span></span></div>
-    ${def.owner ? `<div class="own">Carta chiave di ${esc(CHARS[def.owner].name)}</div>` : ''}
+    <div class="ty"><span class="tyl">${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="tyr">${red ? `<small title="Riduzione del costo">↓${red}</small>` : ''}${flashMark(def)}<span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}${def.sign ? ' · ' + def.sign : ''}">${def.rarity === 'K' ? '★' : def.rarity === 'Z' ? def.glyph : def.rarity}</span></span></div>
+    ${def.owner ? `<div class="own">Carta chiave di ${esc(CHARS[def.owner].name)}</div>` : ''}${def.rarity === 'Z' ? `<div class="own zod">${def.glyph} Zodiaco · ${def.sign} · 1 copia per mazzo</div>` : ''}
     ${body}${def.rarity !== 'C' ? '<div class="holo"></div>' : ''}</div>`;
 }
 document.addEventListener('pointermove', e => {
-  const el = e.target.closest && e.target.closest('.fc.rR, .fc.rX, .fc.rK'); if (!el) return;
+  const el = e.target.closest && e.target.closest('.fc.rR, .fc.rX, .fc.rK, .fc.rZ'); if (!el) return;
   const r = el.getBoundingClientRect();
   el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
   el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
@@ -330,7 +332,7 @@ $('resPk').onclick = () => { if (save.story.packs.length) openPacks('home'); };
 
 // ================= COLLEZIONE / FILTRI =================
 const ABIL = [
-  ['swift', 'Evocazione Lampo', d => hasKwd(d, 'swift')], ['clash', 'Scontro', d => hasKwd(d, 'clash')], ['double', 'Doppio colpo', d => hasKwd(d, 'double')], ['armor', 'Armatura', d => hasKwd(d, 'armor')],
+  ['swift', 'Evocazione Lampo', d => hasKwd(d, 'swift')], ['assault', 'Assalto', d => hasKwd(d, 'assault')], ['clash', 'Scontro', d => hasKwd(d, 'clash')], ['double', 'Doppio colpo', d => hasKwd(d, 'double')], ['armor', 'Armatura', d => hasKwd(d, 'armor')],
   ['aura', 'Bonus colore', d => !!d.aura && !d.aura.family], ['family', 'Famiglia / Branco / Richiamo', d => !!(d.pack || d.kin || (d.aura && d.aura.family) || (d.effects || []).some(e => e.ifFam))], ['change', 'Cambio', d => hasAct(d, 'change')], ['flash', 'Flash', d => (d.effects || []).some(e => e.trigger === 'flash')],
   ['soul', 'Soul Core', d => (d.effects || []).some(e => e.soul)], ['bicolor', 'Bicolore', d => !!d.colors],
   ['destroy', 'Distruggi', d => hasAct(d, 'destroy') || (d.brave && (d.brave.effects || []).some(e => e.actions.some(a => a.do === 'destroy')))],
@@ -346,13 +348,13 @@ const ABIL = [
   ['seek', 'Cerca nel mazzo', d => hasActA(d, 'seek')], ['mass', 'Colpisce tutti', d => hasActA(d, 'destroyAll') || (d.effects || []).some(e => e.actions.some(x => x.target === 'all'))],
   ['lv1', 'Abilità al LV1', d => d.tier === 1], ['lv2', 'Abilità al LV2', d => d.tier === 2], ['lv3', 'Abilità al LV3 o Soul', d => d.tier === 3],
 ];
-const setOf = id => +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
+const setOf = id => +id.slice(1) > 99 ? 'Z' : +id.slice(1) === 78 || +id.slice(1) === 80 ? 'T' : +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
 const FGROUPS = [
   ['color', 'Colore', COLS.map(c => [c, COLORS[c].it])],
   ['type', 'Tipo', Object.entries(TYPE_IT)],
   ['cost', 'Costo', [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => [String(c), c === 8 ? '8+' : String(c)])],
-  ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave']]],
-  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['M', 'Arcani'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
+  ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave'], ['Z', 'Zodiaco']]],
+  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['T', 'Assalto'], ['M', 'Arcani'], ['Z', 'Zodiaco'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
   ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
 ];
 // filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
@@ -362,7 +364,7 @@ const ABIL_CATS = [
   ['Rimozione e disturbo', ['destroy', 'mass', 'coreShoot', 'exhaust', 'bounce', 'weaken', 'mill', 'smash', 'change']],
   ['Potenziamento e difesa', ['boost', 'refresh', 'grant', 'barrier']],
   ['Risorse', ['draw', 'seek', 'coreCharge', 'heal', 'revive']],
-  ['Parole chiave e livelli', ['swift', 'clash', 'double', 'armor', 'soul', 'lv1', 'lv2', 'lv3']],
+  ['Parole chiave e livelli', ['swift', 'assault', 'clash', 'double', 'armor', 'soul', 'lv1', 'lv2', 'lv3']],
   ['Famiglia, colori e Nexus', ['family', 'aura', 'bicolor', 'discount']],
 ];
 const FAMILIES = [...new Set(Object.values(CARDS).filter(d => d.type === 'spirit' || d.type === 'brave').map(d => d.family).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'it'));
@@ -514,7 +516,7 @@ function validate(ids, tab) {
   if (ids.length < 40) errs.push(`Servono almeno 40 carte (ora ${ids.length}).`);
   if (ids.length > 60) errs.push('Massimo 60 carte.');
   for (const id in cnt) {
-    if (cnt[id] > 3) errs.push(`Massimo 3 copie di «${CARDS[id].name}».`);
+    if (cnt[id] > maxCopies(id)) errs.push(maxCopies(id) === 1 ? `«${CARDS[id].name}» è una carta Zodiaco: massimo 1 copia.` : `Massimo 3 copie di «${CARDS[id].name}».`);
     if (tab === 'story' && cnt[id] > (save.story.coll[id] || 0)) errs.push(`Possiedi solo ${save.story.coll[id] || 0} copie di «${CARDS[id].name}».`);
   }
   return errs;
@@ -643,7 +645,7 @@ function drawEditor() {
   $('edTabs').innerHTML = [['all', 'Tutte', pool0.length, ED.ids.length], ...TYS.map(t => [t, TYPE_PL[t], tyN(t), inN(t)])].map(([k, l, n, m]) => `<button class="edtab ty-${k} ${ET === k ? 'on' : ''}" data-ty="${k}">${l} <span>${n}</span>${m ? `<em title="nel mazzo">${m}</em>` : ''}</button>`).join('');
   const pool = ET === 'all' ? pool0 : pool0.filter(id => CARDS[id].type === ET);
   $('edPool').innerHTML = pool.map(id => {
-    const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3, k = cnt[id] || 0, d = CARDS[id];
+    const max = ED.tab === 'story' ? Math.min(maxCopies(id), save.story.coll[id] || 0) : maxCopies(id), k = cnt[id] || 0, d = CARDS[id];
     return `<div class="edc ty-${d.type} ${k ? 'in' : ''}"><div class="tyrib">${TYPE_IT[d.type]}</div>${fullCard(d, { attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(d.name)}"` })}
       <div class="edq"><button data-rm="${id}" ${k ? '' : 'disabled'} aria-label="Togli">−</button><b>${k}<small>/${max}</small></b><button data-add="${id}" ${k < max && ED.ids.length < 60 ? '' : 'disabled'} aria-label="Aggiungi">+</button></div></div>`;
   }).join('') || '<p class="mute">Nessuna carta.</p>';
@@ -660,7 +662,7 @@ function drawEditor() {
 }
 function edAdd(id) {
   const n = ED.ids.filter(x => x === id).length;
-  const max = ED.tab === 'story' ? Math.min(3, save.story.coll[id] || 0) : 3;
+  const max = ED.tab === 'story' ? Math.min(maxCopies(id), save.story.coll[id] || 0) : maxCopies(id);
   if (n < max && ED.ids.length < 60) { ED.ids.push(id); drawEditor(); }
 }
 const TYPE_PL = { spirit: 'Spiriti', magic: 'Magie', brave: 'Brave', nexus: 'Nexus' };
@@ -687,11 +689,11 @@ $('edSave').onclick = () => {
 // ================= BUSTINE =================
 const keyOwnersUnlocked = () => ['leo', ...save.beaten.map(k => k.replace('2', ''))];
 const unlockedKeys = () => ALL_IDS.filter(id => CARDS[id].rarity === 'K' && keyOwnersUnlocked().includes(CARDS[id].owner));
-const buyable = id => CARDS[id].rarity !== 'K' || unlockedKeys().includes(id);
+const buyable = id => CARDS[id].rarity !== 'Z' && (CARDS[id].rarity !== 'K' || unlockedKeys().includes(id));
 // garanzia: se nelle ultime 6 bustine non è uscita una X-Rara, la 7ª ne contiene una
 function rollPack(kind, col) {
   const ids = rollPack0(kind, col), st = save.story;
-  if (ids.some(id => CARDS[id].rarity === 'X')) st.pity = 0;
+  if (ids.some(id => CARDS[id].rarity === 'X' || CARDS[id].rarity === 'Z')) st.pity = 0;
   else if ((st.pity || 0) + 1 >= PITY) { const pool = ALL_IDS.filter(id => CARDS[id].rarity === 'X' && inCol(id, col)); ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)]; st.pity = 0; }
   else st.pity = (st.pity || 0) + 1;
   return ids;
@@ -704,8 +706,10 @@ function rollPack0(kind, col) {
   const last = (k, x) => { const r = R(); return keys.length && r < k ? keys[Math.floor(R() * keys.length)] : r < k + x ? pick('X') : pick('R'); };
   if (kind === 'X') return [pick('C'), pick('C'), pick('C'), R() < .35 ? pick('R') : pick('C'), pick('X')];
   if (kind === 'S') return [pick('C'), pick('C'), pick('C'), R() < .7 ? pick('R') : pick('C'), last(.06, .18)];
-  if (kind === 'G') return [pick('C'), pick('C'), pick('R'), pick('R'), last(.10, .35)];
-  if (kind === 'L') return [pick('C'), pick('R'), pick('R'), pick('X'), last(.20, .30)];
+  // carte Zodiaco: rarissime, solo nei pacchetti Oro (3%) e Leggendari (8%), al posto dell'ultima carta
+  const zod = p => { if (R() >= p) return null; let z = ALL_IDS.filter(id => CARDS[id].rarity === 'Z' && inCol(id, col)); if (!z.length) z = ALL_IDS.filter(id => CARDS[id].rarity === 'Z'); return z[Math.floor(R() * z.length)]; };
+  if (kind === 'G') return [pick('C'), pick('C'), pick('R'), pick('R'), zod(.03) || last(.10, .35)];
+  if (kind === 'L') return [pick('C'), pick('R'), pick('R'), pick('X'), zod(.08) || last(.20, .30)];
   return [pick('C'), pick('C'), pick('C'), R() < .35 ? pick('R') : pick('C'), last(.04, .08)];
 }
 const GOALS = [
@@ -813,8 +817,8 @@ async function openPacks(back) {
     persist();
     await new Promise(res => {
       show('pack');
-      $('packTitle').textContent = (kind === 'X' ? packName(entry) + ': X-Rara garantita' : packName(entry)) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '');
-      $('packRow').innerHTML = ids.map((id, i) => `<div class="flip" tabindex="0" role="button" aria-label="Scopri la carta ${i + 1}"><div class="bk">✦</div><div class="fr">${fullCard(CARDS[id], { count: save.story.coll[id] })}</div></div>`).join('');
+      $('packTitle').textContent = (kind === 'X' ? packName(entry) + ': X-Rara garantita' : packName(entry)) + (ids.some(id => CARDS[id].rarity === 'K') ? ' · carta chiave!' : '') + (ids.some(id => CARDS[id].rarity === 'Z') ? ' · carta Zodiaco!' : '');
+      $('packRow').innerHTML = ids.map((id, i) => `<div class="flip${CARDS[id].rarity === 'Z' ? ' zflip' : ''}" tabindex="0" role="button" aria-label="Scopri la carta ${i + 1}"><div class="bk">✦</div><div class="fr">${fullCard(CARDS[id], { count: save.story.coll[id] })}</div></div>`).join('');
       // prima tocco: scopre la carta; tocco su una carta già scoperta: la mostra ingrandita (testo completo)
       $('packRow').querySelectorAll('.flip').forEach((f, i) => { f.onclick = () => { if (f.classList.contains('open')) zoom(CARDS[ids[i]]); else f.classList.add('open'); }; f.onkeydown = e => { if (e.key === 'Enter') f.click(); }; });
       $('packDone').textContent = save.story.packs.length ? `Apri la prossima (${save.story.packs.length})` : 'Continua';
@@ -859,7 +863,7 @@ function drawShop() {
     $('shopBody').innerHTML = `<div class="grid">${ids.map(id => `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] || 0 })}<button data-one="${id}" ${st.crystals >= PRICE[CARDS[id].rarity] ? '' : 'disabled'}>Compra · ◆ ${PRICE[CARDS[id].rarity]}</button></div>`).join('') || '<p class="mute">Nessuna carta.</p>'}</div>`;
   } else {
     const ids = applyFilter(ALL_IDS, shopF).filter(id => st.coll[id]);
-    const extra = Object.keys(st.coll).reduce((s, id) => s + Math.max(0, st.coll[id] - Math.max(3, reserved(id))) * SELL[CARDS[id].rarity], 0);
+    const extra = Object.keys(st.coll).reduce((s, id) => s + Math.max(0, st.coll[id] - Math.max(maxCopies(id), reserved(id))) * SELL[CARDS[id].rarity], 0);
     $('shopBody').innerHTML = `<div class="row" style="margin-bottom:12px"><button class="main" id="sellExtra" ${extra ? '' : 'disabled'}>Vendi tutte le copie oltre la terza · ◆ ${extra}</button><span class="mute" style="font-size:14px">Le copie usate nei mazzi della storia non si possono vendere.</span></div>
       <div class="grid">${ids.map(id => { const free = st.coll[id] - reserved(id); return `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] })}<button data-sell="${id}" ${free > 0 ? '' : 'disabled'}>${free > 0 ? `Vendi 1 · ◆ ${SELL[CARDS[id].rarity]}` : 'Usata nei mazzi'}</button></div>`; }).join('') || '<p class="mute">Nessuna carta con questi filtri.</p>'}</div>`;
   }
@@ -874,7 +878,7 @@ $('shopBody').onclick = async e => {
   if (b.dataset.one) { const id = b.dataset.one, p = PRICE[CARDS[id].rarity]; if (st.crystals >= p) { st.crystals -= p; st.coll[id] = (st.coll[id] || 0) + 1; persist(); renderShop(); } }
   if (b.dataset.sell) { const id = b.dataset.sell; if (st.coll[id] - reserved(id) > 0) { st.coll[id]--; if (!st.coll[id]) delete st.coll[id]; st.crystals += SELL[CARDS[id].rarity]; persist(); renderShop(); } }
   if (b.id === 'sellExtra') {
-    const plan = Object.keys(st.coll).map(id => [id, Math.max(0, st.coll[id] - Math.max(3, reserved(id)))]).filter(x => x[1]);
+    const plan = Object.keys(st.coll).map(id => [id, Math.max(0, st.coll[id] - Math.max(maxCopies(id), reserved(id)))]).filter(x => x[1]);
     const tot = plan.reduce((s, [id, n]) => s + n * SELL[CARDS[id].rarity], 0);
     if (await confirmBox(`Vendere ${plan.reduce((s, x) => s + x[1], 0)} copie oltre la terza per ◆ ${tot}?`, 'Vendi')) { for (const [id, n] of plan) st.coll[id] -= n; st.crystals += tot; persist(); }
     renderShop();
@@ -1313,7 +1317,7 @@ const MISSIONS = {
   magic: { n: 12, txt: () => 'Usa 12 magie', rw: 150, inc: (g, ids) => cnt(ids, d => d.type === 'magic') },
   brave: { n: 4, txt: () => 'Gioca 4 Brave', rw: 150, inc: (g, ids) => cnt(ids, d => d.type === 'brave') },
   nexus: { n: 3, txt: () => 'Schiera 3 Nexus', rw: 100, inc: (g, ids) => cnt(ids, d => d.type === 'nexus') },
-  rare: { n: 6, txt: () => 'Gioca 6 X-Rare o carte chiave', rw: 150, inc: (g, ids) => cnt(ids, d => d.rarity === 'X' || d.rarity === 'K') },
+  rare: { n: 6, txt: () => 'Gioca 6 X-Rare, carte chiave o Zodiaco', rw: 150, inc: (g, ids) => cnt(ids, d => d.rarity === 'X' || d.rarity === 'K' || d.rarity === 'Z') },
   perfect: { n: 1, txt: () => 'Vinci una partita senza perdere vite', rw: 200, inc: g => g.w && g.life >= (g.ml || 8) },
   fast: { n: 2, txt: () => 'Vinci 2 partite entro il turno 12', rw: 150, inc: g => g.w && g.t <= 12 },
   modes: { n: 2, txt: () => 'Vinci 2 partite tra Torre, Sfide dei personaggi, Coppa e Draft', rw: 'N', inc: g => g.w && ['tower', 'challenge', 'cup', 'draft'].includes(g.m) },
@@ -1401,7 +1405,7 @@ function renderTower() {
   if (!st.started) { $('towerBody').innerHTML = '<div class="item"><span>La Torre usa il mazzo della storia: inizia prima la storia.</span><button class="main" data-go="story">Vai alla storia</button></div>'; return; }
   const ckpt = Math.floor(t.best / 5) * 5;
   if (!t.run) {
-    $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il tuo record</b> dà un pacchetto (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I piani già superati danno 30 cristalli.</p>
+    $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il tuo record</b> dà un pacchetto (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I boss dei piani 10, 20, 30… danno anche una <b>carta Zodiaco</b> che non hai ancora. I piani già superati danno 30 cristalli.</p>
       <div class="statgrid"><div class="kpi"><b>${t.best}</b><span>record (piano più alto superato)</span></div><div class="kpi"><b>${(t.hist || []).length}</b><span>scalate fatte</span></div></div>
       <div class="row"><button class="main" data-tw="1">Inizia dal piano 1</button>${ckpt >= 5 ? `<button data-tw="${ckpt + 1}">Riparti dal piano ${ckpt + 1} (dopo l'ultimo boss battuto)</button>` : ''}</div>
       ${(t.hist || []).length ? `<h3 style="margin-top:18px">Ultime scalate</h3><div class="list">${t.hist.slice(0, 10).map(h => `<div class="item"><span>${esc(h.d)} · partenza dal piano ${h.from}</span><b>arrivato al piano ${h.to}${h.rec ? ' · nuovo record!' : ''}</b></div>`).join('')}</div>` : ''}`;
@@ -1428,7 +1432,10 @@ $('towerBody').onclick = async e => {
     const fl = towerFloor(t.run.floor);
     const win = await startGame({ mine, foe: towerFoeDeck(fl), foeName: fl.name, level: fl.lv, rules: fl.mod.r, mode: 'tower', deckName: (save.story.decks[save.story.active] || {}).name, noReward: true,
       onEnd: w => { const out = []; if (!w) return out;
-        if (fl.f > t.best) { t.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record!`); }
+        if (fl.f > t.best) { t.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record!`);
+          // ogni 10 piani (boss) superati per la prima volta: una carta Zodiaco che non hai ancora (del colore del boss se possibile)
+          if (fl.boss && fl.f % 10 === 0) { const all = ALL_IDS.filter(id => CARDS[id].rarity === 'Z'), miss = all.filter(id => !save.story.coll[id]), pool = miss.filter(id => CARDS[id].color === fl.col).length ? miss.filter(id => CARDS[id].color === fl.col) : miss.length ? miss : all;
+            const z = pool[Math.floor(Math.random() * pool.length)]; save.story.coll[z] = (save.story.coll[z] || 0) + 1; out.push(`${CARDS[z].glyph} Carta Zodiaco: «${CARDS[z].name}»!`); setTimeout(() => zoom(CARDS[z]), 600); } }
         else { earn(30); out.push(`Piano ${fl.f} superato: +30`); }
         t.run.floor++; persist(); return out; } });
     if (win == null) { show('tower'); return; }
@@ -1749,7 +1756,7 @@ function revealRare(def, pid) {
     const circle = `<svg class="kcircle" viewBox="0 0 400 400"><circle cx="200" cy="200" r="190"/><circle cx="200" cy="200" r="146"/><polygon points="${Array.from({ length: 6 }, (_, i) => { const t = i / 6 * Math.PI * 2 - Math.PI / 2; return (200 + Math.cos(t) * 146).toFixed(1) + ',' + (200 + Math.sin(t) * 146).toFixed(1); }).join(' ')}"/><polygon points="${Array.from({ length: 6 }, (_, i) => { const t = i / 6 * Math.PI * 2 + Math.PI / 2; return (200 + Math.cos(t) * 146).toFixed(1) + ',' + (200 + Math.sin(t) * 146).toFixed(1); }).join(' ')}"/>${runes}</svg>`;
     return fxOverlay('kreveal', `<div class="kveil"></div>${circle}<div class="kpillar"></div>${motes}<div class="kcap"><small>${who}</small>Carta chiave</div><div class="kcard">${fullCard(def, { big: true })}</div><div class="kname">${esc(def.name)}</div>`, 3000);
   }
-  return fxOverlay('xreveal2', `<div class="xflash"></div><div class="xrays"></div><div class="xring"></div><div class="xring r2"></div>${sparks(30, 'spark')}<div class="xcap2"><small>${who}</small>X-Rara</div><div class="xcard2">${fullCard(def, { big: true })}</div><div class="xname">${esc(def.name)}</div>`, 2400);
+  return fxOverlay('xreveal2', `<div class="xflash"></div><div class="xrays"></div><div class="xring"></div><div class="xring r2"></div>${sparks(30, 'spark')}<div class="xcap2"><small>${who}</small>${def.rarity === 'Z' ? `${def.glyph} Zodiaco · ${def.sign}` : 'X-Rara'}</div><div class="xcard2">${fullCard(def, { big: true })}</div><div class="xname">${esc(def.name)}</div>`, 2400);
 }
 function onFx(e) {
   if (!G) return;
@@ -1784,7 +1791,7 @@ function onFx(e) {
   else if (e.k === 'block') { setAnim(e.uid, 'guard', 520); const job = actFx(cardRect(e.uid), cardRect(e.vs), 'block', 'Blocca'); fxq.push(job || (() => sleep(ms(420)))); }
   else if (e.k === 'enter') {
     const c = findCard(e.uid);
-    if (c && (c.def.rarity === 'X' || c.def.rarity === 'K')) fxq.push(async () => { await revealRare(c.def, e.pid); setAnim(e.uid, 'enter', 620); });
+    if (c && (c.def.rarity === 'X' || c.def.rarity === 'K' || c.def.rarity === 'Z')) fxq.push(async () => { await revealRare(c.def, e.pid); setAnim(e.uid, 'enter', 620); });
     else setAnim(e.uid, 'enter', 620);
   }
   else if (e.k === 'brave') { setAnim(e.uid, 'braved', 750); fxq.push(() => sleep(ms(500))); }
@@ -1889,6 +1896,7 @@ const ABI = (() => {
     armor: s('<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="currentColor" fill-opacity=".3"/>'),
     double: s('<path d="M5 7l6 5-6 5M13 7l6 5-6 5"/>'),
     swift: s('<path d="M13 2L5 13h6l-1 9 8-12h-6z" fill="currentColor" fill-opacity=".35"/>'),
+    assault: s('<path d="M4 20L14 10M14 10l-3-1 4-5 5 5-5 4-1-3z" fill="currentColor" fill-opacity=".3"/><path d="M17 17a5 5 0 0 1-8 1"/>'),
     pack: s('<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 18c0-3 2-6 4-6s4 3 4 6c0 2-8 2-8 0z" fill="currentColor" fill-opacity=".35"/>'),
     kin: s('<path d="M12 21V8M7 13l5-5 5 5"/><circle cx="12" cy="4" r="2"/><path d="M4 21h16"/>'),
     fam: s('<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-6 5-6s5 3 5 6M11 20c0-3 2-6 5-6s5 3 5 6"/>'),
@@ -1925,7 +1933,7 @@ function abilIcons(d, inst, pid, lvF) {
   for (const k of d.kw || []) {
     if (k.k === 'double' && dblSym) continue;
     L(k);
-    const ttl = k.k === 'swift' ? 'Evocazione Lampo: si può evocare nella fase Flash, anche prima di bloccare' : k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
+    const ttl = k.k === 'assault' ? 'Assalto: quando attacca paga 1 core e si ripristina (1/turno)' : k.k === 'swift' ? 'Evocazione Lampo: si può evocare nella fase Flash, anche prima di bloccare' : k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
     const dots = k.k === 'armor' ? `<i class="dots">${k.colors.map(x => `<i style="background:${COLORS[x].hex}"></i>`).join('')}</i>` : '';
     out.push(tag('kw', ABI.K[k.k] + dots, (k.level > 1 ? `[LV${k.level}] ` : '') + ttl, '', need(k), isOn(k)));
   }
@@ -1946,7 +1954,7 @@ function renderAbiLegend() {
   const el = $('abiLegend'); if (!el || el.dataset.done) return; el.dataset.done = 1;
   const T = [['summon', 'Quando evocato', '#ffd75a'], ['attack', 'Quando attacca', '#ff6b5a'], ['block', 'Quando blocca', '#6ab8ff'], ['destroyed', 'Quando distrutto', '#b48cff'], ['flash', 'Flash', '#fff36b'], ['main', 'Magia / Nexus', '#8fe3a0']];
   const A = [['destroy', 'Distruggi'], ['destroyAll', 'Distruggi tutti'], ['coreShoot', 'Togli core'], ['coreCharge', 'Core extra'], ['exhaust', 'Esaurisci'], ['bounce', 'Torna in mano'], ['boost', '+BP'], ['weaken', '−BP'], ['refresh', 'Ripristina'], ['rally', 'Ripristina alleati'], ['heal', 'Cura vite'], ['draw', 'Pesca'], ['discard', 'Scarta'], ['seek', 'Cerca nel mazzo'], ['mill', 'Macina il mazzo'], ['revive', 'Riprendi dal Cimitero'], ['raise', 'Rianima'], ['barrier', 'Barriera'], ['smashNexus', 'Distruggi Nexus'], ['change', 'Cambio'], ['grant', 'Conferisci abilità'], ['steal', 'Ruba']];
-  const K = [['swift', 'Evocazione Lampo'], ['clash', 'Scontro'], ['armor', 'Armatura'], ['double', 'Doppio colpo'], ['aura', 'Aura di colore'], ['fam', 'Famiglia'], ['pack', 'Branco'], ['kin', 'Richiamo']];
+  const K = [['swift', 'Evocazione Lampo'], ['assault', 'Assalto'], ['clash', 'Scontro'], ['armor', 'Armatura'], ['double', 'Doppio colpo'], ['aura', 'Aura di colore'], ['fam', 'Famiglia'], ['pack', 'Branco'], ['kin', 'Richiamo']];
   el.innerHTML = `<div class="mc" style="width:auto;border:0;background:none;cursor:default"><div class="abil">${T.map(([k, n, c]) => `<span class="ab" style="--tc:${c}"><i class="tg" style="position:static;width:12px;height:12px">${ABI.T[k]}</i>&nbsp;${n}</span>`).join('')}</div>
     <div class="abil">${A.map(([k, n]) => `<span class="ab">${ABI.A[k]}&nbsp;${n}</span>`).join('')}${K.map(([k, n]) => `<span class="ab kw">${ABI.K[k]}&nbsp;${n}</span>`).join('')}</div>
     <p class="mute" style="font-size:13px">Il bordo indica quando si attiva; il segno piccolo in alto è il livello richiesto (● = serve il Soul Core, + = serve un altro spirito della stessa famiglia). Le icone spente non sono ancora attive.</p></div>`;

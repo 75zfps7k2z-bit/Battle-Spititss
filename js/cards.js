@@ -771,6 +771,27 @@ S2('b97', 'Serpente delle Alghe', 'C', 'Abissale', 3, 'green', L3([1, 3000], [3,
 S2('b98', 'Corazzata degli Abissi', 'R', 'Macchina', 5, 'white', L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [mill(2)])], KW(armor(['red', 'green'])));
 S2('b99', 'Medusa Luminosa', 'C', 'Abissale', 2, 'yellow', L3([1, 2000], [2, 3000], [4, 5000]), [E('summon', [draw(1)], { level: 2 })]);
 
+// Set «Lampo» (75–77): Evocazione Lampo e carte che proteggono le vite, pensate per la modalità Classica a 5 vite
+const swift = level => ({ k: 'swift', level });
+S('r75', 'Falco di Brace', 'C', 'Bestia alata', 2, L([1, 2000], [3, 4000]), [E('summon', [boostSelf(1000)])], KW(swift()));
+S('r76', 'Leone Fulmineo', 'R', 'Bestia alata', 4, L3([1, 4000], [3, 6000], [4, 8000]), [E('summon', [destroy(2000)])], KW(swift()));
+M('r77', 'Muro di Fiamme', 'C', 3, [E('flash', [barrier()])]);
+S('p75', 'Ombra Repentina', 'C', 'Spettro', 2, L([1, 2000], [3, 4000]), [E('summon', [shoot(1)])], KW(swift()));
+S('p76', 'Mietitore Silente', 'R', 'Spettro', 4, L3([1, 4000], [3, 6000], [4, 8000]), [E('block', [shoot(1)])], KW(swift()));
+M('p77', 'Patto delle Anime', 'R', 5, [E('main', [heal(1), shoot(1)])]);
+S('g75', 'Lepre del Vento', 'C', 'Bestia', 2, L([1, 2000], [2, 4000]), [E('block', [boostSelf(1000)])], KW(swift()));
+S('g76', 'Cervo Lesto', 'R', 'Bestia', 4, L3([1, 4000], [3, 6000], [5, 9000]), [E('block', [exhaust(1)])], KW(swift()));
+M('g77', 'Linfa Vitale', 'C', 4, [E('main', [heal(1), charge(1)])]);
+S('w75', 'Sentinella a Molla', 'C', 'Macchina', 2, L([1, 5000], [3, 7000]), [E('block', [boostSelf(2000)])], KW(swift()));
+S('w76', 'Guardiano Meccanico', 'R', 'Macchina', 4, L3([1, 8000], [3, 10000], [5, 13000]), [E('block', [refresh])], KW(swift()));
+M('w77', "Scudo d'Acciaio", 'C', 2, [E('flash', [barrier(), draw(1)])]);
+S('y75', 'Fata Lampo', 'C', 'Fata', 2, L([1, 3000], [3, 5000]), [E('summon', [draw(1)])], KW(swift()));
+S('y76', 'Angelo Custode', 'R', 'Angelo', 4, L3([1, 4000], [3, 6000], [4, 8000]), [E('summon', [heal(1)])], KW(swift()));
+M('y77', 'Benedizione Solare', 'R', 5, [E('main', [heal(2)])]);
+S('b75', 'Pesce Volante', 'C', 'Abissale', 2, L([1, 3000], [3, 5000]), [E('summon', [bounce(2)])], KW(swift()));
+S('b76', 'Squalo Guardiano', 'R', 'Abissale', 4, L3([1, 7000], [3, 9000], [5, 12000]), [E('block', [bounce(3)])], KW(swift()));
+M('b77', 'Marea Ristoratrice', 'C', 3, [E('flash', [heal(1), draw(1)])]);
+
 // Atto II: carte chiave di Selene (Blu/Giallo) e Dario (Viola/Rosso)
 S2('b79', 'Balena delle Memorie', 'X', 'Abissale', 6, 'yellow', L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [weaken(3000)], { level: 2 })]); KEY('b79', 'selene');
 M('y79', 'Pagina Ritrovata', 'X', 3, [E('main', [revive(6), draw(1)])]); CARDS.y79.colors = ['yellow', 'blue']; KEY('y79', 'selene');

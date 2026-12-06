@@ -69,14 +69,14 @@ const CHAPTERS = [
       ['kel', 'Le mie macchine non si rubano. Si battono. Se ci riesci, ti mostro i miei dati sul fenomeno.'],
     ],
     outro: [['kel', 'Interessante. Il grigio segue sei linee che partono dal centro di Vael.'], ['kel', 'Ogni linea passa per un santuario. Il prossimo è quello del Sole.']] },
-  { id: 5, title: 'Il tempio del Sole', place: 'Santuario di Aurea', foe: 'aurin', diff: 'easy',
+  { id: 5, title: 'Il tempio del Sole', place: 'Santuario di Aurea', foe: 'aurin', diff: 'casual-70',
     intro: [
       ['aurin', 'Il Sole mi ha mostrato il tuo arrivo, viaggiatore di un altro cielo.'],
       ['leo', 'Allora sai anche come tornare a casa?'],
       ['aurin', 'Forse. Ma solo chi custodisce sei colori può aprire il varco. Mostrami la tua luce.'],
     ],
     outro: [['aurin', 'La tua luce è sincera. Ma attento: qualcuno ti segue da giorni, nascosto nell\'ombra.'], ['mira', 'Nell\'ombra? Chi?!']], reward: 'X' },
-  { id: 6, title: 'Il ragazzo delle lanterne', place: 'Valle delle Lanterne', foe: 'corvin', diff: 'casual-65',
+  { id: 6, title: 'Il ragazzo delle lanterne', place: 'Valle delle Lanterne', foe: 'corvin', diff: 'casual-75',
     intro: [
       ['corvin', 'Finalmente. Ti ho osservato abbastanza.'],
       ['leo', 'Sei tu che ci seguivi? Chi sei?'],
@@ -105,7 +105,7 @@ const CHAPTERS = [
       ['sable', 'Allora vi spegnerò, come tutto il resto. Ho 6 vite: non cadrò facilmente.'],
     ],
     outro: [['sable', 'Impossibile… il colore… è tornato…'], ['corvin', 'La porta è aperta. Orrath è in cima.']] },
-  { id: 10, title: 'Il Senzacolore', place: 'Cima del Mondo', foe: 'orrath', diff: 'hard', rules: { life: 9, reserve: 5 },
+  { id: 10, title: 'Il Senzacolore', place: 'Cima del Mondo', foe: 'orrath', diff: 'hard', rules: { life: 9, reserve: 5, foe: { life: 8 } },
     intro: [
       ['orrath', 'Un bambino di un altro mondo. È questo che Vael mi oppone?'],
       ['leo', 'Non sono solo. Ho con me la foresta, il mare, il ghiaccio, il sole, le ombre e il fuoco.'],

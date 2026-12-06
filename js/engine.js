@@ -53,6 +53,7 @@ function kwText(k) {
   const lv = k.level ? `[LV${k.level}] ` : '';
   if (k.k === 'clash') return `${lv}[Scontro] Quando attacca, l'avversario deve bloccarlo se può.`;
   if (k.k === 'double') return `${lv}[Doppio colpo] Se non è bloccato, toglie 1 vita in più.`;
+  if (k.k === 'swift') return `${lv}[Evocazione Lampo] Puoi evocarlo nella fase Flash, anche durante l'attacco avversario prima di bloccare.`;
   if (k.k === 'armor') return `${lv}[Armatura: ${k.colors.map(c => COLORS[c].it).join('/')}] Immune agli effetti nemici di ${k.colors.length > 1 ? 'questi colori' : 'questo colore'}.`;
   return '';
 }
@@ -296,10 +297,14 @@ class Game {
     return p.hand.filter(h => h.def.type === 'spirit' && h.def.cost <= max);
   }
   isFlash(def) { return def.type === 'magic' && (def.effects || []).some(e => e.trigger === 'flash'); }
+  isSwift(def) { return def.type === 'spirit' && !def.brave && (def.kw || []).some(k => k.k === 'swift'); }
   canPlay(pid, card, mode = 'summon') {
     if (this.winner != null) return false;
     const p = this.P(pid), cost = this.costFor(pid, card.def);
-    if (this.flashWindow === pid) return this.isFlash(card.def) && p.reserve >= cost && (!this.isChange(card.def) || this.changeOptions(pid, card.def).length > 0);
+    if (this.flashWindow === pid) {
+      if (this.isSwift(card.def)) return this.spirits(pid).length < MAX_SPIRITS && p.reserve >= cost + this.minCores(card.def);
+      return this.isFlash(card.def) && p.reserve >= cost && (!this.isChange(card.def) || this.changeOptions(pid, card.def).length > 0);
+    }
     if (this.phase !== 'main' || this.active !== pid || this.flashWindow != null) return false;
     if (this.isChange(card.def)) return false;
     if (card.def.type === 'brave' && mode === 'brave') return p.reserve >= cost && this.braveTargets(pid, card).length > 0;
@@ -425,6 +430,12 @@ class Game {
     await this.triggers(att, 'attack', pid);
     if (p.field.includes(att) && this.winner == null) await this.nexusTrig(pid, 'allyAttack', att);
     if (!p.field.includes(att) || this.winner != null) { this.check(); return true; }
+    // Evocazione Lampo: prima di bloccare, chi difende può evocare uno spirito con [Evocazione Lampo]
+    if (this.winner == null && op.hand.some(c => this.isSwift(c.def))) {
+      this.flashWindow = o; const ok = op.hand.some(c => this.isSwift(c.def) && this.canPlay(o, c)); this.flashWindow = null;
+      if (ok) { this.flashWindow = o; this.preBlock = true; this.onChange(); await this.ctrl[o].flash(this, o, { attacker: att, blocker: null, pre: true }); this.flashWindow = null; this.preBlock = false; this.check(); }
+      if (this.winner != null || !p.field.includes(att)) { this.onChange(); return true; }
+    }
     const blockers = this.spirits(o).filter(c => !c.exhausted && this.level(c) > 0);
     let bi = -1;
     const clash = this.hasKw(att, 'clash');
@@ -915,11 +926,20 @@ function makeAI(level = 'normal') {
       }
     },
     async flash(g, pid, battle) {
-      if (level === 'easy') return;
       const p = g.P(pid), o = g.opp(pid), { attacker, blocker } = battle;
       const defending = g.active !== pid;
+      // Evocazione Lampo prima del blocco: evoca lo spirito che può fermare l'attacco (o almeno fare da muro se le vite sono poche)
+      if (battle.pre) {
+        const sw = p.hand.filter(c => g.isSwift(c.def) && g.canPlay(pid, c)).map(c => ({ c, bp: c.def.levels[0].bp })).sort((x, y) => y.bp - x.bp);
+        const free = g.spirits(pid).filter(c => !c.exhausted && g.level(c) > 0 && g.bp(c) > g.bp(attacker)).length;
+        const danger = p.life <= g.damageOf(attacker) + 1;
+        const pick = sw.find(x => x.bp > g.bp(attacker)) || (danger && !free ? sw[0] : null);
+        if (pick && (level !== 'easy' || Math.random() < .5) && !free) await g.play(pid, pick.c);
+        return;
+      }
+      if (level === 'easy') return;
       for (const c of [...p.hand]) {
-        if (!g.canPlay(pid, c)) continue;
+        if (c.def.type !== 'magic' || !g.canPlay(pid, c)) continue;
         if (g.isChange(c.def)) {
           const mine = defending ? blocker : attacker, theirs = defending ? attacker : blocker;
           if (!mine || !theirs) continue;

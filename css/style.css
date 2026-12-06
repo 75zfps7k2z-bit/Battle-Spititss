@@ -738,3 +738,10 @@ li .flashmk.sm,.dln .flashmk.sm{margin:0 4px 0 2px;vertical-align:middle}
 .dl li.dlh{border-bottom:2px solid var(--ty);margin-top:8px;padding:2px 0;font:700 13px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ty)}
 .dl li.dlh b{flex:1}
 .droffer .drc.pick{opacity:.92}.droffer .drc.pick.in{opacity:1}
+
+/* v23.3 formato Classica */
+.fmtbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 14px;padding:8px 10px;border:1px solid var(--line,#ffffff1f);border-radius:12px;background:#0b0f26aa}
+.fmtbar .fl{font:700 12px "Chakra Petch",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-right:4px}
+.fmtbar button{min-height:32px;border-radius:999px;padding:0 14px}
+.fmtbar button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+.fmtbar .fi{font-size:12.5px;flex:1 1 260px}

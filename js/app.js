@@ -32,6 +32,7 @@ const GLOSS = {
   'Richiamo': 'La carta costa meno se quando la giochi hai in campo uno spirito della famiglia indicata.',
   'Con un altro': "L'effetto si attiva solo se hai in campo un altro spirito della famiglia indicata.",
   'Scontro': "Quando lo spirito attacca, l'avversario deve bloccarlo se ha uno spirito pronto.",
+  'Evocazione Lampo': "Lo spirito si può evocare nella fase Flash. Quando l'avversario attacca, prima di scegliere il blocco, puoi evocarlo pagando costo e core dalla Riserva e bloccare subito con lui.",
   'Doppio colpo': "Se l'attacco non viene bloccato, l'avversario perde 1 vita in più. Un attacco toglie al massimo 2 vite.",
   'Riduzione': 'Finché il Nexus è in campo (al livello indicato), le carte indicate ti costano meno. Due copie dello stesso Nexus non si sommano.',
   'Quando perdi vite': "L'effetto si attiva subito dopo che un attacco avversario non bloccato ti ha tolto vite.",
@@ -51,7 +52,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.2';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.3';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
@@ -95,14 +96,39 @@ function mergeSave(s) {
 
 // ================= navigazione =================
 let current = 'home';
+// ===== Formato Classica (5 vite, come la serie): sfida libera, coppa, torre, sfide dei personaggi =====
+const FMT_MODES = ['free', 'cup', 'tower', 'challenge'], FMT_SCREENS = ['free', 'cup', 'tower', 'chal'];
+const isClassic = () => save.format === 'classic';
+function classicRules(r = {}, mode) {
+  const s = x => Math.max(1, Math.round(x * 5 / 8)), out = { ...r, life: mode === 'free' ? 5 : r.life ? s(r.life) : 5 };
+  for (const k of ['me', 'foe']) if (r[k] && r[k].life) out[k] = { ...r[k], life: s(r[k].life) };
+  return out;
+}
+// mazzi dell'IA in Classica: al posto delle 6 carte più deboli del colore principale entrano le carte del set Lampo
+function classicize(deck) {
+  const cnt = {}; deck.forEach(id => { const c = CARDS[id].color; cnt[c] = (cnt[c] || 0) + 1; });
+  const main = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0][0], p = main[0], add = [p + '75', p + '75', p + '76', p + '76', p + '77', p + '77'].filter(id => CARDS[id]);
+  if (deck.some(id => /^[a-z]7[5-7]$/.test(id))) return deck;
+  const out = [...deck], weak = out.map((id, i) => ({ id, i, r: CARD_RATING[id] || .5 })).filter(x => CARDS[x.id].color === main && !['K', 'X'].includes(CARDS[x.id].rarity)).sort((x, y) => x.r - y.r).slice(0, add.length);
+  weak.sort((x, y) => y.i - x.i).forEach(x => out.splice(x.i, 1));
+  return [...out, ...add.slice(0, weak.length)];
+}
+function paintFmt() {
+  for (const sid of FMT_SCREENS) { const sc = $(sid); if (!sc) continue; let el = sc.querySelector('.fmtbar');
+    if (!el) { el = document.createElement('div'); el.className = 'fmtbar'; sc.querySelector('.bar').after(el); }
+    el.innerHTML = `<span class="fl">Formato</span><button data-fmt="std" class="${isClassic() ? '' : 'on'}">Standard · 8 vite</button><button data-fmt="classic" class="${isClassic() ? 'on' : ''}">Classica · 5 vite</button><span class="mute fi">${isClassic() ? 'Regole della serie: 5 vite, 3 core + Soul Core, 4 carte. Ogni blocco conta; l\'IA usa le carte del set Lampo.' : '8 vite, 4 core, 4 carte (come la storia).'}</span>`; }
+  for (const [k, v] of [['fLife', '5'], ['fRes', '4'], ['fHand', '4']]) if ($(k)) { $(k).disabled = isClassic(); if (isClassic()) $(k).value = v; }
+}
 function show(id, opts = {}) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   current = id; window.scrollTo(0, 0);
+  if (FMT_SCREENS.includes(id)) setTimeout(paintFmt);
   const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, miss: renderMissions, chal: renderChal, tower: renderTower, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
   if (init) init();
   if (id !== 'game' && id !== 'pack' && (rewardQ.cr || rewardQ.packs.length)) setTimeout(function wait() { if (document.querySelector('#modal.on, .fxov')) return setTimeout(wait, 300); showRewards(); }, 120);
 }
 function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'miss', 'chal', 'tower', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
+document.addEventListener('click', e => { const fb = e.target.closest('[data-fmt]'); if (fb) { save.format = fb.dataset.fmt; persist(); refreshCurrent(); paintFmt(); return; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, { tab: b.dataset.tab });
 });
@@ -304,7 +330,7 @@ $('resPk').onclick = () => { if (save.story.packs.length) openPacks('home'); };
 
 // ================= COLLEZIONE / FILTRI =================
 const ABIL = [
-  ['clash', 'Scontro', d => hasKwd(d, 'clash')], ['double', 'Doppio colpo', d => hasKwd(d, 'double')], ['armor', 'Armatura', d => hasKwd(d, 'armor')],
+  ['swift', 'Evocazione Lampo', d => hasKwd(d, 'swift')], ['clash', 'Scontro', d => hasKwd(d, 'clash')], ['double', 'Doppio colpo', d => hasKwd(d, 'double')], ['armor', 'Armatura', d => hasKwd(d, 'armor')],
   ['aura', 'Bonus colore', d => !!d.aura && !d.aura.family], ['family', 'Famiglia / Branco / Richiamo', d => !!(d.pack || d.kin || (d.aura && d.aura.family) || (d.effects || []).some(e => e.ifFam))], ['change', 'Cambio', d => hasAct(d, 'change')], ['flash', 'Flash', d => (d.effects || []).some(e => e.trigger === 'flash')],
   ['soul', 'Soul Core', d => (d.effects || []).some(e => e.soul)], ['bicolor', 'Bicolore', d => !!d.colors],
   ['destroy', 'Distruggi', d => hasAct(d, 'destroy') || (d.brave && (d.brave.effects || []).some(e => e.actions.some(a => a.do === 'destroy')))],
@@ -320,13 +346,13 @@ const ABIL = [
   ['seek', 'Cerca nel mazzo', d => hasActA(d, 'seek')], ['mass', 'Colpisce tutti', d => hasActA(d, 'destroyAll') || (d.effects || []).some(e => e.actions.some(x => x.target === 'all'))],
   ['lv1', 'Abilità al LV1', d => d.tier === 1], ['lv2', 'Abilità al LV2', d => d.tier === 2], ['lv3', 'Abilità al LV3 o Soul', d => d.tier === 3],
 ];
-const setOf = id => +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
+const setOf = id => +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
 const FGROUPS = [
   ['color', 'Colore', COLS.map(c => [c, COLORS[c].it])],
   ['type', 'Tipo', Object.entries(TYPE_IT)],
   ['cost', 'Costo', [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => [String(c), c === 8 ? '8+' : String(c)])],
   ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave']]],
-  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['M', 'Arcani'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
+  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['M', 'Arcani'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
   ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
 ];
 // filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
@@ -336,7 +362,7 @@ const ABIL_CATS = [
   ['Rimozione e disturbo', ['destroy', 'mass', 'coreShoot', 'exhaust', 'bounce', 'weaken', 'mill', 'smash', 'change']],
   ['Potenziamento e difesa', ['boost', 'refresh', 'grant', 'barrier']],
   ['Risorse', ['draw', 'seek', 'coreCharge', 'heal', 'revive']],
-  ['Parole chiave e livelli', ['clash', 'double', 'armor', 'soul', 'lv1', 'lv2', 'lv3']],
+  ['Parole chiave e livelli', ['swift', 'clash', 'double', 'armor', 'soul', 'lv1', 'lv2', 'lv3']],
   ['Famiglia, colori e Nexus', ['family', 'aura', 'bicolor', 'discount']],
 ];
 const FAMILIES = [...new Set(Object.values(CARDS).filter(d => d.type === 'spirit' || d.type === 'brave').map(d => d.family).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'it'));
@@ -1086,6 +1112,7 @@ $('statsBody').onclick = async e => {
 function tutorialTip() {
   if (!tutOn || !G || G.winner != null) return '';
   const me = G.P(HUMAN), mine = G.active === HUMAN;
+  if (G.flashWindow === HUMAN && G.preBlock) return 'Evocazione Lampo: prima di decidere il blocco puoi evocare uno spirito con [Evocazione Lampo] (pulsante «Evoca» sulla carta). Poi premi «Continua».';
   if (G.flashWindow === HUMAN) return 'Finestra Flash: durante una battaglia puoi usare le magie con [Flash] (pulsante «Flash» sulla carta). Se non ti servono, premi «Continua».';
   if (!mine) return "È il turno dell'avversario. Se attacca, potrai scegliere se bloccare con uno spirito pronto: vince il BP più alto, a parità si distruggono entrambi. Se non blocchi perdi vite.";
   if (G.phase === 'main') {
@@ -1638,7 +1665,7 @@ $('fStart').onclick = async () => {
     if (v.startsWith('t')) { const t = THEMES.find(x => x.id === v.slice(1)); return { deck: themeDeck(t.id), name: `IA · ${t.name}` }; }
     const [c1, c2] = v.slice(1).split('-'); return { deck: mixedDeck([c1, c2]), name: `IA · ${FAMN[c1]} e ${FAMN[c2]}` };
   };
-  const mine = m.startsWith('d') ? save.free.decks[+m.slice(1)].ids : parseP(m).deck;
+  const mine = m.startsWith('d') ? save.free.decks[+m.slice(1)].ids : isClassic() ? classicize(parseP(m).deck) : parseP(m).deck;
   let foe, foeName;
   if (f === 'random') { const opts = [...COMPETITIVE.map(k => 'k' + k.id), ...PAIRS.map(p => 'm' + p.join('-')), ...THEMES.map(t => 't' + t.id)]; ({ deck: foe, name: foeName } = parseP(opts[Math.floor(Math.random() * opts.length)])); }
   else if (f.startsWith('m') || f.startsWith('t') || f.startsWith('k')) ({ deck: foe, name: foeName } = parseP(f));
@@ -1861,6 +1888,7 @@ const ABI = (() => {
     clash: s('<path d="M4 4l10 10M14 20l6-6M17 17l3 3M20 4L10 14M4 14l6 6M7 17l-3 3"/>'),
     armor: s('<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="currentColor" fill-opacity=".3"/>'),
     double: s('<path d="M5 7l6 5-6 5M13 7l6 5-6 5"/>'),
+    swift: s('<path d="M13 2L5 13h6l-1 9 8-12h-6z" fill="currentColor" fill-opacity=".35"/>'),
     pack: s('<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 18c0-3 2-6 4-6s4 3 4 6c0 2-8 2-8 0z" fill="currentColor" fill-opacity=".35"/>'),
     kin: s('<path d="M12 21V8M7 13l5-5 5 5"/><circle cx="12" cy="4" r="2"/><path d="M4 21h16"/>'),
     fam: s('<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2-6 5-6s5 3 5 6M11 20c0-3 2-6 5-6s5 3 5 6"/>'),
@@ -1897,7 +1925,7 @@ function abilIcons(d, inst, pid, lvF) {
   for (const k of d.kw || []) {
     if (k.k === 'double' && dblSym) continue;
     L(k);
-    const ttl = k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
+    const ttl = k.k === 'swift' ? 'Evocazione Lampo: si può evocare nella fase Flash, anche prima di bloccare' : k.k === 'armor' ? 'Armatura: immune agli effetti avversari ' + k.colors.map(x => COLORS[x].it).join('/') : k.k === 'clash' ? 'Scontro: quando attacca, l\'avversario deve bloccare se può' : 'Doppio colpo';
     const dots = k.k === 'armor' ? `<i class="dots">${k.colors.map(x => `<i style="background:${COLORS[x].hex}"></i>`).join('')}</i>` : '';
     out.push(tag('kw', ABI.K[k.k] + dots, (k.level > 1 ? `[LV${k.level}] ` : '') + ttl, '', need(k), isOn(k)));
   }
@@ -1918,7 +1946,7 @@ function renderAbiLegend() {
   const el = $('abiLegend'); if (!el || el.dataset.done) return; el.dataset.done = 1;
   const T = [['summon', 'Quando evocato', '#ffd75a'], ['attack', 'Quando attacca', '#ff6b5a'], ['block', 'Quando blocca', '#6ab8ff'], ['destroyed', 'Quando distrutto', '#b48cff'], ['flash', 'Flash', '#fff36b'], ['main', 'Magia / Nexus', '#8fe3a0']];
   const A = [['destroy', 'Distruggi'], ['destroyAll', 'Distruggi tutti'], ['coreShoot', 'Togli core'], ['coreCharge', 'Core extra'], ['exhaust', 'Esaurisci'], ['bounce', 'Torna in mano'], ['boost', '+BP'], ['weaken', '−BP'], ['refresh', 'Ripristina'], ['rally', 'Ripristina alleati'], ['heal', 'Cura vite'], ['draw', 'Pesca'], ['discard', 'Scarta'], ['seek', 'Cerca nel mazzo'], ['mill', 'Macina il mazzo'], ['revive', 'Riprendi dal Cimitero'], ['raise', 'Rianima'], ['barrier', 'Barriera'], ['smashNexus', 'Distruggi Nexus'], ['change', 'Cambio'], ['grant', 'Conferisci abilità'], ['steal', 'Ruba']];
-  const K = [['clash', 'Scontro'], ['armor', 'Armatura'], ['double', 'Doppio colpo'], ['aura', 'Aura di colore'], ['fam', 'Famiglia'], ['pack', 'Branco'], ['kin', 'Richiamo']];
+  const K = [['swift', 'Evocazione Lampo'], ['clash', 'Scontro'], ['armor', 'Armatura'], ['double', 'Doppio colpo'], ['aura', 'Aura di colore'], ['fam', 'Famiglia'], ['pack', 'Branco'], ['kin', 'Richiamo']];
   el.innerHTML = `<div class="mc" style="width:auto;border:0;background:none;cursor:default"><div class="abil">${T.map(([k, n, c]) => `<span class="ab" style="--tc:${c}"><i class="tg" style="position:static;width:12px;height:12px">${ABI.T[k]}</i>&nbsp;${n}</span>`).join('')}</div>
     <div class="abil">${A.map(([k, n]) => `<span class="ab">${ABI.A[k]}&nbsp;${n}</span>`).join('')}${K.map(([k, n]) => `<span class="ab kw">${ABI.K[k]}&nbsp;${n}</span>`).join('')}</div>
     <p class="mute" style="font-size:13px">Il bordo indica quando si attiva; il segno piccolo in alto è il livello richiesto (● = serve il Soul Core, + = serve un altro spirito della stessa famiglia). Le icone spente non sono ancora attive.</p></div>`;
@@ -1942,8 +1970,8 @@ function miniCard(c, pid, mode) {
   }
   let acts = '', ok = false;
   if (pid === HUMAN && G.winner == null && mode !== 'pick') {
-    if (mode === 'hand' && G.flashWindow === HUMAN && G.isFlash(d)) {
-      const can = G.canPlay(HUMAN, c); ok = can; acts += `<button data-flash="${c.uid}" ${can ? '' : 'disabled'}>Flash</button>`;
+    if (mode === 'hand' && G.flashWindow === HUMAN && (G.isFlash(d) || G.isSwift(d))) {
+      const can = G.canPlay(HUMAN, c); ok = can; acts += `<button data-flash="${c.uid}" ${can ? '' : 'disabled'}>${G.isSwift(d) ? 'Evoca' : 'Flash'}</button>`;
     } else if (!busy && G.active === HUMAN && G.flashWindow == null) {
       if (mode === 'hand' && G.phase === 'main') {
         const can = G.canPlay(HUMAN, c); ok = can;
@@ -2003,7 +2031,8 @@ function renderGame() {
   let title = G.winner != null ? (G.winner === HUMAN ? 'Vittoria!' : 'Sconfitta') : `Turno ${G.turn} · ${mine ? 'Tocca a te' : 'Tocca a ' + G.P(1).name}`;
   $('steps').innerHTML = ['start', 'main', 'attack', 'end'].map(k => `<span class="${G.phase === k ? 'on' : ''}">${PH[k]}</span>`).join('');
   let b = '', hint = '';
-  if (G.flashWindow === HUMAN) { title = 'Finestra Flash'; b = `<button class="main" id="flashOk">Continua</button>`; hint = 'Puoi usare le magie con [Flash] prima che la battaglia si risolva.'; }
+  if (G.flashWindow === HUMAN && G.preBlock) { title = 'Evocazione Lampo'; b = `<button class="main" id="flashOk">Continua</button>`; hint = 'Puoi evocare uno spirito con [Evocazione Lampo] e usarlo subito per bloccare.'; }
+  else if (G.flashWindow === HUMAN) { title = 'Finestra Flash'; b = `<button class="main" id="flashOk">Continua</button>`; hint = 'Puoi usare le magie con [Flash] prima che la battaglia si risolva.'; }
   else if (G.winner == null && mine && !busy) {
     if (G.phase === 'main') { b = `${undoStack.length ? '<button id="undo" title="Annulla l\'ultima mossa">↶ Annulla</button>' : ''}<button class="main" id="toAtk">Fase d'attacco ›</button>`; hint = 'Gioca carte dalla mano e sposta i core (◆) tra Riserva e spiriti per alzarne il livello.'; }
     if (G.phase === 'attack') { b = `<button class="main" id="endT">Fine turno ›</button>`; hint = "Scegli gli spiriti da mandare all'attacco."; }
@@ -2121,6 +2150,7 @@ function botFor(level) {
 }
 function endGame() { gameId++; G = null; document.querySelectorAll('.fxov').forEach(x => x.remove()); mainDone = attackDone = flashDone = null; busy = flashBusy = false; $('modal').classList.remove('on'); fxq.length = 0; $('fx').innerHTML = ''; endResolve = null; }
 function startGame(cfg) {
+  if (isClassic() && FMT_MODES.includes(cfg.mode)) cfg = { ...cfg, rules: classicRules(cfg.rules, cfg.mode), foe: classicize(cfg.foe), classic: true };
   return new Promise(async resolve => {
     endGame(); const id = gameId; endResolve = resolve;
     show('game');

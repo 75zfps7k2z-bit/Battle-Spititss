@@ -18,9 +18,9 @@ const PACKS = {
 };
 const PRICE_NOTE = 1, COLOR_PACK_PRICE = 180;
 // premi in pacchetti (v22.1): quando vinci un pacchetto scegli all'apertura se standard o di un colore
-const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 ? ['G', 'L'] : ch.id <= 12 ? ['S', 'G'] : ['G', 'G'];
+const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 || ch.id === 24 ? ['G', 'L'] : ch.id <= 12 ? ['S', 'G'] : ch.id <= 14 ? ['G', 'G'] : ['S', 'G'];
 const TOUR_PACK = i => i >= 7 ? 'G' : i >= 4 ? 'S' : 'N', REPLAY_EVERY = 3;
-const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario · Atto II: 11–12 Argento e Oro, 13–14 due Ori, 15 Oro e Leggendario (capitoli 5, 10 e 15: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa (16 sfidanti): campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti si parte dall\'Oro. Torre: un pacchetto a ogni nuovo piano superato (più uno del colore del boss). Sfide dei personaggi: Bustina o Argento del suo colore. Missioni settimanali: cristalli o Bustine, tutte e 5 un Pacchetto Oro. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
+const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario · Atto II: 11–12 Argento e Oro, 13–14 due Ori, 15 Oro e Leggendario · Racconti di Vael (16–24): Argento e Oro, l\'ultimo Oro e Leggendario (capitoli 5, 10, 15 e 24: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa (16 sfidanti): campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti si parte dall\'Oro. Torre: un pacchetto a ogni nuovo piano superato (più uno del colore del boss). Sfide dei personaggi: Bustina o Argento del suo colore. Missioni settimanali: cristalli o Bustine, tutte e 5 un Pacchetto Oro. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
 const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400, Z: 800 },
   maxCopies = id => CARDS[id] && CARDS[id].rarity === 'Z' ? 1 : 3, PITY = 7, WIN = { easy: 40, normal: 70, hard: 100, expert: 140 };
 const GLOSS = {
@@ -54,9 +54,11 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.4';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.5';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
+// agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
+const HOOK = { game: [], turn: [], stats: [], home: [], start: [] };
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); if (t) return JSON.parse(t); } catch (e) {} return null; }
 let saveTimer = null;
 function persist() {
@@ -125,11 +127,12 @@ function show(id, opts = {}) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   current = id; window.scrollTo(0, 0);
   if (FMT_SCREENS.includes(id)) setTimeout(paintFmt);
+  if (window.EXTRA_SCREENS && EXTRA_SCREENS[id]) setTimeout(() => EXTRA_SCREENS[id]());
   const init = { shop: () => renderShop(), home: () => { renderHome(); renderAbiLegend(); }, stats: renderStats, miss: renderMissions, chal: renderChal, tower: renderTower, puz: renderPuz, daily: renderDaily, draft: renderDraft, story: renderStory, tour: renderTour, cup: renderCup, free: renderFree, coll: renderColl, decks: () => renderDecks(opts.tab) }[id];
   if (init) init();
   if (id !== 'game' && id !== 'pack' && (rewardQ.cr || rewardQ.packs.length)) setTimeout(function wait() { if (document.querySelector('#modal.on, .fxov')) return setTimeout(wait, 300); showRewards(); }, 120);
 }
-function refreshCurrent() { if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'miss', 'chal', 'tower', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
+function refreshCurrent() { if (window.EXTRA_SCREENS && EXTRA_SCREENS[current]) { show(current); return; } if (['home', 'story', 'tour', 'cup', 'stats', 'puz', 'daily', 'draft', 'miss', 'chal', 'tower', 'free', 'coll', 'decks', 'shop'].includes(current)) show(current); }
 document.addEventListener('click', e => { const fb = e.target.closest('[data-fmt]'); if (fb) { save.format = fb.dataset.fmt; persist(); refreshCurrent(); paintFmt(); return; } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go, { tab: b.dataset.tab });
@@ -206,7 +209,7 @@ function fullCard(def, o = {}) {
   const body = def.levels
     ? `<div class="lvrows">${def.levels.map((l, i) => `<div class="lvr ${o.lv === i + 1 ? 'on' : ''}"><div class="lvl"><b>LV${i + 1}</b>${l.bp != null ? `<span>${fmtBP(l.bp)}</span>` : ''}<i>${l.core}◆</i></div><div class="lvt">${rows[i].map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">—</p>'}</div></div>`).join('')}</div>`
     : `<div class="mgt">${plain.map(t => `<p>${ptxt(t)}</p>`).join('') || '<p class="none">Nessun effetto.</p>'}</div>`;
-  return `<div class="fc v2 r${def.rarity} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${def.rarity === 'Z' ? 'Z' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
+  return `<div class="fc v2 r${def.rarity} ${window.isGold && isGold(def.id) ? 'gold' : ''} ${def.rarity === 'X' ? 'X' : ''} ${def.rarity === 'K' ? 'K' : ''} ${def.rarity === 'Z' ? 'Z' : ''} ${o.dim ? 'dim' : ''} ${cols[1] ? 'bi' : ''}" style="--c:${col};--c2:${col2}${o.big ? ';width:300px' : ''}" data-cid="${def.id}" ${o.attrs || ''}>${cnt}
     <div class="top"><div class="cost">${def.cost}</div><div class="nm">${esc(def.name)}</div>${gemsHTML(def)}</div>
     <div class="art">${cardArt(def)}</div>
     <div class="ty"><span class="tyl">${TYPE_IT[def.type]}${def.family && def.type !== 'nexus' ? ' · ' + esc(def.family) : ''}</span><span class="tyr">${red ? `<small title="Riduzione del costo">↓${red}</small>` : ''}${flashMark(def)}<span class="rar r${def.rarity}" title="${RARITY_IT[def.rarity]}${def.sign ? ' · ' + def.sign : ''}">${def.rarity === 'K' ? '★' : def.rarity === 'Z' ? def.glyph : def.rarity}</span></span></div>
@@ -314,7 +317,7 @@ function renderHome() {
   const keyOf = owner => Object.values(CARDS).find(d => d.rarity === 'K' && d.owner === owner);
   const art = keyOf(next ? next.foe : 'orrath') || keyOf('leo');
   $('storyArt').innerHTML = art ? cardArt(art) : '';
-  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 15 capitoli in due atti, con dialoghi.'; $('storyBtn').textContent = 'Inizia la storia'; }
+  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 24 capitoli: due atti e i Racconti di Vael.'; $('storyBtn').textContent = 'Inizia la storia'; }
   else if (next) { $('storyKicker').textContent = `Storia · Capitolo ${next.id} di ${CHAPTERS.length}`; $('storyTitle').textContent = next.title; $('storySub').textContent = `${next.place} · contro ${CHARS[next.foe] ? CHARS[next.foe].name : ''} · ${DIFF_IT[next.diff]}`; $('storyBtn').textContent = 'Continua'; }
   else { $('storyKicker').textContent = 'Storia completata'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Hai finito tutti i capitoli: rigiocali o sfida il Torneo.'; $('storyBtn').textContent = 'Apri'; }
   $('storyBar').style.width = Math.round(100 * done.length / CHAPTERS.length) + '%';
@@ -327,6 +330,7 @@ function renderHome() {
   t('tCup', save.cup ? 'Coppa in corso: riprendila' : `Coppe vinte: ${(save.cupHist || []).filter(h => h.res === 'Campione').length}`, !!save.cup);
   t('tDecks', `${st.decks.length} della storia · ${save.free.decks.length} liberi`);
   t('tShop', st.packs.length ? `${st.packs.length} pacchetti da aprire` : 'Bustine e carte singole', st.packs.length > 0);
+  HOOK.home.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 }
 $('resPk').onclick = () => { if (save.story.packs.length) openPacks('home'); };
 
@@ -687,7 +691,7 @@ $('edSave').onclick = () => {
 };
 
 // ================= BUSTINE =================
-const keyOwnersUnlocked = () => ['leo', ...save.beaten.map(k => k.replace('2', ''))];
+const keyOwnersUnlocked = () => ['leo', ...save.beaten.map(k => k.replace(/\d$/, ''))];
 const unlockedKeys = () => ALL_IDS.filter(id => CARDS[id].rarity === 'K' && keyOwnersUnlocked().includes(CARDS[id].owner));
 const buyable = id => CARDS[id].rarity !== 'Z' && (CARDS[id].rarity !== 'K' || unlockedKeys().includes(id));
 // garanzia: se nelle ultime 6 bustine non è uscita una X-Rara, la 7ª ne contiene una
@@ -903,9 +907,9 @@ function renderStory() {
   }
   const doneN = st.done.length;
   $('storyBody').innerHTML = `<p class="mute"><span class="gems">◆ ${save.story.crystals || 0} Cristalli</span> · Mazzo in uso: <b style="color:var(--ink)">${esc(st.decks[st.active]?.name || '—')}</b> · Carte diverse possedute: ${Object.keys(st.coll).length}/${ALL_IDS.length} · Capitoli completati: ${doneN}/${CHAPTERS.length}</p>
-    <div class="list">${CHAPTERS.map(ch => (ch.id === 1 ? '<h3 class="acth">Atto I · Le Cronache di Vael</h3>' : ch.id === 11 ? `<h3 class="acth">Atto II · Il passato di Leo${st.done.includes(10) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo l\'Atto I)</span>'}</h3>` : '') + (() => {
+    <div class="list">${CHAPTERS.map(ch => (ch.id === 1 ? '<h3 class="acth">Atto I · Le Cronache di Vael</h3>' : ch.id === 16 ? `<h3 class="acth">Racconti di Vael${st.done.includes(15) ? '' : ' <span class="mute" style="font-size:13px">(si aprono finendo l\'Atto II)</span>'}</h3>` : ch.id === 11 ? `<h3 class="acth">Atto II · Il passato di Leo${st.done.includes(10) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo l\'Atto I)</span>'}</h3>` : '') + (() => {
       const done = st.done.includes(ch.id), open = ch.id === 1 || st.done.includes(ch.id - 1);
-      const foe = CHARS[ch.foe.replace('2', '')];
+      const foe = CHARS[ch.foe.replace(/\d$/, '')];
       return `<div class="item ${open ? '' : 'locked'}"><div class="who">${portrait(foe)}<div><span class="mute" style="font-size:13px">Capitolo ${ch.id} · ${esc(ch.place)}</span><h3>${esc(ch.title)}</h3>
         <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite${ch.rules.foe && ch.rules.foe.life ? ` (avversario ${ch.rules.foe.life})` : ''}` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span></div></div>
         <div class="row">${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Completato</span>' : ''}<button class="${open && !done ? 'main' : ''}" data-ch="${ch.id}" ${open ? '' : 'disabled'}>${done ? 'Rigioca' : 'Gioca'}</button></div></div>`;
@@ -951,7 +955,7 @@ async function playChapter(ch) {
   const mine = storyDeck();
   if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
   await dialog(ch, ch.intro);
-  const foe = CHARS[ch.foe.replace('2', '')];
+  const foe = CHARS[ch.foe.replace(/\d$/, '')];
   const firstTime = !save.story.done.includes(ch.id);
   const win = await startGame({ mine, foe: RIVAL_DECKS[ch.foe](), foeName: foe.name, level: ch.diff, rules: ch.rules, mode: 'story', deckName: (save.story.decks[save.story.active] || {}).name, bonus: firstTime ? (ch.reward === 'X' ? 300 : 150) : 0, bonusLabel: 'Primo completamento del capitolo' });
   if (win == null) return show('story');
@@ -965,7 +969,7 @@ async function playChapter(ch) {
     await dialog(ch, ch.outro);
     await openPacks('story');
   } else {
-    await dialog(ch, [[ch.foe.replace('2', ''), 'Non è bastato. Torna quando sarai più forte!'], ['mira', 'Ripensa al mazzo e riprova: possiamo farcela.']]);
+    await dialog(ch, [[ch.foe.replace(/\d$/, ''), 'Non è bastato. Torna quando sarai più forte!'], ['mira', 'Ripensa al mazzo e riprova: possiamo farcela.']]);
     show('story');
   }
 }
@@ -1085,10 +1089,11 @@ function recordGame(win, cfg) {
   if (save.games.length > 300) save.games = save.games.slice(-300);
   persist();
   missionsOnGame(save.games[save.games.length - 1], playedIds);
+  HOOK.game.forEach(f => { try { f(win, cfg, playedIds); } catch (e) { console.error(e); } });
 }
 function renderStats() {
   const gs = save.games || [], el = $('statsBody');
-  if (!gs.length) { el.innerHTML = '<p class="mute">Ancora nessuna partita registrata: le statistiche compaiono dopo la prima partita (gli enigmi e il tutorial non contano).</p>'; return; }
+  if (!gs.length) { el.innerHTML = '<p class="mute">Ancora nessuna partita registrata: le statistiche compaiono dopo la prima partita (gli enigmi e il tutorial non contano).</p>'; HOOK.stats.forEach(f => f(el)); return; }
   const pct = (w, n) => n ? Math.round(100 * w / n) + '%' : '—';
   const group = (key, label, minN = 1) => { const m = {}; for (const g of gs) { const k = key(g); if (k == null) continue; (m[k] = m[k] || { n: 0, w: 0, t: 0 }); m[k].n++; m[k].w += g.w; m[k].t += g.t; }
     const rows = Object.entries(m).filter(([, v]) => v.n >= minN).sort((x, y) => y[1].n - x[1].n);
@@ -1106,6 +1111,7 @@ function renderStats() {
     ${cards.length ? `<h3>Carte che giochi di più</h3><table class="stt"><tr><th></th><th>Partite</th><th>Vittorie</th></tr>${cards.map(([id, v]) => `<tr><td><span class="cardlink" data-cid="${id}">${esc(CARDS[id].name)}</span></td><td>${v.n}</td><td><span class="bar" style="--p:${Math.round(100 * v.w / v.n)}%"></span>${pct(v.w, v.n)}</td></tr>`).join('')}</table>` : ''}
     <p class="mute" style="font-size:13px">Sono tenute le ultime 300 partite (enigmi e tutorial esclusi). Le partite abbandonate non sono registrate.</p>
     <div class="row"><button class="ghost" id="statsReset">Azzera le statistiche</button></div>`;
+  HOOK.stats.forEach(f => { try { f(el); } catch (e) { console.error(e); } });
 }
 $('statsBody').onclick = async e => {
   const c = e.target.closest('.cardlink'); if (c) return zoom(CARDS[c.dataset.cid]);
@@ -1206,9 +1212,9 @@ function renderDaily() {
 // ================= DRAFT =================
 const DRAFT_COST = 300, DRAFT_MIN = 20, DRAFT_ROUNDS = 20, DRAFT_DECK = 40;
 // un turno del draft: 3 carte diverse (mai una quarta copia di una carta già presa)
-function draftOffer(have) {
+function draftOffer(have, guide) {
   const out = []; let guard = 0;
-  while (out.length < 3 && guard++ < 60) { const p = rollPack0('N'), id = p[Math.floor(Math.random() * p.length)];
+  while (out.length < 3 && guard++ < 80) { const p = rollPack0('N', guide && out.length < 2 ? guide : undefined), id = p[Math.floor(Math.random() * p.length)];
     if (out.includes(id) || have.filter(x => x === id).length >= 3) continue; out.push(id); }
   return out;
 }
@@ -1239,6 +1245,12 @@ function renderDraft() {
       <button class="main" id="drStart" ${free || (st.crystals || 0) >= DRAFT_COST ? '' : 'disabled'}>Inizia il draft</button></div>`;
     return;
   }
+  if (d.stage === 'pick' && d.turn === 7 && !d.guide) {
+    const cnt = {}; d.deck.forEach(id => (CARDS[id].colors || [CARDS[id].color]).forEach(c => cnt[c] = (cnt[c] || 0) + 1));
+    body.innerHTML = `<div class="item col"><h3>Scegli il colore guida</h3><p class="mute">Da qui alla fine del draft, in ogni turno 2 delle 3 carte offerte saranno di questo colore.</p>
+      <div class="row" style="flex-wrap:wrap">${COLS.map(c => `<button data-guide="${c}" style="border-color:${COLORS[c].hex}"><span class="dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${COLORS[c].hex};margin-right:6px"></span>${COLORS[c].it} <span class="mute">(${cnt[c] || 0} prese)</span></button>`).join('')}</div></div>`;
+    return;
+  }
   if (d.stage === 'pick') {
     const cnt = {}; d.deck.forEach(id => (CARDS[id].colors || [CARDS[id].color]).forEach(c => cnt[c] = (cnt[c] || 0) + 1));
     const ty = t => d.deck.filter(id => CARDS[id].type === t).length;
@@ -1267,6 +1279,8 @@ function renderDraft() {
 $('draftBody').onclick = async e => {
   const st = save.story, d = save.draft, t = e.target;
   const card = t.closest('[data-dr]');
+  const gd = t.closest('[data-guide]');
+  if (gd && d && d.stage === 'pick') { d.guide = gd.dataset.guide; d.offer = draftOffer(d.deck, d.guide); d.sel = []; persist(); renderDraft(); return; }
   const dp = t.closest('[data-dp]');
   if (dp && d && d.stage === 'pick') { const i = +dp.dataset.dp; if (d.sel.includes(i)) d.sel = d.sel.filter(x => x !== i); else { d.sel.push(i); if (d.sel.length > 2) d.sel.shift(); } persist(); renderDraft(); return; }
   if (card && d && d.stage === 'build') { const id = card.dataset.dr, n = d.pool.filter(x => x === id).length, k = d.deck.filter(x => x === id).length;
@@ -1287,7 +1301,7 @@ $('draftBody').onclick = async e => {
     if (d.turn >= DRAFT_ROUNDS) { d.stage = 'play'; d.offer = []; persist(); renderDraft();
       await modal(`<h2>Il tuo mazzo da ${d.deck.length} carte è pronto</h2><p class="mute">Tutte le carte prese sono nella collezione. Ora affronta i 3 avversari.</p><div class="row" style="margin-top:12px"><button class="main" id="mYes">Avanti</button></div>`, (box, close) => { $('mYes').onclick = () => close(); });
       return; }
-    d.offer = draftOffer(d.deck); persist(); renderDraft(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+    d.offer = d.turn === 7 && !d.guide ? [] : draftOffer(d.deck, d.guide); persist(); renderDraft(); window.scrollTo({ top: 0, behavior: 'smooth' }); return;
   }
   if (b.id === 'drAuto') { d.deck = draftAutoDeck(d.pool); persist(); renderDraft(); return; }
   if (b.id === 'drClear') { d.deck = []; persist(); renderDraft(); return; }
@@ -1391,7 +1405,7 @@ const towerTier = f => f >= 30 ? 'L' : f >= 20 ? 'G' : f >= 10 ? 'S' : 'N';
 const towerLevel = f => f >= 30 ? 'expert' : f >= 20 ? 'hard' : f >= 8 ? 'normal' : f >= 4 ? 'casual-35' : 'casual-60';
 function towerFloor(f) {
   let h = 77 + f * 7919; const R = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h >>> 0) / 4294967296; };
-  const boss = f % 5 === 0, bosses = Object.keys(RIVAL_DECKS).filter(k => !k.endsWith('2'));
+  const boss = f % 5 === 0, bosses = Object.keys(RIVAL_DECKS).filter(k => !/\d$/.test(k));
   if (boss) { const k = bosses[(f / 5 - 1) % bosses.length]; return { f, boss: true, k, name: `${CHARS[k].name} (boss)`, col: charColor(k), mod: TOWER_MODS[Math.floor(R() * TOWER_MODS.length)], lv: f >= 15 ? (f >= 30 ? 'expert' : 'hard') : 'normal' }; }
   const comp = COMPETITIVE[Math.floor(R() * COMPETITIVE.length)];
   return { f, boss: false, comp: comp.id, name: `${CUP_NAMES[Math.floor(R() * CUP_NAMES.length)]}, guardiano del piano ${f}`, col: comp.colors[0], cols: comp.colors, mod: f < 3 ? TOWER_MODS[0] : TOWER_MODS[Math.floor(R() * TOWER_MODS.length)], lv: towerLevel(f) };
@@ -1400,20 +1414,47 @@ function towerFoeDeck(fl) {
   if (fl.boss) { const base = RIVAL_DECKS[fl.k](); return base; }
   return competitiveDeck(fl.comp);
 }
+// stagione mensile: il record della stagione si azzera ogni mese; superare il record della stagione precedente dà un Leggendario
+function towerSeason() {
+  const t = save.tower, id = new Date().toISOString().slice(0, 7);
+  if (!t.season) t.season = { id, best: 0, prize: false };
+  if (t.season.id !== id) { t.prevSeason = { id: t.season.id, best: t.season.best }; t.season = { id, best: 0, prize: false }; }
+  return t.season;
+}
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const seasonName = id => id ? `${MESI[+id.slice(5, 7) - 1]} ${id.slice(0, 4)}` : '';
+// bonus da scegliere dopo ogni boss, validi per il resto della scalata
+const TOWER_BONUS = [['life', '+1 vita', 'Parti con una vita in più'], ['reserve', '+1 core', 'Un core in più nella Riserva iniziale'], ['hand', '+1 carta', 'Una carta in più nella mano iniziale'], ['foeLife', 'Avversari −1 vita', 'Gli avversari partono con una vita in meno']];
+function towerRules(fl, bonus = {}) {
+  const r = { ...(fl.mod.r || {}) }, me = { ...(r.me || {}) }, foe = { ...(r.foe || {}) };
+  const L = me.life ?? r.life ?? 8, R = me.reserve ?? r.reserve ?? 4, H = me.hand ?? r.hand ?? 4, FL = foe.life ?? r.life ?? 8;
+  if (bonus.life) me.life = L + bonus.life; if (bonus.reserve) me.reserve = R + bonus.reserve; if (bonus.hand) me.hand = H + bonus.hand; if (bonus.foeLife) foe.life = Math.max(1, FL - bonus.foeLife);
+  if (Object.keys(me).length) r.me = me; if (Object.keys(foe).length) r.foe = foe;
+  return r;
+}
 function renderTower() {
   const st = save.story, t = save.tower = save.tower || { best: 0, run: null, hist: [] };
+  const se = towerSeason();
   if (!st.started) { $('towerBody').innerHTML = '<div class="item"><span>La Torre usa il mazzo della storia: inizia prima la storia.</span><button class="main" data-go="story">Vai alla storia</button></div>'; return; }
-  const ckpt = Math.floor(t.best / 5) * 5;
+  const ckpt = Math.floor(se.best / 5) * 5, prev = t.prevSeason;
+  const seasonKpi = `<div class="kpi"><b>${se.best}</b><span>record della stagione (${seasonName(se.id)})</span></div><div class="kpi"><b>${t.best}</b><span>record di sempre</span></div>${prev ? `<div class="kpi"><b>${prev.best}</b><span>stagione precedente (${seasonName(prev.id)})${se.prize ? ' · superata!' : ''}</span></div>` : ''}`;
+  if (t.run && t.run.pick) {
+    $('towerBody').innerHTML = `<div class="item col"><h3>Boss sconfitto! Scegli un bonus</h3><p class="mute">Vale per tutti i prossimi piani di questa scalata.</p>
+      <div class="row" style="flex-wrap:wrap">${t.run.pick.map(k => { const b = TOWER_BONUS.find(x => x[0] === k); return `<button class="main" data-twb="${k}" style="flex:1;min-width:180px"><b>${b[1]}</b><br><span style="font-size:12.5px;font-weight:400">${b[2]}</span></button>`; }).join('')}</div></div>`;
+    return;
+  }
   if (!t.run) {
     $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il tuo record</b> dà un pacchetto (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I boss dei piani 10, 20, 30… danno anche una <b>carta Zodiaco</b> che non hai ancora. I piani già superati danno 30 cristalli.</p>
-      <div class="statgrid"><div class="kpi"><b>${t.best}</b><span>record (piano più alto superato)</span></div><div class="kpi"><b>${(t.hist || []).length}</b><span>scalate fatte</span></div></div>
+      <p class="mute" style="font-size:13.5px"><b>Stagione mensile:</b> il record della stagione si azzera all'inizio di ogni mese, e i pacchetti dei piani tornano a ogni stagione. Se superi il record della stagione precedente ricevi un Pacchetto Leggendario. Dopo ogni boss scegli un bonus per il resto della scalata.</p>
+      <div class="statgrid">${seasonKpi}<div class="kpi"><b>${(t.hist || []).length}</b><span>scalate fatte</span></div></div>
       <div class="row"><button class="main" data-tw="1">Inizia dal piano 1</button>${ckpt >= 5 ? `<button data-tw="${ckpt + 1}">Riparti dal piano ${ckpt + 1} (dopo l'ultimo boss battuto)</button>` : ''}</div>
       ${(t.hist || []).length ? `<h3 style="margin-top:18px">Ultime scalate</h3><div class="list">${t.hist.slice(0, 10).map(h => `<div class="item"><span>${esc(h.d)} · partenza dal piano ${h.from}</span><b>arrivato al piano ${h.to}${h.rec ? ' · nuovo record!' : ''}</b></div>`).join('')}</div>` : ''}`;
     return;
   }
   const fl = towerFloor(t.run.floor), next = [1, 2, 3].map(i => towerFloor(t.run.floor + i));
-  $('towerBody').innerHTML = `<div class="statgrid"><div class="kpi"><b>${t.run.floor}</b><span>piano attuale</span></div><div class="kpi"><b>${t.best}</b><span>record</span></div><div class="kpi"><b>${t.run.floor - t.run.from}</b><span>piani superati in questa scalata</span></div></div>
-    <div class="item tower ${fl.boss ? 'boss' : ''}"><div><span class="mute" style="font-size:13px">Piano ${fl.f}${fl.boss ? ' · BOSS' : ''} · ${DIFF_IT[fl.lv]}</span><h3>${esc(fl.name)}</h3><span class="mute">Regola: <b>${esc(fl.mod.n)}</b> · Premio: ${fl.f > t.best ? `${PACKS[towerTier(fl.f)].name}${fl.boss ? ` + ${PACKS[towerTier(fl.f)].name} ${COLORS[fl.col].it}` : ''}` : '30 cristalli (piano già superato)'}</span></div><button class="main" id="twPlay">Combatti</button></div>
+  const bon = t.run.bonus || {}, bonTxt = TOWER_BONUS.filter(b => bon[b[0]]).map(b => b[1] + (bon[b[0]] > 1 ? ' ×' + bon[b[0]] : '')).join(', ');
+  $('towerBody').innerHTML = `${bonTxt ? `<p class="pill" style="display:inline-block">Bonus della scalata: ${esc(bonTxt)}</p>` : ''}<div class="statgrid"><div class="kpi"><b>${t.run.floor}</b><span>piano attuale</span></div><div class="kpi"><b>${se.best}</b><span>record della stagione</span></div><div class="kpi"><b>${t.run.floor - t.run.from}</b><span>piani superati in questa scalata</span></div></div>
+    <div class="item tower ${fl.boss ? 'boss' : ''}"><div><span class="mute" style="font-size:13px">Piano ${fl.f}${fl.boss ? ' · BOSS' : ''} · ${DIFF_IT[fl.lv]}</span><h3>${esc(fl.name)}</h3><span class="mute">Regola: <b>${esc(fl.mod.n)}</b> · Premio: ${fl.f > se.best ? `${PACKS[towerTier(fl.f)].name}${fl.boss ? ` + ${PACKS[towerTier(fl.f)].name} ${COLORS[fl.col].it}` : ''}` : '30 cristalli (piano già superato)'}</span></div><button class="main" id="twPlay">Combatti</button></div>
     <h3 style="margin-top:16px">Prossimi piani</h3><div class="list">${next.map(n => `<div class="item"><span>Piano ${n.f}${n.boss ? ' · BOSS ' + esc(CHARS[n.k].name) : ''}</span><span class="mute">${esc(n.mod.n)}</span></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="ghost" id="twQuit">Abbandona la scalata</button></div>`;
 }
@@ -1425,18 +1466,23 @@ function towerEnd() {
 $('towerBody').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const t = save.tower;
-  if (b.dataset.tw) { t.run = { floor: +b.dataset.tw, from: +b.dataset.tw, best0: t.best }; persist(); renderTower(); return; }
+  if (b.dataset.tw) { t.run = { floor: +b.dataset.tw, from: +b.dataset.tw, best0: towerSeason().best, bonus: {} }; persist(); renderTower(); return; }
+  if (b.dataset.twb) { const k = b.dataset.twb; t.run.bonus = t.run.bonus || {}; t.run.bonus[k] = (t.run.bonus[k] || 0) + 1; t.run.pick = null; persist(); renderTower(); return; }
   if (b.id === 'twQuit') { if (await confirmBox('Abbandonare la scalata? Il record resta.', 'Abbandona')) { towerEnd(); renderTower(); } return; }
   if (b.id === 'twPlay') {
     const mine = storyDeck(); if (!mine) { await confirmBox('Il mazzo della storia non è valido. Sistemalo in «Mazzi».', 'Ok'); return; }
     const fl = towerFloor(t.run.floor);
-    const win = await startGame({ mine, foe: towerFoeDeck(fl), foeName: fl.name, level: fl.lv, rules: fl.mod.r, mode: 'tower', deckName: (save.story.decks[save.story.active] || {}).name, noReward: true,
+    const se = towerSeason();
+    const win = await startGame({ mine, foe: towerFoeDeck(fl), foeName: fl.name, level: fl.lv, rules: towerRules(fl, t.run.bonus), mode: 'tower', deckName: (save.story.decks[save.story.active] || {}).name, noReward: true,
       onEnd: w => { const out = []; if (!w) return out;
-        if (fl.f > t.best) { t.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record!`);
+        if (fl.f > se.best) { se.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record della stagione!`);
+          if (t.prevSeason && t.prevSeason.best > 0 && se.best > t.prevSeason.best && !se.prize) { se.prize = true; grantPacks(1, 0, 'L'); out.push('Hai superato il record della stagione precedente: Pacchetto Leggendario!'); } }
+        else { earn(30); out.push(`Piano ${fl.f} superato: +30`); }
+        if (fl.boss) { const opts = cupShuffle(TOWER_BONUS.map(b => b[0])).slice(0, 3); t.run.pick = opts; }
+        if (fl.f > t.best) { t.best = fl.f;
           // ogni 10 piani (boss) superati per la prima volta: una carta Zodiaco che non hai ancora (del colore del boss se possibile)
           if (fl.boss && fl.f % 10 === 0) { const all = ALL_IDS.filter(id => CARDS[id].rarity === 'Z'), miss = all.filter(id => !save.story.coll[id]), pool = miss.filter(id => CARDS[id].color === fl.col).length ? miss.filter(id => CARDS[id].color === fl.col) : miss.length ? miss : all;
             const z = pool[Math.floor(Math.random() * pool.length)]; save.story.coll[z] = (save.story.coll[z] || 0) + 1; out.push(`${CARDS[z].glyph} Carta Zodiaco: «${CARDS[z].name}»!`); setTimeout(() => zoom(CARDS[z]), 600); } }
-        else { earn(30); out.push(`Piano ${fl.f} superato: +30`); }
         t.run.floor++; persist(); return out; } });
     if (win == null) { show('tower'); return; }
     if (!win) towerEnd();
@@ -1466,7 +1512,7 @@ function cupEntrants(f, myKeys) {
   const nDecks = f.bo === 3 ? 3 : 1;
   const add = (name, kind, decks, deckNames) => out.push({ name, kind, decks, deckNames, colors: [...new Set(decks.flatMap(ids => deckColors(ids)))].slice(0, 3) });
   const pools = [];
-  if (f.chars) for (const k of save.beaten.filter(k => RIVAL_DECKS[k] && !k.endsWith('2') && CHARS[k])) pools.push(() => {
+  if (f.chars) for (const k of save.beaten.filter(k => RIVAL_DECKS[k] && !/\d$/.test(k) && CHARS[k])) pools.push(() => {
     const main = RIVAL_DECKS[k](), cols = deckColors(main), extra = compSharing(cols, nDecks - 1);
     add(CHARS[k].name, 'Personaggio', [main, ...extra.map(e => competitiveDeck(e.id))], ['Mazzo di ' + CHARS[k].name, ...extra.map(e => e.name)]);
   });
@@ -1585,7 +1631,7 @@ function renderCup() {
         <div><h3>Formato</h3><div class="row">${chip('bo', 3, 'Al meglio di 3 (3 mazzi)', f.bo === 3)}${chip('bo', 1, 'Partita secca (1 mazzo)', f.bo === 1)}</div></div>
         <div><h3>Sfidanti</h3><div class="row">${chip('size', 8, '8', f.size === 8)}${chip('size', 16, '16', f.size === 16)}</div></div>
         <div><h3>Difficoltà dei tuoi avversari</h3><div class="row">${['easy', 'normal', 'hard', 'expert'].map(d => chip('diff', d, DIFF_IT[d], f.diff === d)).join('')}</div></div>
-        <div><h3>Avversari</h3><div class="row">${chip('comp', 'x', 'Mazzi competitivi', f.comp)}${chip('chars', 'x', `Personaggi della storia (${save.beaten.filter(k => RIVAL_DECKS[k] && !k.endsWith('2') && CHARS[k]).length} già battuti)`, f.chars)}${chip('mine', 'x', 'I tuoi altri mazzi (giocati dall\'IA)', f.mine)}</div></div>
+        <div><h3>Avversari</h3><div class="row">${chip('comp', 'x', 'Mazzi competitivi', f.comp)}${chip('chars', 'x', `Personaggi della storia (${save.beaten.filter(k => RIVAL_DECKS[k] && !/\d$/.test(k) && CHARS[k]).length} già battuti)`, f.chars)}${chip('mine', 'x', 'I tuoi altri mazzi (giocati dall\'IA)', f.mine)}</div></div>
         <div><h3>${n === 3 ? 'I tuoi 3 mazzi' : 'Il tuo mazzo'}</h3>${ch.length ? `<div class="row">${Array.from({ length: n }, (_, i) => sel(i)).join('')}</div>${n === 3 && ch.length < 3 ? '<p class="mute" style="font-size:13px">Hai meno di 3 mazzi validi: puoi usare lo stesso mazzo più volte.</p>' : ''}` : `<p class="warn">Non hai mazzi validi ${f.src === 'story' ? 'per la storia' : 'liberi'}: creane uno in «Mazzi».</p>`}</div>
       </div>
       <div class="row" style="margin-top:14px"><button class="main" id="cupGo" ${ch.length ? '' : 'disabled'}>Inizia la coppa</button></div>
@@ -1650,7 +1696,7 @@ function renderFree() {
   $('fMine').innerHTML = `<optgroup label="I tuoi mazzi">${fd.map(x => `<option value="d${x.i}">${esc(x.d.name)}${pc(myWr(x.d))}</option>`).join('') || '<option disabled>Nessun mazzo valido</option>'}</optgroup>${comp}${mixed}${themes}`;
   const beaten = save.beaten.filter(k => RIVAL_DECKS[k]);
   $('fFoe').innerHTML = `<option value="random">Mazzo a caso</option>${comp}${mixed}${themes}
-    <optgroup label="Personaggi della storia">${sortItems(beaten.map(k => ({ k, name: CHARS[k.replace('2', '')].name + (k.endsWith('2') ? ' (rivincita)' : ''), colors: (RIVAL_DECKS[k]() || []).map(id => CARDS[id].color).filter((c, i, a) => a.indexOf(c) === i && a.filter(x => x === c).length >= 8), wr: DECK_WR['c' + k] })), x => x).map(x => `<option value="c${x.k}">${esc(x.name)}${pc(x.wr)}</option>`).join('') || '<option disabled>Battili nella storia per sbloccarli</option>'}</optgroup>`;
+    <optgroup label="Personaggi della storia">${sortItems(beaten.map(k => ({ k, name: CHARS[k.replace(/\d$/, '')].name + (k.endsWith('2') ? ' (rivincita)' : k.endsWith('3') ? ' (racconto)' : ''), colors: (RIVAL_DECKS[k]() || []).map(id => CARDS[id].color).filter((c, i, a) => a.indexOf(c) === i && a.filter(x => x === c).length >= 8), wr: DECK_WR['c' + k] })), x => x).map(x => `<option value="c${x.k}">${esc(x.name)}${pc(x.wr)}</option>`).join('') || '<option disabled>Battili nella storia per sbloccarli</option>'}</optgroup>`;
   if ([...$('fMine').options].some(o => o.value === keepMine)) $('fMine').value = keepMine;
   if ([...$('fFoe').options].some(o => o.value === keepFoe)) $('fFoe').value = keepFoe;
   const opt = (id, from, to, def) => { $(id).innerHTML = Array.from({ length: to - from + 1 }, (_, i) => `<option ${from + i === def ? 'selected' : ''}>${from + i}</option>`).join(''); };
@@ -1659,7 +1705,7 @@ function renderFree() {
 function viewSelected(sel) {
   const v = $(sel).value;
   if (v.startsWith('d')) { const d = save.free.decks[+v.slice(1)]; return viewDeck({ name: d.name, colors: deckColors(d.ids), ids: d.ids }); }
-  if (v.startsWith('c')) { const k = v.slice(1); return viewDeck({ name: CHARS[k.replace('2', '')].name, colors: [], ids: RIVAL_DECKS[k](), desc: 'Mazzo del personaggio, con le sue carte chiave.' }); }
+  if (v.startsWith('c')) { const k = v.slice(1); return viewDeck({ name: CHARS[k.replace(/\d$/, '')].name, colors: [], ids: RIVAL_DECKS[k](), desc: 'Mazzo del personaggio, con le sue carte chiave.' }); }
   if (v === 'random') return;
   const d = readyByKey(v); if (d) viewDeck(d, { copy: 'Copia nei miei mazzi', onCopy: ids => { save.free.decks.push({ name: d.name, ids: [...ids].sort() }); persist(); renderFree(); } });
 }
@@ -1676,7 +1722,7 @@ $('fStart').onclick = async () => {
   let foe, foeName;
   if (f === 'random') { const opts = [...COMPETITIVE.map(k => 'k' + k.id), ...PAIRS.map(p => 'm' + p.join('-')), ...THEMES.map(t => 't' + t.id)]; ({ deck: foe, name: foeName } = parseP(opts[Math.floor(Math.random() * opts.length)])); }
   else if (f.startsWith('m') || f.startsWith('t') || f.startsWith('k')) ({ deck: foe, name: foeName } = parseP(f));
-  else { const k = f.slice(1); foe = RIVAL_DECKS[k](); foeName = CHARS[k.replace('2', '')].name; }
+  else { const k = f.slice(1); foe = RIVAL_DECKS[k](); foeName = CHARS[k.replace(/\d$/, '')].name; }
   await startGame({ mine, foe, foeName, level: $('fDiff').value, half: true, mode: 'free', deckName: $('fMine').selectedOptions[0] ? $('fMine').selectedOptions[0].textContent.replace(/ \(\d+%\)$/, '') : '', rules: { life: +$('fLife').value, reserve: +$('fRes').value, hand: +$('fHand').value } });
   show('free');
 };
@@ -1760,6 +1806,7 @@ function revealRare(def, pid) {
 }
 function onFx(e) {
   if (!G) return;
+  if (HOOK.fx) HOOK.fx.forEach(f => { try { f(e); } catch (err) {} });
   if (e.pid === HUMAN && (e.k === 'enter' || e.k === 'magic' || e.k === 'brave')) { const id = e.id || (findCard(e.uid) || {}).def && findCard(e.uid).def.id; if (id) playedIds.push(id); }
   const st = save.stats;
   if (e.k === 'destroy' && e.pid !== HUMAN) st.destroyed++;
@@ -2016,7 +2063,7 @@ function sideColHTML(pid) {
 }
 function zonesHTML(pid) {
   const p = G.P(pid);
-  return `<div class="who2">${esc(p.name)}</div>
+  return `<div class="who2 ${pid === HUMAN && typeof profFrame === 'function' ? profFrame() : ''}">${esc(p.name)}${pid === HUMAN && typeof profTitle === 'function' ? `<small class="ptitle">${esc(profTitle())}</small>` : ''}</div>
     <div class="zn">Vite <b>${shown(pid, 'life', p.life)}</b></div><div class="pile life" id="z${pid}-life">${pile(shown(pid, 'life', p.life), 'life')}</div>
     <div class="zn">Riserva <b>${shown(pid, 'reserve', p.reserve)}</b></div><div class="pile" id="z${pid}-reserve">${pile(shown(pid, 'reserve', p.reserve), '', p.soul === 'reserve')}</div>
     <div class="zn">Cimitero core <b>${shown(pid, 'ctrash', p.coreTrash)}</b></div><div class="pile" id="z${pid}-ctrash">${pile(shown(pid, 'ctrash', p.coreTrash), '', p.soul === 'trash')}</div>
@@ -2158,6 +2205,7 @@ function botFor(level) {
 }
 function endGame() { gameId++; G = null; document.querySelectorAll('.fxov').forEach(x => x.remove()); mainDone = attackDone = flashDone = null; busy = flashBusy = false; $('modal').classList.remove('on'); fxq.length = 0; $('fx').innerHTML = ''; endResolve = null; }
 function startGame(cfg) {
+  HOOK.start.forEach(f => { try { const r = f(cfg); if (r) cfg = r; } catch (e) { console.error(e); } });
   if (isClassic() && FMT_MODES.includes(cfg.mode)) cfg = { ...cfg, rules: classicRules(cfg.rules, cfg.mode), foe: classicize(cfg.foe), classic: true };
   return new Promise(async resolve => {
     endGame(); const id = gameId; endResolve = resolve;
@@ -2167,7 +2215,7 @@ function startGame(cfg) {
     pend = {}; pout = {}; pdraw = { 0: 0, 1: 0 }; ptrash = { 0: 0, 1: 0 }; magicPile = { 0: [], 1: [] }; playedIds = []; tutOn = !!cfg.tutorial;
     G = new Game(CARDS, [cfg.mine, cfg.foe], [Human, botFor(cfg.level)], {
       names: ['Tu', cfg.foeName], rules: cfg.rules,
-      onChange: () => { if (id !== gameId) return; scheduleRender(); if (G && G.winner != null) for (const k of ['mainDone', 'attackDone', 'flashDone']) { const r = { mainDone, attackDone, flashDone }[k]; if (r) { if (k === 'mainDone') mainDone = null; if (k === 'attackDone') attackDone = null; if (k === 'flashDone') flashDone = null; setTimeout(r); } } if (G && G.turn !== lastTurn && G.phase === 'start') { lastTurn = G.turn; fxq.push(() => banner(G.active === HUMAN ? 'Il tuo turno' : `Turno di ${G.P(1).name}`)); runFx(); } },
+      onChange: () => { if (id !== gameId) return; scheduleRender(); if (G && G.winner != null) for (const k of ['mainDone', 'attackDone', 'flashDone']) { const r = { mainDone, attackDone, flashDone }[k]; if (r) { if (k === 'mainDone') mainDone = null; if (k === 'attackDone') attackDone = null; if (k === 'flashDone') flashDone = null; setTimeout(r); } } if (G && G.turn !== lastTurn && G.phase === 'start') { lastTurn = G.turn; HOOK.turn.forEach(f => { try { f(G, cfg); } catch (e) { console.error(e); } }); fxq.push(() => banner(G.active === HUMAN ? 'Il tuo turno' : `Turno di ${G.P(1).name}`)); runFx(); } },
       fx: e => { if (id === gameId) onFx(e); },
       pause: async pid => { if (id !== gameId) return; await fxIdle(); if (pid !== HUMAN) await sleep(ms(420)); },
     });
@@ -2184,6 +2232,305 @@ function startGame(cfg) {
     endGame(); resolve(win);
   });
 }
+
+// ===== Arena degli Spiriti · funzioni aggiuntive (v23.5) =====
+// Livello del giocatore e aspetto, Laboratorio carte, premi dei set, testo grande, audio,
+// riassunto del turno avversario, consiglio della mossa, statistiche per carta, codici di mazzo e salvataggio.
+window.EXTRA_SCREENS = window.EXTRA_SCREENS || {};
+
+// ---------------- profilo: livello, aspetto ----------------
+function prof() {
+  const p = save.prof = save.prof || {};
+  if (p.xp == null) p.xp = 0; if (p.lv == null) p.lv = 1;
+  p.back = p.back || 'std'; p.frame = p.frame || 'std'; p.title = p.title || 'apprendista'; p.field = p.field || 'std';
+  p.gold = p.gold || {}; p.sets = p.sets || {}; p.cstats = p.cstats || {};
+  return p;
+}
+const XP_NEED = lv => 300 + 100 * (lv - 1);           // punti per passare dal livello lv al successivo
+const XP_GAME = (win, cfg) => (win ? 120 : 50) + ({ hard: 30, expert: 60 }[cfg.level] || 0) + (cfg.mode === 'story' && win ? 30 : 0);
+const BACKS = [['std', 'Classico', 1], ['fire', 'Brace', 3], ['night', 'Notte', 6], ['forest', 'Foresta', 9], ['star', 'Stelle', 12], ['gold', 'Oro', 20], ['zod', 'Zodiaco', 30]];
+const FRAMES = [['std', 'Nessuna', 1], ['silver', 'Argento', 4], ['gold', 'Oro', 8], ['flame', 'Fiamma', 15], ['prism', 'Prisma', 25]];
+const TITLES = [['apprendista', 'Apprendista', 1], ['evocatore', 'Evocatore', 2], ['portatore', 'Portatore', 5], ['guardiano', 'Guardiano di Vael', 10], ['maestro', 'Maestro degli Spiriti', 15], ['campione', 'Campione delle Sei Terre', 20], ['leggenda', 'Leggenda', 30], ['zodiaco', "Signore dello Zodiaco", 40]];
+const FIELDS = [['std', 'Arena', 1], ['volcano', 'Vulcano', 5], ['forest', 'Foresta', 7], ['abyss', 'Abisso', 11], ['sky', 'Cielo', 14], ['cosmos', 'Cosmo', 18]];
+function profFrame() { return 'pf-' + prof().frame; }
+function profTitle() { const t = TITLES.find(x => x[0] === prof().title); return t ? t[1] : ''; }
+function applyLook() {
+  const p = prof(); document.body.dataset.back = p.back; document.body.dataset.field = p.field;
+  document.body.classList.toggle('bigtext', !!save.bigText);
+}
+function gainXP(n) {
+  const p = prof(), ups = [];
+  p.xp += n;
+  while (p.xp >= XP_NEED(p.lv) && p.lv < 60) {
+    p.xp -= XP_NEED(p.lv); p.lv++;
+    const kind = p.lv % 10 === 0 ? 'L' : p.lv % 5 === 0 ? 'G' : 'N';
+    grantPacks(1, 0, kind, true);
+    const un = [...BACKS.map(x => ['dorso', x]), ...FRAMES.map(x => ['cornice', x]), ...TITLES.map(x => ['titolo', x]), ...FIELDS.map(x => ['campo', x])].filter(([, x]) => x[2] === p.lv && x[2] > 1).map(([k, x]) => `${k} «${x[1]}»`);
+    ups.push(`Livello ${p.lv}! Premio: ${{ N: 'Bustina', G: 'Pacchetto Oro', L: 'Pacchetto Leggendario' }[kind]}${un.length ? ' · sbloccato ' + un.join(', ') : ''}`);
+  }
+  persist();
+  return ups;
+}
+
+// ---------------- premi dei set completati ----------------
+const SET_NAMES = { A: 'Base', B: 'Espansione', C: 'Scontro', N: 'Nexus', L: 'Lampo', T: 'Assalto', M: 'Arcani', F: 'Famiglie e Alleanze', Z: 'Zodiaco' };
+function setProgress() {
+  const coll = save.story.coll || {}, out = {};
+  for (const id of ALL_IDS) { const s = setOf(id); if (!SET_NAMES[s] || CARDS[id].rarity === 'K') continue; (out[s] = out[s] || { n: 0, have: 0, ids: [] }); out[s].n++; out[s].ids.push(id); if (coll[id]) out[s].have++; }
+  return out;
+}
+// carta dorata: la carta più rara e meglio valutata del set
+const goldPick = ids => [...ids].sort((a, b) => ('ZXRC'.indexOf(CARDS[a].rarity) - 'ZXRC'.indexOf(CARDS[b].rarity)) || ((CARD_RATING[b] || .5) - (CARD_RATING[a] || .5)))[0];
+function checkSets(quiet) {
+  if (!save.story.started) return [];
+  const p = prof(), sp = setProgress(), done = [];
+  for (const [s, v] of Object.entries(sp)) if (v.have >= v.n && !p.sets[s]) {
+    p.sets[s] = new Date().toISOString().slice(0, 10);
+    const g = goldPick(v.ids); p.gold[g] = true; grantPacks(1, 0, 'L', true);
+    done.push(`Set «${SET_NAMES[s]}» completato! Pacchetto Leggendario e «${CARDS[g].name}» dorata.`);
+  }
+  if (done.length) { persist(); if (!quiet) done.forEach(t => toast(t)); }
+  return done;
+}
+window.isGold = id => !!(save.prof && save.prof.gold && save.prof.gold[id]);
+
+// ---------------- schermata Profilo ----------------
+EXTRA_SCREENS.prof = function renderProf() {
+  const p = prof(), need = XP_NEED(p.lv), sp = setProgress();
+  const pick = (list, key, label) => `<div class="item col"><h3>${label}</h3><div class="row pkrow">${list.map(([id, name, lv]) => `<button class="pk ${p[key] === id ? 'on' : ''} ${p.lv < lv ? 'lock' : ''}" data-pk="${key}" data-v="${id}" ${p.lv < lv ? 'disabled' : ''}>${key === 'back' ? `<i class="bkprev bk-${id}"></i>` : key === 'field' ? `<i class="fdprev fd-${id}"></i>` : key === 'frame' ? `<i class="frprev pf-${id}">Tu</i>` : ''}<span>${esc(name)}</span>${p.lv < lv ? `<small>liv. ${lv}</small>` : ''}</button>`).join('')}</div></div>`;
+  $('profBody').innerHTML = `<div class="item col lvbox"><div class="row" style="justify-content:space-between;width:100%"><div><span class="mute">Livello</span><div class="lvbig">${p.lv}</div></div><div style="flex:1;min-width:200px"><div class="mute" style="font-size:13px">${p.xp} / ${need} punti esperienza · ${esc(profTitle())}</div><div class="xpbar"><i style="width:${Math.round(100 * p.xp / need)}%"></i></div>
+      <div class="mute" style="font-size:12.5px;margin-top:6px">Ogni partita dà esperienza (vittoria 120, sconfitta 50, di più a difficoltà alta e nella storia). Ogni livello: una Bustina; ogni 5: un Pacchetto Oro; ogni 10: un Leggendario. Alcuni livelli sbloccano dorsi, cornici, titoli e campi.</div></div></div></div>
+    ${pick(TITLES, 'title', 'Titolo')}${pick(FRAMES, 'frame', 'Cornice del nome')}${pick(BACKS, 'back', 'Dorso delle carte')}${pick(FIELDS, 'field', 'Campo di gioco')}
+    <div class="item col"><h3>Set da completare</h3><p class="mute" style="font-size:13px">Possiedi almeno una copia di ogni carta di un set (le carte chiave non contano): ricevi un Pacchetto Leggendario e la versione dorata della carta migliore del set.</p>
+      <div class="setgrid">${Object.entries(sp).map(([s, v]) => { const g = goldPick(v.ids); return `<div class="setc ${p.sets[s] ? 'done' : ''}"><b>${SET_NAMES[s]}</b><div class="xpbar"><i style="width:${Math.round(100 * v.have / v.n)}%"></i></div><span class="mute">${v.have}/${v.n}${p.sets[s] ? ' · completato' : ''}</span><small>Premio: «${esc(CARDS[g].name)}» dorata</small></div>`; }).join('')}</div></div>`;
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pk]'); if (!b || b.disabled) return;
+  prof()[b.dataset.pk] = b.dataset.v; persist(); applyLook(); EXTRA_SCREENS.prof();
+});
+
+// ---------------- Laboratorio ----------------
+const ESS_GET = { C: 8, R: 30, X: 150, K: 300, Z: 0 }, ESS_COST = { C: 30, R: 120, X: 600 };
+const labF = {};
+EXTRA_SCREENS.lab = function renderLab() {
+  const st = save.story;
+  if (!st.started) { $('labBody').innerHTML = '<p class="mute">Inizia la storia per avere una collezione.</p>'; return; }
+  const extra = Object.keys(st.coll).filter(id => CARDS[id] && ESS_GET[CARDS[id].rarity]).reduce((s, id) => s + Math.max(0, (st.coll[id] || 0) - maxCopies(id)) * ESS_GET[CARDS[id].rarity], 0);
+  $('labBody').innerHTML = `<div class="item"><div><h3>Essenza: ◈ ${st.essence || 0}</h3><span class="mute" style="font-size:13.5px">Le copie oltre la 3ª diventano Essenza: Comune ${ESS_GET.C}, Rara ${ESS_GET.R}, X-Rara ${ESS_GET.X}, Chiave ${ESS_GET.K} (le Zodiaco non si trasformano). Con l'Essenza crei la carta che vuoi: Comune ${ESS_COST.C}, Rara ${ESS_COST.R}, X-Rara ${ESS_COST.X}. Carte chiave e Zodiaco non si creano.</span></div>
+      <button class="main" id="labMelt" ${extra ? '' : 'disabled'}>Trasforma le copie in più (+◈ ${extra})</button></div>
+    <div class="filters" id="labF"></div><div id="labGrid"></div>`;
+  filterUI($('labF'), labF, drawLab); drawLab();
+};
+function drawLab() {
+  const st = save.story, ess = st.essence || 0, ids = applyFilter(ALL_IDS, labF).filter(id => ESS_COST[CARDS[id].rarity]);
+  $('labGrid').innerHTML = `<div class="grid">${ids.map(id => { const c = ESS_COST[CARDS[id].rarity]; return `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] || 0 })}<button data-craft="${id}" ${ess >= c ? '' : 'disabled'}>Crea · ◈ ${c}</button></div>`; }).join('') || '<p class="mute">Nessuna carta.</p>'}</div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#labMelt, [data-craft]'); if (!b || !$('lab').classList.contains('on')) return;
+  const st = save.story;
+  if (b.id === 'labMelt') {
+    let got = 0; for (const id of Object.keys(st.coll)) { const r = CARDS[id] && CARDS[id].rarity, k = Math.max(0, st.coll[id] - maxCopies(id)); if (k && ESS_GET[r]) { got += k * ESS_GET[r]; st.coll[id] -= k; } }
+    st.essence = (st.essence || 0) + got; persist(); toast(`+◈ ${got} Essenza`); EXTRA_SCREENS.lab(); return;
+  }
+  const id = b.dataset.craft, c = ESS_COST[CARDS[id].rarity];
+  if ((st.essence || 0) < c) return;
+  st.essence -= c; st.coll[id] = (st.coll[id] || 0) + 1; persist(); checkSets(); toast(`Creata «${CARDS[id].name}»`); EXTRA_SCREENS.lab();
+});
+
+// ---------------- statistiche per carta ----------------
+HOOK.game.push((win, cfg, played) => {
+  const p = prof();
+  if (cfg.mine && cfg.mode !== 'draft') {
+    for (const id of new Set(cfg.mine)) { const s = p.cstats[id] = p.cstats[id] || [0, 0, 0]; s[0]++; if (win) s[1]++; }
+    for (const id of new Set(played || [])) { const s = p.cstats[id] = p.cstats[id] || [0, 0, 0]; s[2]++; }
+  }
+  const ups = gainXP(XP_GAME(win, cfg));
+  checkSets(true);
+  setTimeout(() => ups.forEach(t => toast(t)), 900);
+});
+HOOK.stats.push(el => {
+  const cs = prof().cstats, rows = Object.entries(cs).filter(([id]) => CARDS[id]);
+  if (!rows.length) return;
+  const wr = ([, s]) => s[1] / s[0];
+  const best = rows.filter(([, s]) => s[0] >= 4).sort((a, b) => wr(b) - wr(a) || b[1][0] - a[1][0]).slice(0, 8);
+  const most = rows.sort((a, b) => b[1][2] - a[1][2]).slice(0, 8);
+  const never = rows.filter(([, s]) => s[0] >= 5 && !s[2]).slice(0, 8);
+  const line = ([id, s]) => `<li><span class="cnm" data-cid="${id}">${esc(CARDS[id].name)}</span><span class="mute">${s[0]} partite · ${Math.round(100 * s[1] / s[0])}% vinte · giocata ${s[2]} volte</span></li>`;
+  el.insertAdjacentHTML('beforeend', `<div class="item col"><h3>Le tue carte</h3>
+    <div class="cstat"><div><b>Con queste vinci di più</b> <span class="mute">(almeno 4 partite nel mazzo)</span><ul>${best.map(line).join('') || '<li class="mute">Servono più partite.</li>'}</ul></div>
+    <div><b>Le più giocate</b><ul>${most.map(line).join('')}</ul></div>
+    ${never.length ? `<div><b>Nel mazzo ma mai giocate</b> <span class="mute">(da cambiare?)</span><ul>${never.map(line).join('')}</ul></div>` : ''}</div>
+    <div class="row"><button data-go="decks" id="goRec">Mazzi consigliati con la tua collezione</button></div></div>`);
+});
+document.addEventListener('click', e => { const b = e.target.closest('#goRec'); if (b) setTimeout(() => { deckView = 'rec'; renderDecks('story'); }, 50); });
+
+// ---------------- riassunto del turno avversario ----------------
+let aiFrom = -1, lastSummary = [];
+HOOK.turn.push(g => {
+  if (g.active !== HUMAN) { aiFrom = g.logLines.length; return; }
+  if (aiFrom < 0) return;
+  const lines = g.logLines.slice(aiFrom).map(l => l.s).filter(s => !/^—|Turno \d/.test(s));
+  aiFrom = -1; lastSummary = lines;
+  if (lines.length && save.summary !== false) setTimeout(() => showSummary(true), 700);
+});
+function showSummary(auto) {
+  document.querySelectorAll('.sumpanel').forEach(x => x.remove());
+  if (!lastSummary.length) { if (!auto) toast("Nessun turno dell'avversario da riassumere."); return; }
+  const d = document.createElement('div'); d.className = 'sumpanel';
+  d.innerHTML = `<div class="row" style="justify-content:space-between"><b>Turno dell'avversario</b><button class="ghost" data-x>✕</button></div><ol>${lastSummary.slice(-12).map(s => `<li>${esc(s)}</li>`).join('')}</ol><label class="mute" style="font-size:12px"><input type="checkbox" data-auto ${save.summary !== false ? 'checked' : ''}> Mostra a ogni turno</label>`;
+  d.onclick = e => { if (e.target.closest('[data-x]')) d.remove(); const c = e.target.closest('[data-auto]'); if (c) { save.summary = c.checked; persist(); } };
+  document.body.appendChild(d);
+  if (auto) setTimeout(() => d.isConnected && d.classList.add('fade'), 9000);
+}
+$('sumBtn').onclick = () => showSummary(false);
+
+// ---------------- consiglio: cosa farebbe l'IA al tuo posto ----------------
+$('hintBtn').onclick = async () => {
+  if (!G || G.winner != null || G.active !== HUMAN || !['main', 'attack'].includes(G.phase) || G.flashWindow != null) { toast('Il consiglio è disponibile nel tuo turno, in fase principale o di attacco.'); return; }
+  const b = $('hintBtn'); b.disabled = true; b.textContent = 'Penso…';
+  try {
+    const c = G.cloneFor(HUMAN), lines = [];
+    c.log = s => lines.push(s); c.players[HUMAN].name = 'Tu';
+    const ai = makeAI('hard');
+    if (c.phase === 'main') await ai.main(c, HUMAN); else await ai.attack(c, HUMAN);
+    const tips = lines.filter(s => !/^Strategia/.test(s) && (/^Tu /.test(s) || /Assalto|evoca|attacca|usa la magia|unisce|schiera|sposta/.test(s))).slice(0, 5);
+    await modal(`<h2>Consiglio</h2><p class="mute">Ecco cosa farebbe l'IA Difficile al tuo posto ${G.phase === 'main' ? 'in questa fase principale' : 'in questa fase di attacco'}:</p>${tips.length ? `<ol class="hintl">${tips.map(t => `<li>${esc(t.replace(/^Tu /, ''))}</li>`).join('')}</ol>` : `<p>${G.phase === 'main' ? 'Nessuna giocata conveniente: passa alla fase di attacco (o sposta core per alzare il livello).' : 'Meglio non attaccare in questo momento.'}</p>`}<p class="mute" style="font-size:12.5px">Le carte nella mano dell'avversario sono sconosciute: il consiglio è una stima.</p><div class="row"><button class="main" id="mYes">Ok</button></div>`, (box, close) => { $('mYes').onclick = () => close(); });
+  } catch (err) { console.error(err); toast('Non riesco a calcolare un consiglio ora.'); }
+  b.disabled = false; b.textContent = 'Consiglio';
+};
+
+// ---------------- audio generato (WebAudio): effetti e musica ----------------
+const AU = { ctx: null, fx: null, mus: null, timer: null, step: 0 };
+const volFx = () => (save.volFx ?? 60) / 100, volMus = () => (save.volMus ?? 25) / 100;
+function auInit() {
+  if (AU.ctx) return AU.ctx;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  AU.ctx = new C(); AU.fx = AU.ctx.createGain(); AU.mus = AU.ctx.createGain();
+  AU.fx.connect(AU.ctx.destination); AU.mus.connect(AU.ctx.destination); auVol(); return AU.ctx;
+}
+function auVol() { if (!AU.ctx) return; AU.fx.gain.value = volFx() * .5; AU.mus.gain.value = volMus() * .22; if (volMus() > 0) musicStart(); else musicStop(); }
+function tone(f, d, type = 'sine', at = 0, v = 1, dest, slide) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(g); g.connect(dest || AU.fx); o.start(t); o.stop(t + d + .05);
+}
+function noise(d, at = 0, v = .6, hp = 800) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime + at, n = c.createBufferSource(), b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+  const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = c.createGain(); g.gain.value = v;
+  n.buffer = b; n.connect(f); f.connect(g); g.connect(AU.fx); n.start(t);
+}
+const SFX = {
+  enter: () => { tone(523, .18, 'triangle', 0, .5); tone(784, .22, 'triangle', .07, .45); tone(1047, .3, 'sine', .14, .35); },
+  attack: () => { noise(.25, 0, .5, 1200); tone(220, .2, 'sawtooth', 0, .2, null, 110); },
+  destroy: () => { noise(.35, 0, .7, 300); tone(140, .3, 'square', 0, .25, null, 60); },
+  life: () => { tone(110, .35, 'sine', 0, .8, null, 55); noise(.15, 0, .3, 200); },
+  magic: () => { [880, 1175, 1568, 2093].forEach((f, i) => tone(f, .25, 'sine', i * .05, .25)); },
+  block: () => { tone(330, .12, 'square', 0, .25); tone(247, .18, 'square', .05, .2); },
+  win: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, .35, 'triangle', i * .12, .45)); },
+  lose: () => { [392, 330, 262, 196].forEach((f, i) => tone(f, .4, 'triangle', i * .15, .4)); },
+  pack: () => { [784, 988, 1319].forEach((f, i) => tone(f, .3, 'sine', i * .08, .3)); },
+};
+function sfx(k) { if (!volFx() || !auInit()) return; if (AU.ctx.state === 'suspended') AU.ctx.resume(); try { SFX[k](); } catch (e) {} }
+// musica: accordi lenti e un arpeggio leggero (La minore, Fa, Do, Sol)
+const CHORDS = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
+function musicStart() {
+  if (AU.timer || !AU.ctx || !volMus()) return;
+  const beat = () => { const ch = CHORDS[Math.floor(AU.step / 8) % 4], i = AU.step % 8;
+    if (i === 0) ch.forEach(f => tone(f / 2, 3.6, 'sine', 0, .5, AU.mus));
+    if (i % 2 === 0) tone(ch[(i / 2) % 3] * 2, .5, 'triangle', 0, .25, AU.mus);
+    AU.step++; };
+  beat(); AU.timer = setInterval(beat, 450);
+}
+function musicStop() { clearInterval(AU.timer); AU.timer = null; }
+HOOK.fx = HOOK.fx || [];
+HOOK.fx.push(e => {
+  if (e.k === 'enter') sfx('enter'); else if (e.k === 'attack') sfx('attack'); else if (e.k === 'destroy') sfx('destroy');
+  else if (e.k === 'lifeLoss') sfx('life'); else if (e.k === 'magic') sfx('magic'); else if (e.k === 'block') sfx('block');
+});
+HOOK.game.push(win => sfx(win ? 'win' : 'lose'));
+document.addEventListener('pointerdown', function once() { if (volFx() || volMus()) { auInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume(); auVol(); } document.removeEventListener('pointerdown', once); });
+
+// ---------------- opzioni nel menu ----------------
+function initOpts() {
+  $('volFx').value = save.volFx ?? 60; $('volMus').value = save.volMus ?? 25; $('bigText').checked = !!save.bigText;
+  $('volFx').oninput = () => { save.volFx = +$('volFx').value; persist(); auInit(); auVol(); };
+  $('volFx').onchange = () => sfx('enter');
+  $('volMus').oninput = () => { save.volMus = +$('volMus').value; persist(); auInit(); auVol(); };
+  $('bigText').onchange = () => { save.bigText = $('bigText').checked; persist(); applyLook(); };
+}
+HOOK.home.push(() => {
+  initOpts(); applyLook(); checkSets();
+  const p = prof(); if ($('tProf')) $('tProf').textContent = `Livello ${p.lv} · ${profTitle()}`;
+  if ($('tLab')) $('tLab').textContent = `Essenza ◈ ${save.story.essence || 0} · crea le carte che ti mancano`;
+});
+
+// ---------------- codice del mazzo ----------------
+const deckCode = ids => { const m = {}; ids.forEach(id => m[id] = (m[id] || 0) + 1); return 'ADS1-' + Object.entries(m).map(([id, n]) => n > 1 ? `${id}*${n}` : id).join('.'); };
+function parseDeckCode(t) {
+  const m = String(t || '').trim().match(/ADS1-([\w*.]+)/); if (!m) return null;
+  const ids = []; for (const part of m[1].split('.')) { const [id, n] = part.split('*'); if (CARDS[id]) for (let i = 0; i < Math.min(+(n || 1), maxCopies(id)); i++) ids.push(id); }
+  return ids.length ? ids : null;
+}
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+function codeBox(title, text, note) {
+  return modal(`<h2>${title}</h2><p class="mute" style="font-size:13px">${note}</p><textarea class="codebox" readonly>${esc(text)}</textarea><div class="row"><button class="main" id="mYes">Copia</button><button id="mNo">Chiudi</button></div>`,
+    (box, close) => { const ta = box.querySelector('textarea'); ta.select(); $('mYes').onclick = async () => { ta.select(); const ok = await copyText(text); toast(ok ? 'Copiato.' : 'Seleziona il testo e copialo a mano.'); }; $('mNo').onclick = () => close(); });
+}
+function pasteBox(title, note) {
+  return modal(`<h2>${title}</h2><p class="mute" style="font-size:13px">${note}</p><textarea class="codebox" placeholder="Incolla qui il codice"></textarea><div class="row"><button class="main" id="mYes">Usa il codice</button><button id="mNo">Annulla</button></div>`,
+    (box, close) => { $('mYes').onclick = () => close(box.querySelector('textarea').value); $('mNo').onclick = () => close(null); });
+}
+// pulsanti nell'editor dei mazzi
+(function addEditorCodes() {
+  const bar = document.querySelector('#editor .bar .row'); if (!bar || $('edCode')) return;
+  bar.insertAdjacentHTML('afterbegin', '<button id="edCode" title="Copia il codice di questo mazzo">Codice</button><button id="edPaste" title="Incolla il codice di un mazzo">Incolla codice</button>');
+  $('edCode').onclick = () => codeBox('Codice del mazzo', deckCode(ED.ids), 'Copialo per salvarlo o per caricare lo stesso mazzo su un altro dispositivo (iPad o versione web).');
+  $('edPaste').onclick = async () => {
+    const t = await pasteBox('Incolla il codice di un mazzo', 'Le carte sostituiscono quelle del mazzo che stai modificando.'); if (t == null) return;
+    const ids = parseDeckCode(t); if (!ids) { toast('Codice non valido.'); return; }
+    let miss = 0; if (ED.tab === 'story') { const have = {}; ED.ids = ids.filter(id => { have[id] = (have[id] || 0) + 1; const ok = have[id] <= (save.story.coll[id] || 0); if (!ok) miss++; return ok; }); } else ED.ids = ids;
+    drawEditor(); toast(miss ? `Mazzo caricato: ${miss} carte mancano dalla tua collezione.` : 'Mazzo caricato.');
+  };
+})();
+
+// ---------------- codice del salvataggio (testo da copiare) ----------------
+async function packSave() {
+  const json = JSON.stringify({ game: 'arena-degli-spiriti', v: GAME_VERSION, save });
+  if (window.CompressionStream) {
+    const s = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate')), buf = new Uint8Array(await new Response(s).arrayBuffer());
+    let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+    return 'ADZ1:' + btoa(bin);
+  }
+  return 'ADJ1:' + btoa(unescape(encodeURIComponent(json)));
+}
+async function unpackSave(t) {
+  t = String(t || '').trim();
+  try {
+    if (t.startsWith('ADZ1:')) { const bin = atob(t.slice(5)), u = Uint8Array.from(bin, c => c.charCodeAt(0)); const s = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate')); return JSON.parse(await new Response(s).text()); }
+    if (t.startsWith('ADJ1:')) return JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))));
+  } catch (e) { console.error(e); }
+  return null;
+}
+const _saveMenu = saveMenu;
+$('saveGo') && ($('saveGo').onclick = async () => {
+  const r = await modal(`<h2>Salvataggio</h2><p class="mute">Puoi usare un file oppure un codice di testo da copiare e incollare (comodo per passare i progressi tra l'iPad e la versione web).</p>
+    <div class="list"><div class="item"><div><b>File</b><div class="mute" style="font-size:13px">Esporta o importa un file di salvataggio.</div></div><button id="svF">Apri</button></div>
+    <div class="item"><div><b>Copia il codice del salvataggio</b><div class="mute" style="font-size:13px">Un testo lungo con tutti i tuoi progressi.</div></div><button id="svC">Copia</button></div>
+    <div class="item"><div><b>Incolla un codice di salvataggio</b><div class="mute" style="font-size:13px">Sostituisce i progressi attuali.</div></div><button id="svP">Incolla</button></div></div>
+    <div class="row"><button id="mNo">Chiudi</button></div>`, (box, close) => { $('svF').onclick = () => close('f'); $('svC').onclick = () => close('c'); $('svP').onclick = () => close('p'); $('mNo').onclick = () => close(null); });
+  if (r === 'f') return _saveMenu();
+  if (r === 'c') return codeBox('Codice del salvataggio', await packSave(), 'Copia tutto il testo e incollalo nell\'altro dispositivo da «Salvataggio → Incolla un codice».');
+  if (r === 'p') {
+    const t = await pasteBox('Incolla un codice di salvataggio', 'I progressi attuali verranno sostituiti.'); if (!t) return;
+    const o = await unpackSave(t); if (!o || o.game !== 'arena-degli-spiriti' || !o.save) { toast('Codice non valido.'); return; }
+    if (!(await confirmBox('Sostituire i progressi attuali con quelli del codice?', 'Sostituisci'))) return;
+    save = mergeSave(o.save); persist(); toast('Salvataggio caricato.'); show('home');
+  }
+});
+
+applyLook();
 
 // avvio
 show('home');

@@ -32,6 +32,16 @@ const RIVAL_DECKS = {
   varga2: () => rivalDeckOf(['red', 'purple'], ['r83', 'r84'], .67, { rares: 4, x: 1, keyCopies: 1, nexus: 1 }),
   selene2: () => rivalDeckOf(['blue', 'yellow'], ['b79', 'y79'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
   dario: () => rivalDeckOf(['purple', 'red'], ['p79', 'r79'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  // Racconti di Vael: i personaggi al massimo della forza
+  mira3: () => rivalDeckOf(['yellow'], ['y81', 'y82'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  bram3: () => rivalDeckOf(['green'], ['g81', 'g82'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  nerissa3: () => rivalDeckOf(['blue'], ['b81', 'b82'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  kel3: () => rivalDeckOf(['white'], ['w81', 'w82'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  aurin3: () => rivalDeckOf(['yellow'], ['y83', 'y84'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  corvin3: () => rivalDeckOf(['purple'], ['p81', 'p82'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  varga3: () => rivalDeckOf(['red'], ['r83', 'r84'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  sable3: () => rivalDeckOf(['purple', 'blue'], ['p83', 'p84'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  orrath3: () => rivalDeckOf(['white', 'purple'], ['w83', 'w84'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
   orrath: () => rivalDeckOf(['white', 'purple'], ['w83', 'w84'], .34, { x: 0, keyCopies: 1, nexus: 1 }),
 };
 
@@ -149,6 +159,35 @@ const CHAPTERS = [
       ['dario', "Cinquant'anni di silenzio non si cancellano con una frase. Combatti, nipote di Ettore!"],
     ],
     outro: [['dario', 'Combatti come lui… e perdi come lui non sapeva fare: senza arrenderti.'], ['dario', 'Di\' a Ettore che il suo vecchio compagno lo aspetta. Il varco resterà aperto, ma solo per chi vuole tornare.'], ['leo', 'Glielo dirò. E torneremo insieme.'], ['mira', 'Allora ti aspetto. Con la rivincita pronta!']], reward: 'X' },
+
+  // ===== RACCONTI DI VAEL · un episodio per ogni personaggio =====
+  { id: 16, act: 3, title: 'La mappa sbiadita', place: 'Biblioteca di Aurea', foe: 'mira3', diff: 'normal', rules: { life: 9, foe: { life: 10 } },
+    intro: [['mira', 'Leo, ho trovato la mappa che disegnai il giorno in cui sono arrivata a Vael. Metà è sbiadita.'], ['leo', 'E cosa c\'era sull\'altra metà?'], ['mira', 'La strada di casa. Ma ho deciso di restare… e prima voglio sapere se sono diventata davvero forte. Sfidami sul serio!']],
+    outro: [['mira', 'Ok, ok, hai vinto. Ma la mappa la tengo: è il mio primo ricordo di Vael.'], ['leo', 'Allora disegniamone una nuova. Con tutti i posti dove siamo stati insieme.']] },
+  { id: 17, act: 3, title: 'Il bosco che non dorme', place: 'Foresta di Smeraldo', foe: 'bram3', diff: 'hard', rules: { life: 9 },
+    intro: [['bram', 'Da giorni gli alberi non dormono. Sentono un predatore che io non vedo.'], ['leo', 'E vuoi che ti aiuti a trovarlo?'], ['bram', 'No. Voglio essere sicuro di poter proteggere la foresta da solo. Mettimi alla prova.']],
+    outro: [['bram', 'Gli alberi si sono calmati. Forse il predatore era la mia paura di non bastare.'], ['bram', 'Torna quando vuoi, Leo. La foresta ti riconosce.']] },
+  { id: 18, act: 3, title: 'La sirena del faro', place: 'Faro delle Correnti', foe: 'nerissa3', diff: 'normal', rules: { life: 9 },
+    intro: [['nerissa', 'Il faro si è spento. Senza la sua luce le navi di Vael si perdono tra le correnti.'], ['leo', 'Si può riaccendere?'], ['nerissa', 'Solo con l\'energia di una battaglia vera. Non risparmiarti, o le onde se ne accorgeranno.']],
+    outro: [['nerissa', 'Guarda: la luce è tornata. Le navi troveranno il porto.'], ['leo', 'E tu?'], ['nerissa', 'Io resto qui. Qualcuno deve ricordare al mare dov\'è la riva.']] },
+  { id: 19, act: 3, title: "L'invenzione impossibile", place: 'Laboratorio di Kel', foe: 'kel3', diff: 'normal', rules: { life: 9 },
+    intro: [['kel', 'Ho costruito un motore che prevede ogni mossa dell\'avversario. In teoria è imbattibile.'], ['leo', 'In teoria?'], ['kel', 'Mi serve un test sul campo. E tu sei il giocatore più imprevedibile che conosca.']],
+    outro: [['kel', 'Il motore ha previsto tutto… tranne la tua testardaggine. Devo aggiungere una variabile.'], ['leo', 'Chiamala «amicizia». Funziona sempre.']] },
+  { id: 20, act: 3, title: 'Il sole spento', place: 'Santuario di Aurea', foe: 'aurin3', diff: 'normal', rules: { life: 9 },
+    intro: [['aurin', 'Per un istante, stamattina, il sole del santuario si è spento. Non era mai successo.'], ['leo', 'Un altro guaio con i ricordi?'], ['aurin', 'Forse. O forse sono io che dubito. Una battaglia mi aiuterà a ritrovare la luce.']],
+    outro: [['aurin', 'Brilla di nuovo. Non era il sole a essersi spento: ero io ad aver chiuso gli occhi.'], ['aurin', 'Grazie, Leo. Il santuario avrà sempre una porta aperta per te.']] },
+  { id: 21, act: 3, title: 'Le lanterne di Corvin', place: 'Valle delle Lanterne', foe: 'corvin3', diff: 'normal', rules: { life: 9 },
+    intro: [['corvin', 'Ogni lanterna di questa valle è un ricordo che ho salvato dall\'oblio. Stanotte una si è accesa da sola.'], ['leo', 'Di chi è?'], ['corvin', 'Mia. Di quando ero ancora un servo di Orrath. Devo affrontarla… e voglio farlo combattendo con te.']],
+    outro: [['corvin', 'La lanterna si è spenta in pace. Non ho più paura di chi ero.'], ['leo', 'Sei cambiato tanto, Corvin.'], ['corvin', 'Merito di chi non mi ha voltato le spalle.']] },
+  { id: 22, act: 3, title: "L'uovo di drago", place: 'Vulcano Cinereo', foe: 'varga3', diff: 'normal', rules: { life: 9 },
+    intro: [['varga', 'Un uovo di drago, il primo dopo l\'incanto di Dario. Si schiuderà solo davanti a una battaglia degna.'], ['leo', 'Quindi devo darti il massimo.'], ['varga', 'Devi darmi più del massimo. I miei draghi non perdonano chi si risparmia.']],
+    outro: [['varga', 'Guarda, si sta schiudendo! Ha gli occhi del colore della tua carta.'], ['varga', 'Lo chiamerò Tizzone. E quando sarà grande, tornerà a sfidarti.']] },
+  { id: 23, act: 3, title: 'Il generale senza esercito', place: 'Torre Pallida', foe: 'sable3', diff: 'normal', rules: { life: 9 },
+    intro: [['sable', 'Dopo la caduta di Orrath i miei soldati se ne sono andati. Un generale senza esercito è solo un uomo con una mappa.'], ['leo', 'Allora cosa cerchi?'], ['sable', 'Un motivo per combattere che non sia un ordine. Forse lo troverò affrontando te.']],
+    outro: [['sable', 'Hai combattuto per qualcosa, non per qualcuno. Ora capisco la differenza.'], ['sable', 'Proteggerò Vael. Questa volta per mia scelta.']] },
+  { id: 24, act: 3, title: 'Un colore per Orrath', place: 'Cima del Mondo', foe: 'orrath3', diff: 'hard', rules: { life: 9, reserve: 5, foe: { life: 10 } },
+    intro: [['orrath', 'Il grigio mi ha lasciato, ma non so più chi sono. Non ho un colore.'], ['leo', 'Forse lo troverai combattendo. Io sono qui.'], ['orrath', 'Allora mostrami tutti i colori che hai, Portatore.']],
+    outro: [['orrath', 'Ho visto il rosso della tua ostinazione, il blu della calma, il verde della speranza…'], ['orrath', 'Credo che il mio colore sia… il bianco di una pagina nuova.'], ['mira', 'Benvenuto tra noi, Orrath.'], ['leo', 'I Racconti di Vael sono finiti. Ma la prossima storia la scriviamo insieme.']], reward: 'X' },
 ];
 
 const TOURNAMENT = [

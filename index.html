@@ -15,7 +15,7 @@
 <title>Arena degli Spiriti</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=23.4">
+<link rel="stylesheet" href="css/style.css?v=23.5">
 </head>
 <body>
 <!-- HOME -->
@@ -51,15 +51,20 @@
     <button class="mtile" data-go="coll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="9" rx="1"/><rect x="14" y="4" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/></svg><div><b>Carte</b><span>Tutte le 600 carte con i filtri</span></div></button>
     <button class="mtile" data-go="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg><div><b>Mazzi</b><span id="tDecks">Crea e modifica i mazzi</span></div></button>
     <button class="mtile" data-go="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1.5 12h-13z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><div><b>Negozio</b><span id="tShop">Bustine e carte singole</span></div></button>
+    <button class="mtile" data-go="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/><path d="M7 15h10"/></svg><div><b>Laboratorio</b><span id="tLab">Copie in più → Essenza → crea carte</span></div></button>
   </div>
   <h2 class="msec">Altro</h2>
   <div class="mgrid small">
     <button class="mtile" id="tutGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><div><b>Tutorial</b><span>Una partita guidata</span></div></button>
     <button class="mtile" id="saveGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg><div><b>Salvataggio</b><span>Esporta o importa i progressi</span></div></button>
     <button class="mtile" data-go="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><div><b>Statistiche</b><span>Come stai andando</span></div></button>
+    <button class="mtile" data-go="prof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div><b>Profilo</b><span id="tProf">Livello, aspetto, set completati</span></div></button>
   </div>
   <div class="row homeopts"><span class="pill" id="saveState">Salvataggio: su questo dispositivo</span>
     <label class="row mute" style="font-size:14px">Animazioni <select id="speed"><option value="1">Normali</option><option value="1.8">Veloci</option></select></label>
+    <label class="row mute" style="font-size:14px">Effetti sonori <input type="range" id="volFx" min="0" max="100" step="5" style="width:90px"></label>
+    <label class="row mute" style="font-size:14px">Musica <input type="range" id="volMus" min="0" max="100" step="5" style="width:90px"></label>
+    <label class="row mute" style="font-size:14px"><input type="checkbox" id="bigText"> Testo grande</label>
     <label class="row mute" style="font-size:14px">Frecce delle azioni <select id="actfx"><option value="1">Normali</option><option value="1.7">Lente</option><option value="0">Spente</option></select></label></div>
   <details class="rules">
     <summary>Regole in breve</summary>
@@ -104,6 +109,14 @@
 <section class="screen" id="tower">
   <div class="bar"><h2>Torre degli Spiriti</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
   <div id="towerBody"></div>
+</section>
+<section class="screen" id="lab">
+  <div class="bar"><h2>Laboratorio</h2><div class="row"><button data-go="shop">Negozio</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="labBody"></div>
+</section>
+<section class="screen" id="prof">
+  <div class="bar"><h2>Profilo</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="profBody"></div>
 </section>
 <section class="screen" id="stats">
   <div class="bar"><h2>Statistiche</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
@@ -181,18 +194,18 @@
   <div class="zones" id="z0w"></div>
   <div class="fld" id="f0" data-empty="Il tuo campo è vuoto: evoca uno spirito dalla mano"></div>
   <div class="xz" id="x0"></div>
-  <div class="handw"><div class="row" style="justify-content:space-between"><b class="who2">La tua mano</b><span class="row" style="gap:6px"><button class="ghost" id="actBtn" style="min-height:32px" title="Velocità delle frecce delle azioni">Azioni: normali</button><button class="ghost" id="quit" style="min-height:32px">Abbandona</button></span></div><div id="hand"></div></div>
+  <div class="handw"><div class="row" style="justify-content:space-between"><b class="who2">La tua mano</b><span class="row" style="gap:6px"> <button class="ghost" id="hintBtn" style="min-height:32px" title="Che mossa farebbe l'IA al tuo posto?">Consiglio</button><button class="ghost" id="sumBtn" style="min-height:32px" title="Rileggi cosa ha fatto l'avversario nel suo ultimo turno">Turno IA</button><button class="ghost" id="actBtn" style="min-height:32px" title="Velocità delle frecce delle azioni">Azioni: normali</button><button class="ghost" id="quit" style="min-height:32px">Abbandona</button></span></div><div id="hand"></div></div>
   <aside class="side"><div id="preview"><p class="mute"><span class="hv">Passa sopra una carta per vederla per intero</span><span class="tc">Tocca una carta per vedere tutte le sue specifiche</span></p></div><div id="log" aria-live="polite"></div></aside>
 </section>
 
 <div id="fx" aria-hidden="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
-<script src="js/engine.js?v=23.4"></script>
-<script src="js/cards.js?v=23.4"></script>
-<script src="js/art.js?v=23.4"></script>
-<script src="js/story.js?v=23.4"></script>
-<script src="js/app.js?v=23.4"></script>
+<script src="js/engine.js?v=23.5"></script>
+<script src="js/cards.js?v=23.5"></script>
+<script src="js/art.js?v=23.5"></script>
+<script src="js/story.js?v=23.5"></script>
+<script src="js/app.js?v=23.5"></script>
 <script>
 // app installabile: funziona offline, avvisa quando c'è una versione nuova
 if ('serviceWorker' in navigator) {

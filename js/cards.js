@@ -782,7 +782,7 @@ for (const [id, k] of Object.entries({ y91: 1, y92: 1, y94: 1, y96: 1, y98: 1, y
 
 // ===== Bilanciamento per rarità: X-Rare e chiave più forti, comuni e rare un po' più modeste =====
 // I parametri sono stati scelti confrontando più varianti con le simulazioni (vedi note nel documento del progetto).
-const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 1000, blue: 1000, white: 1000 }, colorCost: {}, allCost: 1, cheapCost: 0 },
+const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 500, blue: 1000, white: -1000, yellow: 1000, green: -500 }, colorCost: {}, allCost: 1, cheapCost: 0 },
   (typeof globalThis !== 'undefined' && globalThis.RARITY_VARIANT) || {});
 // le carte con Doppio simbolo tolgono già 2 vite: Doppio colpo per loro non serve (il massimo per attacco è 2)
 for (const d of Object.values(CARDS)) if (Object.values(d.symbols || {}).reduce((a, b) => a + b, 0) >= 2 && d.kw) d.kw = d.kw.filter(k => k.k !== 'double');
@@ -844,6 +844,16 @@ const CARD_TUNE = (typeof globalThis !== 'undefined' && globalThis.CARD_TUNE_OVE
     if (t.fx) { for (const e of d.effects || []) for (const a of e.actions) step(a, t.fx); if (d.aura) d.aura.bp = Math.max(500, d.aura.bp + 500 * t.fx); if (d.discount) d.discount.n = Math.max(1, d.discount.n + (t.fx > 1 ? 1 : 0)); if (d.brave) for (const e of d.brave.effects || []) for (const a of e.actions) step(a, t.fx); }
   }
 })(CARD_TUNE);
+const cardsOfColor0 = c => Object.keys(CARDS).filter(id => (CARDS[id].colors || [CARDS[id].color]).includes(c));
+// v23.2 bilanciamento dei colori: il viola monocolore toglieva troppi core
+if (!(typeof globalThis !== 'undefined' && globalThis.NO_V232)) {
+  CARDS.p16.effects[0].actions[1].n = 1;
+  CARDS.p65.aura.bp = 1000; CARDS.p70.aura.bp = 1000; CARDS.w65.aura.bp = 2000;
+  // il blu soffriva troppo il viola: alcune creature marine diventano immuni agli effetti viola
+  for (const id of ['b01', 'b26', 'b63']) CARDS[id].kw = [...(CARDS[id].kw || []), armor(['purple'])];
+  for (const id of cardsOfColor0('purple')) { const d = CARDS[id]; if (d.rarity !== 'X' && d.rarity !== 'K') continue;
+    for (const e of d.effects || []) if (e.trigger === 'attack') for (const a of e.actions) if (a.do === 'coreShoot' && a.n >= 3) a.n--; }
+}
 
 // ===== Abilità essenziali (v19): comuni 1 abilità, rare / X-Rare / chiave al massimo 2 (parole chiave comprese, il Doppio simbolo non conta).
 // Le carte che ne avevano di più tengono le più caratteristiche, che diventano più forti in base allo spirito.

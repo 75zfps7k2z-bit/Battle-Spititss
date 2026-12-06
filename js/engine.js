@@ -80,7 +80,7 @@ function actionText(a) {
       if (a.target === 'ally') return `Quello spirito: +${bp(a.bp)} BP${TURNO}.`;
       if (a.target === 'all') return `Tutti i tuoi spiriti: +${bp(a.bp)} BP${TURNO}.`;
       return a.target === 'self' ? `+${bp(a.bp)} BP${TURNO}.` : `1 tuo spirito: +${bp(a.bp)} BP${TURNO}.`;
-    case 'refresh': if (a.target === 'ally') return 'Ripristina quello spirito.'; { const m = a.max || REFRESH_MAX; return `Si ripristina (${m}/turno).`; }
+    case 'refresh': if (a.target === 'ally') return 'Ripristina quello spirito.'; { const m = a.max || REFRESH_MAX; return `${a._blk ? 'Se sopravvive, s' : 'S'}i ripristina (${m}/turno).`; }
     case 'coreCharge': return `+${a.n}◆ nella tua Riserva.`;
     case 'draw': return a.n > 1 ? `Pesca ${a.n} carte.` : 'Pesca 1 carta.';
     case 'change': return `[Cambio] Scambia 1 tuo spirito in battaglia con uno di costo ≤ ${a.maxCost} dalla mano (gratis, con i suoi core).`;
@@ -95,7 +95,7 @@ function effectText(e) {
   const lv = e.level ? `[LV${e.level}] ` : '';
   const soul = (e.soul ? '[Soul Core] ' : '') + (e.ifFam ? `[Con un altro ${e.ifFam}] ` : '');
   const per = e.perTurn ? ` (${e.perTurn}/turno)` : '';
-  return `${lv}${soul}[${whoText(e.who, e.trigger)}] ` + e.actions.map(actionText).join(' ') + per;
+  return `${lv}${soul}[${whoText(e.who, e.trigger)}] ` + e.actions.map(a => actionText(e.trigger === 'block' && a.do === 'refresh' ? { ...a, _blk: 1 } : a)).join(' ') + per;
 }
 function cardTexts(def) {
   const out = (def.kw || []).map(kwText);
@@ -435,7 +435,7 @@ class Game {
     if (bi >= 0) {
       bl = blockers[bi]; bl.exhausted = true; this.fx({ k: 'block', pid: o, uid: bl.uid, vs: att.uid });
       this.log(`${op.name} blocca con «${bl.def.name}» (BP ${fmtBP(this.bp(bl))}).`);
-      await this.triggers(bl, 'block', o);
+      bl.blockDefer = []; await this.triggers(bl, 'block', o, bl.blockDefer);
       if (op.field.includes(bl) && this.winner == null) await this.nexusTrig(o, 'allyBlock', bl);
     } else this.log(`${op.name} non blocca.`);
     const battle = { attacker: att, blocker: bl }; this.battle = battle;
@@ -445,8 +445,11 @@ class Game {
       await this.ctrl[who].flash(this, who, battle);
       this.flashWindow = null; this.check();
     }
-    att = battle.attacker; bl = battle.blocker; this.battle = null;
-    if (this.winner != null || !p.field.includes(att)) { this.onChange(); return true; }
+    att = battle.attacker; const bl0 = bl; bl = battle.blocker; this.battle = null;
+    // ripristini rimandati: solo se il bloccante è ancora in campo a fine battaglia
+    const afterBlock = async () => { if (bl0 && bl0.blockDefer) { const d = bl0.blockDefer; bl0.blockDefer = null;
+      if (op.field.includes(bl0) && this.winner == null) for (const e of d) { await this.resolve(e, bl0, o); this.onChange(); } } };
+    if (this.winner != null || !p.field.includes(att)) { await afterBlock(); this.onChange(); return true; }
     if (bl && !op.field.includes(bl)) { this.log('Il bloccante non c\'è più: l\'attacco termina.'); this.check(); return true; }
     if (bl) {
       if (p.field.includes(att) && op.field.includes(bl)) {
@@ -454,7 +457,7 @@ class Game {
         if (a >= b) this.destroy(o, bl);
         if (b >= a) this.destroy(pid, att);
       }
-      await this.flush(); await this.pause(pid);
+      await this.flush(); await afterBlock(); await this.pause(pid);
     } else {
       let dmg = this.damageOf(att);
       if (this.hasKw(att, 'double')) this.log(`Doppio colpo di «${att.def.name}»!`);
@@ -473,12 +476,15 @@ class Game {
   }
 
   // --- effetti ---
-  async triggers(c, trig, pid) {
+  async triggers(c, trig, pid, defer) {
     const lv = this.level(c);
     const list = [...(c.def.effects || [])];
     if (c.brave) list.push(...(c.brave.def.brave.effects || []));
     const owner = this.ownerOf(c);
-    for (const e of list) if (e.trigger === trig && lv >= (e.level || 1) && (!e.soul || (owner && owner.soul === c)) && (!e.ifFam || (owner && this.famCount(owner.id, e.ifFam, c) > 0))) {
+    for (let e of list) if (e.trigger === trig && lv >= (e.level || 1) && (!e.soul || (owner && owner.soul === c)) && (!e.ifFam || (owner && this.famCount(owner.id, e.ifFam, c) > 0))) {
+      // «quando blocca: si ripristina»: il ripristino (e il suo limite per turno) scatta solo se lo spirito sopravvive al blocco
+      if (defer) { const self = e.actions.filter(a => a.do === 'refresh' && a.target !== 'ally');
+        if (self.length) { defer.push({ ...e, actions: self }); const rest = e.actions.filter(a => !self.includes(a)); if (!rest.length) continue; e = { ...e, actions: rest }; } }
       await this.resolve(e, c, pid);
       if (this.winner != null) return;
     }

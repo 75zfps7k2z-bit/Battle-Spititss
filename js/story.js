@@ -22,7 +22,7 @@ const RIVAL_DECKS = {
   bram: () => rivalDeckOf(['green'], ['g81'], 0, { rares: 0, x: 0, keyCopies: 1, nexus: 1 }),
   nerissa: () => rivalDeckOf(['blue'], ['b81'], .34, { rares: 2, x: 0, keyCopies: 1 }),
   kel: () => rivalDeckOf(['white'], ['w81', 'w82'], .67, { rares: 0, x: 1, keyCopies: 1, nexus: 1 }),
-  aurin: () => rivalDeckOf(['yellow'], ['y83', 'y84'], .34, { x: 1, keyCopies: 1, nexus: 1 }),
+  aurin: () => rivalDeckOf(['yellow'], ['y83', 'y84'], .34, { rares: 0, x: 0, keyCopies: 1, nexus: 1 }),
   corvin: () => rivalDeckOf(['purple'], ['p81', 'p82'], .34, { rares: 0, x: 0, keyCopies: 1, nexus: 1 }),
   varga: () => rivalDeckOf(['red'], ['r83', 'r84'], .67, { rares: 0, x: 0, keyCopies: 1 }),
   corvin2: () => rivalDeckOf(['purple', 'red'], ['p81', 'p82'], 0, { rares: 0, x: 0, keyCopies: 1, nexus: 1 }),
@@ -76,7 +76,7 @@ const CHAPTERS = [
       ['aurin', 'Forse. Ma solo chi custodisce sei colori può aprire il varco. Mostrami la tua luce.'],
     ],
     outro: [['aurin', 'La tua luce è sincera. Ma attento: qualcuno ti segue da giorni, nascosto nell\'ombra.'], ['mira', 'Nell\'ombra? Chi?!']], reward: 'X' },
-  { id: 6, title: 'Il ragazzo delle lanterne', place: 'Valle delle Lanterne', foe: 'corvin', diff: 'casual-55',
+  { id: 6, title: 'Il ragazzo delle lanterne', place: 'Valle delle Lanterne', foe: 'corvin', diff: 'casual-65',
     intro: [
       ['corvin', 'Finalmente. Ti ho osservato abbastanza.'],
       ['leo', 'Sei tu che ci seguivi? Chi sei?'],
@@ -98,7 +98,7 @@ const CHAPTERS = [
       ['corvin', 'Allora dimostrami che sei abbastanza forte per arrivare fino in fondo.'],
     ],
     outro: [['corvin', 'D\'accordo. Il mio mazzo è al tuo fianco. Ti guardo le spalle.'], ['corvin', 'Il generale di Orrath presidia la Torre Pallida. Si chiama Sable.']] },
-  { id: 9, title: 'La Torre Pallida', place: 'Torre Pallida', foe: 'sable', diff: 'normal', rules: { life: 9 },
+  { id: 9, title: 'La Torre Pallida', place: 'Torre Pallida', foe: 'sable', diff: 'casual-25', rules: { life: 9 },
     intro: [
       ['sable', 'Il colore è disordine. Il grigio è pace. Perché combattete la pace?'],
       ['mira', 'Le foreste muoiono, i mari si svuotano… questa non è pace!'],
@@ -114,7 +114,7 @@ const CHAPTERS = [
     outro: [['orrath', 'Il grigio… si dissolve…'], ['aurin', 'Sei colori brillano di nuovo. Il varco verso casa è aperto, Leo.'], ['corvin', 'Torniamo insieme?'], ['leo', 'Sì. Ma prometto che tornerò a trovarvi. Vael ormai è anche casa mia.'], ['mira', 'Ti aspetto per la rivincita!']], reward: 'X' },
 
   // ===== ATTO II · Il passato di Leo =====
-  { id: 11, act: 2, title: 'La carta si risveglia', place: 'Soffitta del nonno · Prati di Soglia', foe: 'selene', diff: 'normal', rules: { life: 9, foe: { life: 11 } },
+  { id: 11, act: 2, title: 'La carta si risveglia', place: 'Soffitta del nonno · Prati di Soglia', foe: 'selene', diff: 'normal', rules: { life: 9 },
     intro: [
       ['leo', 'Sono tornato a casa da tre settimane. Stanotte la carta del nonno si è accesa di nuovo… e sul retro è comparsa una firma: «Ettore».'],
       ['mira', 'Leo! Il varco si è riaperto da solo. E guarda chi è arrivata con te.'],
@@ -128,14 +128,14 @@ const CHAPTERS = [
       ['leo', 'Nonno… sei giovanissimo. E chi è Dario?'],
     ],
     outro: [['ettore', "Se un giorno qualcuno di nuovo porterà questa carta… digli che mi dispiace di non essere tornato."], ['selene', "Dario era il suo compagno di viaggio. Non l'ha mai perdonato."], ['corvin', "Dario… è il nome che i miei vecchi padroni sussurravano con paura."]] },
-  { id: 13, act: 2, title: 'Fiamme sotto incanto', place: 'Vulcano Cinereo', foe: 'varga2', diff: 'hard', rules: { life: 9 },
+  { id: 13, act: 2, title: 'Fiamme sotto incanto', place: 'Vulcano Cinereo', foe: 'varga2', diff: 'hard', rules: { life: 9, foe: { life: 10 } },
     intro: [
       ['varga', 'Leo. I miei draghi non obbediscono più a me. Obbediscono a una voce che viene dal Picco Spezzato.'],
       ['leo', 'Varga, i tuoi occhi… sono viola. È Dario, vero?'],
       ['varga', 'Fermami, prima che bruci tutto. Non trattenerti.'],
     ],
     outro: [['varga', "L'incanto si è spezzato. Dario vuole la carta per aprire il varco verso il tuo mondo, per sempre."], ['mira', 'Verso casa tua? Ma perché?'], ['leo', 'Per raggiungere mio nonno.']] },
-  { id: 14, act: 2, title: 'La scelta della Custode', place: 'Ponte delle Due Lune', foe: 'selene2', diff: 'hard', rules: { life: 9 },
+  { id: 14, act: 2, title: 'La scelta della Custode', place: 'Ponte delle Due Lune', foe: 'selene2', diff: 'hard', rules: { life: 9, foe: { life: 8 } },
     intro: [
       ['selene', "Ho deciso: sigillerò Dario nei ricordi per sempre. E per farlo mi serve la carta. Dammela, Leo."],
       ['leo', "No. Sigillarlo è come andarsene di nuovo senza spiegazioni. È quello che ha fatto mio nonno."],

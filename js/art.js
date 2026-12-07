@@ -27,7 +27,7 @@ function defs(g, P) {
     <radialGradient id="${g}gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${P.light}" stop-opacity=".75"/><stop offset=".5" stop-color="${P.fx}" stop-opacity=".25"/><stop offset="1" stop-color="${P.fx}" stop-opacity="0"/></radialGradient>
     <radialGradient id="${g}vg" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
     ${cel('m', P.light, P.main, P.dark)}${cel('d', P.main, P.dark, P.bg1)}${cel('b', '#fffdf0', P.light, P.main, .62)}
-    ${cel('s', '#ffe2c8', '#f6cfae', '#d89a7c', .6)}${cel('me', '#ffffff', '#cfd8e6', '#7f8ea8', .55)}${cel('go', '#fff6c0', '#ffd34d', '#b8860b', .55)}
+    ${cel('s', '#ffe2c8', '#f6cfae', '#d89a7c', .6)}${cel('s2', '#f6d2ae', '#dfab80', '#b07a52', .6)}${cel('s3', '#d2a07a', '#a8764e', '#74482e', .6)}${cel('s4', '#fff0f4', '#f4dce4', '#c8a8b8', .6)}${cel('me', '#ffffff', '#cfd8e6', '#7f8ea8', .55)}${cel('go', '#fff6c0', '#ffd34d', '#b8860b', .55)}
     <linearGradient id="${g}wm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${P.light}" stop-opacity=".95"/><stop offset=".5" stop-color="${P.main}" stop-opacity=".9"/><stop offset="1" stop-color="${P.dark}" stop-opacity=".95"/></linearGradient>
     <linearGradient id="${g}fx" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${P.fx}" stop-opacity="0"/><stop offset=".5" stop-color="${P.fx}" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>
   </defs>`;
@@ -694,11 +694,714 @@ function nexusSky(P, r) {
 function braveStage(P, r, g) {
   return `<path d="M60 130 L70 112 H130 L140 130Z" fill="#5a5a6a" ${O(1.4)}/><path d="M70 112 H130 V106 H70Z" fill="url(#${g}go)" ${O(1.2)}/>` + Array.from({ length: 6 }, (_, i) => `<path d="M${100 + Math.cos(i) * 20} 106 Q${100 + Math.cos(i) * 60} ${60 - i * 6} ${100 + Math.cos(i + 1) * 30} ${20 + i * 4}" stroke="${P.fx}" stroke-width="2" fill="none" opacity=".55"/>`).join('');
 }
+
+// =====================================================================
+// v23.8 · corpi e pose: scheletri snodati per umanoidi e quadrupedi, nuove forme per ogni famiglia
+// =====================================================================
+const f1 = v => (+v).toFixed(1), pt = a => `${f1(a[0])} ${f1(a[1])}`;
+const rotP = (p, deg, c = [0, 0]) => { const a = deg * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; };
+// arto a "tubo" con contorno e riflesso (spezzata con giunti arrotondati, o curva se smooth)
+function tube(pts, w, col, hl, smooth) {
+  const d = smooth && pts.length === 3 ? `M${pt(pts[0])} Q${pt(pts[1])} ${pt(pts[2])}` : 'M' + pts.map(pt).join(' L');
+  const k = `fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+  return `<path d="${d}" stroke="${OL}" stroke-width="${f1(w + 2.7)}" ${k}/><path d="${d}" stroke="${col}" stroke-width="${f1(w)}" ${k}/>` + (hl ? `<path d="${d}" stroke="${hl}" stroke-width="${f1(w * .28)}" ${k} opacity=".55" transform="translate(${f1(-w * .18)} ${f1(-w * .18)})"/>` : '');
+}
+const mid = (a, b, bx = 0, by = 0) => [(a[0] + b[0]) / 2 + bx, (a[1] + b[1]) / 2 + by];
+
+// ---------------- UMANOIDI ----------------
+const SKINS = ['s', 's', 's2', 's3', 's', 's4'];
+function hWeapon(k, P, g) {
+  const me = `url(#${g}me)`, go = `url(#${g}go)`, fx = `url(#${g}fx)`;
+  const grip = (len = 10) => `<path d="M-2.4 -1 h4.8 v${len} h-4.8Z" fill="${P.dark}" ${O(1)}/>`;
+  const shaft = (a, b, c = '#8a6a4a') => `<path d="M0 ${a} V${b}" stroke="${OL}" stroke-width="5.6" stroke-linecap="round"/><path d="M0 ${a} V${b}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+  switch (k) {
+    case 'sword': return `<path d="M-3.2 -6 V-56 L0 -66 L3.2 -56 V-6Z" fill="${me}" ${O(1.4)}/><path d="M0 -10 V-60" stroke="#fff" stroke-width="1" opacity=".85"/><path d="M-11 -7 Q0 -10 11 -7 V-2 Q0 -5 -11 -2Z" fill="${go}" ${O(1.2)}/>${grip()}<circle cx="0" cy="11" r="2.4" fill="${P.acc}" ${O(.8)}/>`;
+    case 'great': return `<path d="M-5.5 -8 V-70 L0 -82 L5.5 -70 V-8Z" fill="${me}" ${O(1.5)}/><path d="M0 -12 V-74" stroke="#fff" stroke-width="1.3" opacity=".85"/><path d="M-1.5 -20 V-60" stroke="${P.acc}" stroke-width="1.6" opacity=".7"/><path d="M-15 -9 L-10 -4 H10 L15 -9 L10 -12 H-10Z" fill="${go}" ${O(1.3)}/>${grip(14)}<circle cx="0" cy="15" r="3" fill="${P.acc}" ${O(.8)}/>`;
+    case 'katana': return `<path d="M-1.8 -4 Q5 -40 -1 -72 Q9 -40 2.6 -4Z" fill="${me}" ${O(1.2)}/><ellipse cx="0" cy="-3" rx="6.5" ry="2.2" fill="${go}" ${O(1)}/><path d="M-2.4 -1 h4.8 v15 h-4.8Z" fill="${P.dark}" ${O(1)}/><path d="M-2.4 3 l4.8 3 M-2.4 8 l4.8 3" stroke="#fff" stroke-width=".8"/>`;
+    case 'dagger': return `<path d="M-2.4 -4 V-24 L0 -32 L2.4 -24 V-4Z" fill="${me}" ${O(1.2)}/><path d="M-7 -5 h14 v3 h-14Z" fill="${go}" ${O(1)}/>${grip(7)}`;
+    case 'spear': return shaft(30, -54) + `<path d="M0 -78 L6.5 -56 L0 -51 L-6.5 -56Z" fill="${me}" ${O(1.3)}/><path d="M-5 -51 h10" stroke="${P.acc}" stroke-width="3" stroke-linecap="round"/><path d="M0 -50 q-6 6 -4 14 M0 -50 q6 6 4 14" stroke="${P.acc}" stroke-width="1.6" fill="none"/>`;
+    case 'lance': return `<path d="M-7 0 L0 -88 L7 0Z" fill="${me}" ${O(1.4)}/><path d="M0 -6 L0 -80" stroke="#fff" stroke-width="1" opacity=".7"/><ellipse cx="0" cy="0" rx="10" ry="4" fill="${go}" ${O(1.2)}/>${grip(10)}`;
+    case 'axe': return shaft(24, -46) + `<path d="M1 -48 Q28 -58 30 -30 Q26 -18 1 -24Z" fill="${me}" ${O(1.4)}/><path d="M6 -44 Q24 -48 25 -32" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/><path d="M-1 -46 Q-12 -44 -12 -34 L-1 -32Z" fill="${me}" ${O(1.2)}/>`;
+    case 'hammer': return shaft(24, -40) + `<path d="M-16 -58 h32 v18 h-32Z" fill="${me}" ${O(1.5)}/><path d="M-16 -52 h32" stroke="${P.acc}" stroke-width="3"/><path d="M-13 -55 h10" stroke="#fff" stroke-width="1.4" opacity=".8"/>`;
+    case 'staff': return shaft(34, -48, '#c9a040') + `<path d="M-7 -50 Q0 -66 7 -50" fill="none" ${O(2)}/><circle cx="0" cy="-58" r="12" fill="${P.acc}" opacity=".3"/><circle cx="0" cy="-58" r="6.5" fill="${P.acc}" ${O(1.4)}/><circle cx="-2" cy="-60" r="2" fill="#fff"/>${sparkle(10, -66, 4)}`;
+    case 'scythe': return shaft(36, -54, '#6a4a3a') + `<path d="M0 -52 Q-36 -64 -48 -32 Q-32 -46 0 -43Z" fill="${me}" ${O(1.5)}/><path d="M-4 -50 Q-30 -56 -42 -38" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/><circle cx="0" cy="-48" r="3.4" fill="${P.acc}" ${O(.8)}/>`;
+    case 'trident': return shaft(32, -46, '#c9a040') + `<path d="M-12 -46 V-64 l2.5 -6 2.5 6 V-52 Q0 -48 7 -52 V-64 l2.5 -6 2.5 6 V-46 Q0 -38 -12 -46Z" fill="${me}" ${O(1.3)}/><path d="M-2.4 -50 V-74 l2.4 -7 2.4 7 V-50Z" fill="${me}" ${O(1.3)}/>`;
+    case 'orb': return `<circle cx="0" cy="-12" r="13" fill="${P.acc}" opacity=".28"/><circle cx="0" cy="-12" r="6.5" fill="${P.light}" ${O(1.2)}/><circle cx="-2" cy="-14" r="2" fill="#fff"/>${sparkle(10, -22, 4)}${sparkle(-9, -4, 3, P.acc)}`;
+    case 'book': return `<g transform="translate(8 -18) rotate(-8)"><path d="M-13 0 Q-6 -5 0 0 Q6 -5 13 0 V11 Q6 6 0 11 Q-6 6 -13 11Z" fill="#fffaf0" ${O(1.2)}/><path d="M0 0 V11" ${O(1)}/><path d="M-10 3 h7 M-10 6 h6 M3 3 h7 M3 6 h6" stroke="${P.dark}" stroke-width=".8"/><circle cx="0" cy="-6" r="9" fill="${P.acc}" opacity=".25"/>${sparkle(0, -10, 3.5)}</g>`;
+    case 'flame': return `<path d="M0 -4 Q-12 -14 -4 -30 Q-2 -20 2 -22 Q0 -32 8 -40 Q8 -26 12 -16 Q12 -4 0 -4Z" fill="${fx}" ${O(1)}/><circle cx="0" cy="-14" r="12" fill="${P.fx}" opacity=".25"/>`;
+    case 'fist': return `<circle cx="0" cy="0" r="10" fill="${P.acc}" opacity=".35"/><circle cx="0" cy="0" r="6" fill="${P.light}" opacity=".6"/>${sparkle(8, -8, 4)}`;
+    default: return '';
+  }
+}
+// poses: punti in coordinate standard (spalle 86/114,60; anche 93/107,96); hipY abbassa il busto, lift solleva tutto
+const HPOSE = {
+  stand: { L: [[80, 76], [78, 92]], R: [[122, 76], [128, 90]], LL: [[91, 110], [89, 123]], RL: [[109, 110], [111, 123]], w: -8 },
+  action: { L: [[76, 66], [64, 60]], R: [[128, 50], [132, 32]], LL: [[86, 110], [78, 123]], RL: [[114, 108], [122, 123]], w: 25, tilt: -6, expr: 'shout' },
+  cast: { L: [[72, 50], [68, 34]], R: [[128, 50], [132, 34]], LL: [[91, 110], [88, 123]], RL: [[109, 110], [112, 123]], w: 2, tilt: -4, expr: 'calm' },
+  guard: { hipY: 102, L: [[82, 78], [100, 76]], R: [[120, 80], [116, 74]], LL: [[80, 110], [70, 123]], RL: [[122, 108], [132, 123]], w: 55, expr: 'grim' },
+  lunge: { hipY: 101, lean: 9, L: [[74, 70], [62, 80]], R: [[132, 62], [148, 60]], LL: [[82, 112], [66, 123]], RL: [[124, 106], [136, 123]], w: 84, expr: 'shout' },
+  leap: { lift: -14, L: [[70, 54], [60, 42]], R: [[130, 50], [140, 36]], LL: [[84, 104], [90, 116]], RL: [[118, 100], [124, 110]], w: 38, tilt: -8, expr: 'shout' },
+  kneel: { hipY: 108, L: [[80, 78], [90, 88]], R: [[124, 78], [130, 92]], LL: [[84, 123], [68, 122]], RL: [[120, 106], [120, 123]], w: 180, tilt: 6, expr: 'grim' },
+  float: { lift: -10, L: [[76, 74], [64, 84]], R: [[124, 74], [136, 84]], LL: [[96, 110], [97, 122]], RL: [[104, 110], [104, 121]], w: -20, expr: 'calm' },
+  crossed: { L: [[84, 80], [110, 72]], R: [[116, 80], [90, 72]], LL: [[89, 110], [86, 123]], RL: [[111, 110], [114, 123]], w: 0, back: true, expr: 'grim' },
+  point: { L: [[80, 78], [90, 92]], R: [[132, 52], [150, 40]], LL: [[87, 110], [82, 123]], RL: [[112, 110], [118, 123]], w: 60, expr: 'shout' },
+  aim: { L: [[70, 62], [56, 62]], R: [[110, 70], [98, 64]], LL: [[86, 110], [80, 123]], RL: [[112, 110], [118, 123]], w: 0, tilt: 0, expr: 'grim' },
+};
+const HPOSE_MAP = { roar: 'action', fly: 'leap', pounce: 'lunge', spread: 'cast', dive: 'leap' };
+function hHead(r, P, g, o, hair, hstyle, skin, expr) {
+  const ec = o.eyeCol || P.eye, ang = o.angry || expr === 'shout' || expr === 'grim';
+  if (o.skull) return `<path d="M86 40 Q86 22 100 22 Q114 22 114 40 Q114 50 108 52 L106 58 H94 L92 52 Q86 50 86 40Z" fill="#efe9dc" ${O()}/><ellipse cx="94" cy="40" rx="4" ry="5" fill="${OL}"/><ellipse cx="106" cy="40" rx="4" ry="5" fill="${OL}"/><circle cx="94" cy="40" r="1.8" fill="${ec}"/><circle cx="106" cy="40" r="1.8" fill="${ec}"/><circle cx="94" cy="40" r="4" fill="${ec}" opacity=".3"/><circle cx="106" cy="40" r="4" fill="${ec}" opacity=".3"/><path d="M96 54 v4 M100 54 v4 M104 54 v4" ${O(1)}/><path d="M98 46 l2 3 2 -3" fill="${OL}"/>`;
+  if (o.robot) return `<path d="M86 42 Q86 24 100 24 Q114 24 114 42 L110 54 H90Z" fill="url(#${g}me)" ${O()}/><path d="M88 38 H112 L110 46 H90Z" fill="${P.bg1}" ${O(1.2)}/><path d="M91 42 H109" stroke="${ec}" stroke-width="2.4"/><path d="M91 42 H109" stroke="#fff" stroke-width=".8"/><path d="M100 24 L92 12 L100 18 L108 12Z" fill="url(#${g}go)" ${O(1.2)}/><path d="M86 40 l-6 -4 v10Z M114 40 l6 -4 v10Z" fill="${P.main}" ${O(1)}/>`;
+  const sk = `url(#${g}${skin})`;
+  const lash = o.fem ? `<path d="M88 36 l-2.5 -2 M112 36 l2.5 -2" ${O(1.2)}/>` : '';
+  const eyes = expr === 'calm' && !o.angry ? `<path d="M90 40 Q94 43 98 40 M102 40 Q106 43 110 40" ${O(1.4)} fill="none"/>` : eye(94, 40, .62, ec, { round: !ang, angry: ang }) + eye(106, 40, .62, ec, { round: !ang, angry: ang });
+  const mouth = expr === 'shout' ? `<path d="M96 48 Q100 47 104 48 Q103 54 100 54 Q97 54 96 48Z" fill="#5a1020" ${O(1)}/><path d="M97 48.5 h6" stroke="#fff" stroke-width="1"/>`
+    : expr === 'grim' ? `<path d="M97 50 h6" ${O(1.1)}/>` : expr === 'smirk' ? `<path d="M97 49 Q101 51 104 47" ${O(1.1)} fill="none"/>` : `<path d="M98 49 Q100 51 102 49" ${O(1)} fill="none"/>`;
+  const H = {
+    spiky: `<path d="M84 38 L76 24 L88 26 L86 10 L96 20 L100 4 L106 18 L116 8 L114 26 L126 22 L116 38 L112 28 L106 34 L100 24 L94 34 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+    bob: `<path d="M84 46 Q80 14 100 14 Q120 14 116 46 L112 32 Q100 26 88 32Z" fill="${hair}" ${O(1.6)}/>`,
+    short: `<path d="M84 36 Q82 16 100 14 Q120 14 117 38 L114 30 L110 36 L106 26 L100 34 L94 26 L90 36 L86 30Z" fill="${hair}" ${O(1.6)}/>`,
+    long: `<path d="M86 32 Q74 58 80 82 L90 58Z M114 32 Q126 58 120 82 L110 58Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+    pony: `<path d="M114 24 Q138 26 136 56 Q130 42 116 34Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/><circle cx="116" cy="26" r="2.4" fill="${P.acc}" ${O(.8)}/>`,
+    twin: `<path d="M86 26 Q64 30 68 60 Q76 46 86 36Z M114 26 Q136 30 132 60 Q124 46 114 36Z" fill="${hair}" ${O(1.4)}/><path d="M84 36 Q82 16 100 14 Q120 14 117 38 L112 28 L104 32 L98 24 L92 32 L88 28Z" fill="${hair}" ${O(1.6)}/>`,
+    wild: `<path d="M82 44 L70 34 L80 30 L70 18 L86 20 L84 6 L96 14 L102 0 L108 14 L120 6 L118 20 L132 18 L122 30 L132 36 L118 42 L114 28 L100 24 L86 28Z" fill="${hair}" ${O(1.6)}/>`,
+    bun: `<circle cx="100" cy="12" r="7" fill="${hair}" ${O(1.4)}/><path d="M84 38 Q82 16 100 16 Q118 16 116 38 L112 28 Q100 22 88 28Z" fill="${hair}" ${O(1.6)}/><path d="M94 12 h12" stroke="${P.acc}" stroke-width="2"/>`,
+    side: `<path d="M84 40 Q80 14 104 14 Q122 16 118 34 L114 26 Q104 22 96 30 Q90 34 88 50Z" fill="${hair}" ${O(1.6)}/><path d="M88 50 Q84 60 86 68" stroke="${hair}" stroke-width="4" fill="none"/>`,
+    bald: '',
+  };
+  const ears = o.ears === 'elf' ? `<path d="M87 40 L74 30 L86 46Z M113 40 L126 30 L114 46Z" fill="${sk}" ${O(1.2)}/>` : '';
+  const animal = o.ears === 'fox' ? `<path d="M86 22 L82 2 L96 16Z M114 22 L118 2 L104 16Z" fill="${hair}" ${O(1.4)}/><path d="M87 18 L85 8 L92 15Z M113 18 L115 8 L108 15Z" fill="#ffb3c6"/>` : '';
+  const horns = o.horns ? `<path d="M88 24 Q76 14 78 0 Q84 12 92 18Z M112 24 Q124 14 122 0 Q116 12 108 18Z" fill="url(#${g}d)" ${O(1.4)}/>` : '';
+  const beard = o.beard ? `<path d="M88 44 Q90 62 100 66 Q110 62 112 44 Q106 52 100 50 Q94 52 88 44Z" fill="${o.beard === true ? '#d8d8e0' : o.beard}" ${O(1.3)}/>` : '';
+  const patch = o.patch ? `<path d="M88 34 L114 30" ${O(1)}/><ellipse cx="106" cy="40" rx="5" ry="4.4" fill="${OL}"/>` : '';
+  const mask = o.mask ? `<path d="M88 44 Q100 42 112 44 L110 54 Q100 58 90 54Z" fill="${P.bg1}" ${O(1.2)}/>` : '';
+  const blush = !ang && !o.mask && !o.beard ? `<ellipse cx="90" cy="46" rx="2.6" ry="1.3" fill="#ff8aa8" opacity=".5"/><ellipse cx="110" cy="46" rx="2.6" ry="1.3" fill="#ff8aa8" opacity=".5"/>` : '';
+  const scar = o.scar ? `<path d="M108 32 l4 12" stroke="#b04a4a" stroke-width="1.2"/>` : '';
+  return `${ears}<path d="M87 38 Q87 22 100 22 Q113 22 113 38 Q113 50 100 56 Q87 50 87 38Z" fill="${sk}" ${O()}/>${blush}${eyes}${lash}${o.mask ? '' : mouth}${beard}${mask}${patch}${scar}${H[hstyle] || ''}${animal}${horns}<path d="M92 20 Q100 16 108 20" stroke="#fff" stroke-width="1.4" fill="none" opacity="${hstyle === 'bald' ? 0 : .6}"/>`;
+}
+function hHat(o, g, P) {
+  const dark = `url(#${g}d)`;
+  return o.hat === 'witch' ? `<path d="M80 26 Q98 22 120 26 L108 -8 Q96 4 80 26Z" fill="${dark}" ${O(1.6)}/><path d="M72 26 Q100 18 128 26 Q100 32 72 26Z" fill="${dark}" ${O(1.6)}/><path d="M86 24 Q100 20 114 24" stroke="${P.acc}" stroke-width="2.4"/>`
+    : o.hat === 'pirate' ? `<path d="M74 26 Q100 2 126 26 Q100 20 74 26Z" fill="#2a1a2a" ${O(1.6)}/><path d="M80 24 Q100 16 120 24" stroke="#d8b040" stroke-width="1.6" fill="none"/><circle cx="100" cy="16" r="3" fill="#fff" ${O(.8)}/>`
+    : o.hat === 'crown' ? `<path d="M88 22 L90 8 L95 16 L100 4 L105 16 L110 8 L112 22Z" fill="url(#${g}go)" ${O(1.4)}/><circle cx="100" cy="12" r="1.8" fill="${P.eye}"/>`
+    : o.hat === 'tiara' ? `<path d="M90 22 Q100 12 110 22 Q100 18 90 22Z" fill="url(#${g}go)" ${O(1.2)}/><circle cx="100" cy="16" r="2" fill="${P.acc}" ${O(.6)}/>`
+    : o.hat === 'helm' ? `<path d="M85 36 Q84 16 100 14 Q116 16 115 36 L110 30 H90Z" fill="url(#${g}me)" ${O(1.6)}/><path d="M100 14 L100 4 L104 10Z" fill="${P.main}" ${O(1)}/><path d="M90 30 H110" stroke="${P.dark}" stroke-width="1.2"/>`
+    : o.hat === 'horned' ? `<path d="M85 36 Q84 16 100 14 Q116 16 115 36 L110 30 H90Z" fill="url(#${g}me)" ${O(1.6)}/><path d="M86 26 Q72 20 70 6 Q80 16 90 20Z M114 26 Q128 20 130 6 Q120 16 110 20Z" fill="#f4eee0" ${O(1.3)}/>`
+    : o.hat === 'kabuto' ? `<path d="M83 34 Q84 14 100 13 Q116 14 117 34 L122 38 L112 32 H88 L78 38Z" fill="${dark}" ${O(1.6)}/><path d="M100 16 L88 0 Q96 8 100 10 Q104 8 112 0Z" fill="url(#${g}go)" ${O(1.2)}/>`
+    : o.hat === 'hood' ? `<path d="M80 50 Q76 10 100 8 Q124 10 120 50 Q114 30 100 28 Q86 30 80 50Z" fill="${dark}" ${O(1.6)}/>`
+    : o.hat === 'band' ? `<path d="M86 28 Q100 22 114 28 L114 32 Q100 26 86 32Z" fill="${P.acc}" ${O(1)}/><path d="M114 30 Q126 34 132 46 M114 30 Q124 30 134 36" stroke="${P.acc}" stroke-width="2.4" fill="none"/>`
+    : o.hat === 'veil' ? `<path d="M84 30 Q100 10 116 30 L122 70 Q100 62 78 70Z" fill="#fff" opacity=".45" ${O(1)}/>`
+    : '';
+}
+DRAW.humanoid = function (r, P, g, o) {
+  const HAIRS = ['#2a1a14', '#6b3a1a', '#c97a2a', '#f2d27a', '#e8e8f0', '#3a5aa8', '#a83a5a', '#2a7a5a', '#7a3aa8', '#1a1a2a', '#e04a3a', '#ff9ad0'];
+  const hair = o.hair || pick(r, HAIRS);
+  const hstyle = o.hstyle || (o.fem || o.longHair ? pick(r, ['long', 'pony', 'twin', 'bun', 'side', 'long']) : o.big ? pick(r, ['wild', 'short', 'bald']) : pick(r, ['spiky', 'bob', 'short', 'wild', 'side', 'pony', 'spiky']));
+  const outfit = o.robe ? pick(r, ['robe', 'robe', 'dress']) : o.armor ? pick(r, ['armor', 'armor', 'plate']) : o.fem ? pick(r, ['dress', 'tunic', 'coat', 'armor']) : pick(r, ['tunic', 'coat', 'armor', 'martial', 'plate']);
+  const weapon = o.weapon === 'none' ? (o.robe ? pick(r, ['orb', 'none', 'book']) : pick(r, ['none', 'fist', 'orb'])) : o.weapon === 'sword' ? (o.big ? 'great' : pick(r, ['sword', 'sword', 'great', 'spear', 'axe', 'lance', 'hammer'])) : o.weapon === 'staff' ? pick(r, ['staff', 'staff', 'orb', 'book']) : (o.weapon || pick(r, ['sword', 'spear', 'axe', 'dagger', 'fist']));
+  const build = o.big ? 'broad' : o.small ? 'chibi' : o.fem ? pick(r, ['femme', 'femme', 'slim']) : o.masc ? pick(r, ['broad', 'normal', 'normal', 'heavy']) : pick(r, ['slim', 'normal', 'broad', 'normal', 'heavy']);
+  const B = { slim: [.88, .82, .9, 6.5], normal: [1, .95, 1, 7.5], broad: [1.22, 1.05, 1.05, 9], heavy: [1.18, 1.25, 1.15, 9.5], femme: [.86, .76, 1.02, 6.2], chibi: [.9, .9, .95, 7] }[build];
+  const [sw, ww, hw, lw] = B;
+  const isMagic = ['staff', 'orb', 'book', 'none', 'flame'].includes(weapon);
+  let pn = HPOSE_MAP[o.pose] || o.pose;
+  if (!HPOSE[pn]) pn = weapon === 'bow' ? 'aim' : isMagic ? pick(r, o.robe || o.wings ? ['cast', 'float', 'stand', 'point', 'cast'] : ['cast', 'stand', 'point', 'crossed', 'action'])
+    : pick(r, ['stand', 'action', 'guard', 'lunge', 'leap', 'kneel', 'crossed', 'action', 'point']);
+  if (o.tail && ['kneel', 'lunge', 'guard', 'leap'].includes(pn)) pn = 'float';
+  const p = HPOSE[pn], hipY = p.hipY || 96, lift = p.lift || 0, lean = p.lean || 0, up = hipY - 96;
+  const skin = o.skull ? null : o.robot ? null : (o.skin || pick(r, SKINS));
+  const skf = skin ? `url(#${g}${skin})` : o.robot ? `url(#${g}me)` : '#efe9dc';
+  const sleeve = outfit === 'armor' || outfit === 'plate' ? P.main : outfit === 'martial' ? null : P.dark;
+  const sh = (x) => 100 + (x - 100) * sw; // allarga spalle
+  const SL = [sh(86), 60], SR = [sh(114), 60], dxL = SL[0] - 86, dxR = SR[0] - 114;
+  const armPts = (S, A, dx) => [S, [A[0][0] + dx, A[0][1]], [A[1][0] + dx, A[1][1]]];
+  const AL = armPts(SL, p.L, dxL), AR = armPts(SR, p.R, dxR);
+  const HL = [100 - 7 * hw, hipY], HR = [100 + 7 * hw, hipY];
+  const armCol = sleeve || P.light;
+  const arm = (A, front) => tube(A, lw, sleeve ? (front ? sleeve : shade(sleeve)) : (skin === 's3' ? '#9a6a46' : skin === 's2' ? '#d9a273' : '#f6cfae'), P.light, true)
+    + (outfit === 'armor' || outfit === 'plate' ? `<circle cx="${f1(A[1][0])}" cy="${f1(A[1][1])}" r="${f1(lw * .62)}" fill="url(#${g}me)" ${O(1)}/>` : '')
+    + `<circle cx="${f1(A[2][0])}" cy="${f1(A[2][1])}" r="${f1(lw * .55)}" fill="${skf}" ${O(1.1)}/>`;
+  const shoe = (F, d) => `<path d="M${f1(F[0] - 4)} ${f1(F[1] - 3)} h${f1(6 + d * 2)} q${f1(3 + d)} 0 ${f1(3 + d)} 3.4 h-${f1(9 + d * 3)}Z" fill="url(#${g}me)" ${O(1.1)}/>`;
+  const legs = o.tail ? `<path d="M${f1(HL[0] - 2)} ${hipY - 4} Q${HL[0] - 6} ${hipY + 18} 100 ${hipY + 26} Q118 ${hipY + 32} 132 ${hipY + 18} L${HR[0] + 2} ${hipY - 4}Z" fill="${o.tail}" ${O()}/><path d="M132 ${hipY + 18} l14 -14 l-2 16 l10 4 Z" fill="${o.tail}" ${O(1.3)}/>${[0, 1, 2].map(i => `<path d="M${96 + i * 8} ${hipY + 6 + i * 4} q4 3 8 0" stroke="#fff" stroke-width="1" fill="none" opacity=".6"/>`).join('')}`
+    : tube([HL, ...p.LL], lw + 1, shade(P.dark), null) + shoe(p.LL[1], 0) + tube([HR, ...p.RL], lw + 1, P.dark, P.main) + shoe(p.RL[1], 1);
+  const footMax = Math.max(p.LL[1][1], p.RL[1][1]) - up;
+  const torso = `<path d="M${f1(sh(84))} 58 Q100 52 ${f1(sh(116))} 58 L${f1(100 + 12 * ww)} 84 L${f1(100 + 14 * hw)} 97 Q100 101 ${f1(100 - 14 * hw)} 97 L${f1(100 - 12 * ww)} 84Z" fill="${outfit === 'martial' ? skf : `url(#${g}m)`}" ${O()}/>`;
+  const outfitArt = {
+    tunic: `<path d="M${f1(100 - 12 * ww)} 84 L${f1(100 + 12 * ww)} 84" stroke="url(#${g}go)" stroke-width="3"/><path d="M100 56 L94 70 L100 76 L106 70Z" fill="${P.light}" ${O(1.2)}/>`,
+    coat: `<path d="M${f1(sh(84))} 60 L${f1(100 - 16 * hw)} 112 L94 106 L100 76 L106 106 L${f1(100 + 16 * hw)} 112 L${f1(sh(116))} 60Z" fill="url(#${g}d)" ${O()}/><path d="M100 58 V96" ${O(1.2)}/><circle cx="104" cy="70" r="1.6" fill="url(#${g}go)"/><circle cx="104" cy="80" r="1.6" fill="url(#${g}go)"/><path d="M90 56 L100 66 L110 56" fill="${P.light}" ${O(1)}/>`,
+    armor: `<path d="M${f1(sh(86))} 60 Q100 56 ${f1(sh(114))} 60 L112 78 Q100 82 88 78Z" fill="url(#${g}me)" ${O(1.4)}/><circle cx="100" cy="68" r="3" fill="${P.eye}" ${O(1)}/><path d="M90 86 h20" stroke="${P.dark}" stroke-width="1.4"/>`,
+    plate: `<path d="M${f1(sh(84))} 60 Q100 54 ${f1(sh(116))} 60 L114 86 Q100 92 86 86Z" fill="url(#${g}me)" ${O(1.4)}/><path d="M100 58 V88 M88 70 Q100 74 112 70" stroke="${P.dark}" stroke-width="1.3" fill="none"/><path d="M92 62 Q100 59 104 61" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/>`,
+    martial: `<path d="M${f1(sh(84))} 58 L100 80 L${f1(sh(116))} 58 L112 62 L100 72 L88 62Z" fill="url(#${g}m)" ${O(1.2)}/><path d="M92 72 Q100 76 108 72" stroke="#a8704a" stroke-width="1" fill="none"/>`,
+    robe: `<path d="M100 56 L94 70 L100 76 L106 70Z" fill="${P.light}" ${O(1.2)}/><path d="M92 58 Q100 80 108 58" stroke="url(#${g}go)" stroke-width="2.4" fill="none"/>`,
+    dress: `<path d="M90 60 Q100 66 110 60" stroke="${P.light}" stroke-width="2.4" fill="none"/><path d="M100 62 l-3 4 3 4 3 -4Z" fill="${P.acc}" ${O(.8)}/>`,
+  }[outfit] || '';
+  const belt = `<path d="M${f1(100 - 13 * hw)} 92 Q100 96 ${f1(100 + 13 * hw)} 92 L${f1(100 + 13.5 * hw)} 96 Q100 100 ${f1(100 - 13.5 * hw)} 96Z" fill="${outfit === 'martial' ? P.acc : `url(#${g}go)`}" ${O(1.1)}/>`;
+  const flare = pn === 'action' || pn === 'leap' || pn === 'lunge' ? 10 : 0;
+  const skirt = outfit === 'robe' ? `<path d="M${f1(100 - 13 * ww)} 86 L${f1(74 - flare)} ${f1(footMax)} Q100 ${f1(footMax + 4)} ${f1(126 + flare * .4)} ${f1(footMax)} L${f1(100 + 13 * ww)} 86Z" fill="url(#${g}m)" ${O()}/><path d="M92 92 L86 ${f1(footMax - 2)} M100 92 V${f1(footMax)} M108 92 L114 ${f1(footMax - 2)}" stroke="${P.dark}" stroke-width="1.2" opacity=".7"/><path d="M${f1(76 - flare)} ${f1(footMax - 3)} Q100 ${f1(footMax + 1)} ${f1(124 + flare * .4)} ${f1(footMax - 3)}" stroke="url(#${g}go)" stroke-width="2.4" fill="none"/>`
+    : outfit === 'dress' ? `<path d="M${f1(100 - 12 * ww)} 86 Q${f1(80 - flare)} 102 ${f1(76 - flare)} 114 Q88 110 100 116 Q112 110 ${f1(124 + flare * .4)} 114 Q120 102 ${f1(100 + 12 * ww)} 86Z" fill="url(#${g}m)" ${O()}/><path d="M${f1(78 - flare)} 112 Q88 108 100 113 Q112 108 122 112" stroke="#fff" stroke-width="1.4" fill="none" opacity=".7"/>`
+    : outfit === 'coat' || outfit === 'plate' ? '' : `<path d="M${f1(100 - 14 * hw)} 96 L${f1(96 - 16 * hw)} 108 L100 104 L${f1(104 + 16 * hw)} 108 L${f1(100 + 14 * hw)} 96Z" fill="url(#${g}d)" ${O(1.2)}/>`;
+  const pads = outfit === 'armor' || outfit === 'plate' || o.armor ? `<path d="M${f1(sh(78))} 64 Q${f1(sh(76))} 52 ${f1(sh(88))} 52 Q${f1(sh(94))} 56 ${f1(sh(92))} 62Z M${f1(sh(122))} 64 Q${f1(sh(124))} 52 ${f1(sh(112))} 52 Q${f1(sh(106))} 56 ${f1(sh(108))} 62Z" fill="url(#${g}me)" ${O(1.4)}/>` : '';
+  const wind = flare ? -1 : 0;
+  const cape = o.cape !== false && (o.cape || outfit === 'armor' || outfit === 'plate' || r() < .35) ? `<path d="M${f1(sh(86))} 56 Q${68 + wind * 20} 86 ${f1(62 + wind * 26)} ${f1(footMax - 2)} L100 ${f1(footMax - 10)} L${f1(138 + wind * 6)} ${f1(footMax - 2)} Q${132 + wind * 4} 86 ${f1(sh(114))} 56Z" fill="url(#${g}d)" ${O()}/><path d="M${f1(sh(88))} 60 Q${74 + wind * 18} 88 ${f1(70 + wind * 22)} ${f1(footMax - 6)}" stroke="${P.light}" stroke-width="1.1" fill="none" opacity=".5"/>` : '';
+  const scarf = !cape && flare && r() < .6 ? `<path d="M94 56 Q70 46 40 ${50 + r() * 10} Q58 54 46 66 Q74 60 100 62Z" fill="${P.acc}" ${O(1.2)}/>` : '';
+  const wings = o.wings ? `<g>${[-1, 1].map(d => `<path d="M${100 + d * 10} 60 Q${100 + d * 56} 16 ${100 + d * 76} 30 Q${100 + d * 62} 42 ${100 + d * 74} 52 Q${100 + d * 60} 60 ${100 + d * 68} 72 Q${100 + d * 42} 76 ${100 + d * 12} 76Z" fill="${o.wingCol || '#fff'}" ${O(1.6)}/>${[0, 1, 2].map(k => `<path d="M${100 + d * (24 + k * 14)} ${66 - k * 6} q${d * 8} -6 ${d * 14} -2" stroke="${o.wingCol ? P.dark : P.light}" stroke-width="1.2" fill="none"/>`).join('')}`).join('')}</g>` : '';
+  const fwings = o.fairy ? [-1, 1].map(d => `<path d="M${100 + d * 6} 64 Q${100 + d * 40} 24 ${100 + d * 52} 44 Q${100 + d * 44} 62 ${100 + d * 8} 70Z M${100 + d * 6} 70 Q${100 + d * 36} 92 ${100 + d * 40} 82 Q${100 + d * 34} 72 ${100 + d * 8} 72Z" fill="#e8f8ff" opacity=".6" ${O(1)}/>`).join('') : '';
+  const halo = o.halo ? `<ellipse cx="100" cy="10" rx="14" ry="4" fill="none" stroke="#fff6a8" stroke-width="3"/><ellipse cx="100" cy="10" rx="14" ry="4" fill="none" stroke="${OL}" stroke-width=".8"/>` : '';
+  const expr = o.angry && p.expr === 'calm' ? 'grim' : (p.expr || (o.angry ? 'grim' : pick(r, ['smile', 'smirk', 'smile'])));
+  const head = hHead(r, P, g, o, hair, hstyle, skin || 's', expr) + hHat(o, g, P) + halo;
+  const hs = build === 'chibi' ? 1.28 : 1;
+  const headG = `<g transform="rotate(${p.tilt || 0} 100 54) translate(100 56) scale(${hs}) translate(-100 -56)"><path d="M96 50 h8 v8 h-8Z" fill="${skf}" ${O(1)}/>${head}</g>`;
+  const wk = weapon === 'bow' ? '' : weapon;
+  const wpn = p.back && wk && !['orb', 'fist', 'flame', 'book', 'none'].includes(wk) ? `<g transform="translate(108 70) rotate(-35) scale(.9)">${hWeapon(wk, P, g)}</g>` : '';
+  const hand = AR[2], wAng = p.w + (wk === 'staff' || wk === 'scythe' || wk === 'trident' || wk === 'spear' ? Math.max(-20, Math.min(30, p.w)) - p.w : 0);
+  const inHand = !p.back && wk ? `<g transform="translate(${f1(hand[0])} ${f1(hand[1])}) rotate(${wk === 'orb' || wk === 'book' || wk === 'fist' || wk === 'flame' ? 0 : wAng})">${hWeapon(wk, P, g)}</g>` : '';
+  const dual = wk === 'dagger' || (wk === 'katana' && r() < .3) ? `<g transform="translate(${f1(AL[2][0])} ${f1(AL[2][1])}) rotate(${-p.w * .6 - 20})">${hWeapon(wk, P, g)}</g>` : '';
+  const bow = weapon === 'bow' ? `<g transform="translate(${f1(AL[2][0])} ${f1(AL[2][1])})"><path d="M2 -30 Q-16 0 2 30" stroke="${OL}" stroke-width="5" fill="none"/><path d="M2 -30 Q-16 0 2 30" stroke="#8a5a30" stroke-width="3" fill="none"/><path d="M2 -30 L${f1(AR[2][0] - AL[2][0])} ${f1(AR[2][1] - AL[2][1])} L2 30" stroke="#fff" stroke-width=".9" fill="none"/><path d="M${f1(AR[2][0] - AL[2][0])} ${f1(AR[2][1] - AL[2][1])} L-26 0" stroke="${OL}" stroke-width="2.4"/><path d="M-26 0 l6 -3 v6Z" fill="url(#${g}me)" ${O(.8)}/><circle cx="-24" cy="0" r="6" fill="${P.acc}" opacity=".35"/></g>` : '';
+  const shield = o.shield ? `<g transform="translate(${f1(AL[2][0] - 4)} ${f1(AL[2][1])})"><path d="M-14 -16 h28 v14 q0 16 -14 22 q-14 -6 -14 -22Z" fill="url(#${g}m)" ${O(1.6)}/><path d="M-9 -12 h18 v10 q0 10 -9 15 q-9 -5 -9 -15Z" fill="url(#${g}me)" ${O(1)}/><circle cx="0" cy="-2" r="3.4" fill="${P.acc}" ${O(.8)}/></g>` : '';
+  const fxl = flare ? `<path d="M22 40 L54 52 M16 70 L52 72 M24 100 L56 92" stroke="${P.fx}" stroke-width="2" opacity=".7"/>` : pn === 'cast' ? `<circle cx="100" cy="30" r="34" fill="none" stroke="${P.acc}" stroke-width="1.4" opacity=".55" stroke-dasharray="3 4"/>${sparkle(68, 30, 4)}${sparkle(132, 30, 4)}` : '';
+  const armsOrder = pn === 'crossed' ? arm(AR, true) + arm(AL, true) : '';
+  const upper = `<g transform="translate(0 ${up}) rotate(${lean} 100 96)">${wings}${fwings}${cape}${scarf}${wpn}${pn === 'crossed' ? '' : arm(AL, false)}${dual}${shield}${skirt}${torso}${outfitArt}${outfit === 'robe' || outfit === 'dress' ? '' : belt}${pads}${armsOrder}${headG}${pn === 'crossed' ? '' : inHand + arm(AR, true)}${bow}</g>`;
+  const sc = o.big ? 1.15 : build === 'chibi' ? .84 : 1;
+  const pet = o.pet === 'dragon' ? `<g transform="translate(40 ${pn === "leap" ? 56 : 46}) scale(.46) translate(-100 -76)">${DRAW.babyDragon(r, P, g, {})}</g>` : o.pet === 'shark' ? `<g transform="translate(4 70) scale(.5)">${DRAW.shark(r, P, g, {})}</g>` : '';
+  return pet + shadow(pn === 'leap' || pn === 'float' ? 22 : 36) + `<g transform="translate(100 124) scale(${sc}) translate(-100 -124) translate(0 ${lift})">${fxl}${outfit === 'robe' ? '' : legs}${upper}${outfit === 'robe' && o.tail ? legs : ''}</g>`;
+};
+// tinta più scura per il lato in ombra
+function shade(c) { if (!/^#[0-9a-f]{6}$/i.test(c)) return c; const n = parseInt(c.slice(1), 16), k = .72; return '#' + [16, 8, 0].map(s => Math.round(((n >> s) & 255) * k).toString(16).padStart(2, '0')).join(''); }
+
+// ---------------- QUADRUPEDI ----------------
+const BSPEC = {
+  wolf: { len: 1, h: 1, leg: 1, lw: 7, head: 'canine', tail: 'bushy' }, fox: { len: .92, h: .85, leg: .9, lw: 6, head: 'canine', tail: 'fox', ear: 'big' },
+  hyena: { len: 1, h: 1.05, leg: .95, lw: 7, head: 'canine', tail: 'stub', spots: true, mane: 'ridge' },
+  cat: { len: .95, h: .88, leg: .95, lw: 6.5, head: 'feline', tail: 'long' }, tiger: { len: 1.12, h: 1, leg: 1, lw: 8, head: 'feline', tail: 'long', stripes: true },
+  lynx: { len: .9, h: .9, leg: 1, lw: 6.5, head: 'feline', tail: 'stub', tufts: true }, lion: { len: 1.1, h: 1.05, leg: 1.02, lw: 8, head: 'feline', tail: 'tuft', mane: 'lion' },
+  bear: { len: 1.15, h: 1.3, leg: .82, lw: 11, head: 'bear', tail: 'stub' }, boar: { len: 1.1, h: 1.15, leg: .72, lw: 8, head: 'boar', tail: 'curl', mane: 'ridge' },
+  deer: { len: .95, h: .85, leg: 1.32, lw: 5.5, head: 'deer', tail: 'stub', antlers: true }, horse: { len: 1.12, h: .95, leg: 1.3, lw: 6.5, head: 'horse', tail: 'horse', mane: 'horse' },
+  rhino: { len: 1.25, h: 1.25, leg: .78, lw: 11, head: 'rhino', tail: 'stub' }, ram: { len: 1, h: 1.05, leg: .95, lw: 6.5, head: 'ram', tail: 'stub', wool: true },
+  hare: { len: .8, h: .85, leg: .8, lw: 6, head: 'hare', tail: 'puff' }, seal: { len: 1.15, h: 1, leg: .25, lw: 9, head: 'seal', tail: 'fin' },
+  bull: { len: 1.2, h: 1.15, leg: .92, lw: 9, head: 'bull', tail: 'tuft' }, griffin: { len: 1.05, h: 1, leg: 1, lw: 7.5, head: 'eagle', tail: 'tuft', wings: 'feather' },
+};
+const BPOSES = ['stand', 'prowl', 'run', 'pounce', 'sit', 'roar', 'crouch', 'stand', 'run'];
+function beastHead(sp, S, P, g, o, roar) {
+  const m = `url(#${g}m)`, b = `url(#${g}b)`, ey = (x, y, k = .85, op = {}) => eye(x, y, k, P.eye, Object.assign({ angry: !['deer', 'hare', 'seal', 'horse'].includes(S.head) || roar }, op));
+  const jaw = roar ? `<path d="M6 6 L28 12 Q26 20 10 18Z" fill="${m}" ${O(1.3)}/><path d="M6 6 L26 8 L24 14 L8 14Z" fill="#5a1020"/><path d="M10 8 l2 3 2 -3 M18 8 l2 3 2 -3" stroke="#fff" stroke-width="1.2" fill="none"/>` : '';
+  const H = {
+    canine: `${S.ear === 'big' ? `<path d="M-6 -12 L-8 -38 L8 -18Z M4 -14 L12 -38 L18 -12Z" fill="${m}" ${O(1.4)}/><path d="M-4 -16 L-6 -32 L4 -18Z" fill="#ffb3c6"/>` : `<path d="M-6 -10 L-6 -32 L8 -16Z M4 -12 L14 -32 L16 -10Z" fill="${m}" ${O(1.4)}/><path d="M-4 -14 L-4 -26 L3 -16Z" fill="#ffb3c6"/>`}
+      <path d="M-14 0 Q-14 -20 4 -20 Q20 -20 22 -6 L38 0 Q40 8 32 10 L${roar ? 12 : 10} 12 Q-12 14 -14 0Z" fill="${m}" ${O()}/><path d="M20 2 Q30 2 38 2 Q38 8 30 9 Q22 9 20 2Z" fill="${b}" ${O(1)}/><ellipse cx="37" cy="0" rx="3" ry="2.2" fill="${OL}"/>${jaw}${ey(10, -8)}${S.spots ? `<circle cx="-6" cy="-6" r="2" fill="${P.dark}"/><circle cx="2" cy="4" r="1.6" fill="${P.dark}"/>` : ''}`,
+    feline: `${S.tufts ? `<path d="M-8 -12 L-8 -34 L4 -18Z M6 -14 L16 -34 L16 -12Z" fill="${m}" ${O(1.4)}/><path d="M-8 -34 l-2 -6 M16 -34 l2 -6" ${O(1.6)}/>` : `<path d="M-8 -10 L-6 -28 L6 -16Z M6 -14 L14 -30 L18 -10Z" fill="${m}" ${O(1.4)}/>`}<path d="M-6 -14 L-5 -24 L3 -16Z" fill="#ffb3c6"/>
+      <path d="M-14 -2 Q-14 -22 4 -22 Q22 -22 24 -6 Q30 0 28 6 Q24 14 8 14 Q-12 14 -14 -2Z" fill="${m}" ${O()}/><path d="M14 2 Q22 -2 28 4 Q26 12 18 12 Q12 10 14 2Z" fill="${b}" ${O(1)}/><path d="M27 1 l-4 0 2 3Z" fill="${OL}"/>${jaw}
+      <path d="M20 6 l16 -3 M20 8 l16 3" stroke="#fff" stroke-width=".9"/>${S.stripes ? `<path d="M-10 -14 q6 2 4 8 M-4 -20 q4 4 2 8 M4 -21 q2 4 0 8" stroke="${OL}" stroke-width="2" fill="none"/>` : ''}${ey(8, -6, .9)}`,
+    bear: `<circle cx="-6" cy="-18" r="7" fill="${m}" ${O(1.5)}/><circle cx="12" cy="-20" r="7" fill="${m}" ${O(1.5)}/><circle cx="-6" cy="-18" r="3.4" fill="#ffb3c6"/>
+      <path d="M-16 0 Q-16 -24 4 -24 Q24 -24 26 -6 Q36 -2 34 6 Q30 14 12 14 Q-14 16 -16 0Z" fill="${m}" ${O()}/><path d="M18 -2 Q30 -4 34 4 Q30 12 22 12 Q16 8 18 -2Z" fill="${b}" ${O(1)}/><ellipse cx="32" cy="1" rx="3.4" ry="2.6" fill="${OL}"/>${jaw}${ey(8, -8)}`,
+    boar: `<path d="M-6 -14 L-10 -28 L4 -18Z M8 -16 L10 -30 L18 -16Z" fill="${m}" ${O(1.4)}/><path d="M-16 0 Q-16 -22 6 -22 Q26 -20 30 -4 L36 -4 Q40 4 36 12 L14 14 Q-14 16 -16 0Z" fill="${m}" ${O()}/><ellipse cx="37" cy="4" rx="4" ry="7" fill="${b}" ${O(1.2)}/><circle cx="36" cy="2" r="1.2" fill="${OL}"/><circle cx="37" cy="7" r="1.2" fill="${OL}"/>
+      <path d="M26 10 Q30 0 40 -6 Q34 4 32 12Z" fill="#fffbe6" ${O(1.2)}/>${jaw}${ey(10, -8)}`,
+    deer: `<path d="M-6 -12 Q-24 -20 -22 -26 Q-10 -24 -2 -16Z M8 -14 Q20 -28 26 -26 Q20 -16 12 -12Z" fill="${m}" ${O(1.3)}/>${S.antlers ? `<path d="M-2 -18 Q-8 -40 -22 -54 M-8 -36 L-22 -40 M-12 -46 L-6 -60 M8 -18 Q14 -42 30 -56 M16 -38 L30 -38 M22 -48 L18 -62" stroke="${OL}" stroke-width="5.4" fill="none" stroke-linecap="round"/><path d="M-2 -18 Q-8 -40 -22 -54 M-8 -36 L-22 -40 M-12 -46 L-6 -60 M8 -18 Q14 -42 30 -56 M16 -38 L30 -38 M22 -48 L18 -62" stroke="${o.antlerCol || P.light}" stroke-width="2.8" fill="none" stroke-linecap="round"/>` : ''}
+      <path d="M-12 -2 Q-12 -20 4 -20 Q16 -20 20 -8 L36 4 Q38 12 30 12 L8 12 Q-10 12 -12 -2Z" fill="${m}" ${O()}/><path d="M26 6 Q34 4 36 8 Q34 12 28 12Z" fill="${b}" ${O(1)}/><circle cx="35" cy="6" r="1.8" fill="${OL}"/>${ey(6, -8, .85, { round: true })}`,
+    horse: `<path d="M-4 -16 L-2 -30 L6 -18Z" fill="${m}" ${O(1.3)}/><path d="M-12 -4 Q-14 -22 2 -22 Q14 -20 22 -4 L36 10 Q38 18 30 18 L18 16 Q-8 16 -12 -4Z" fill="${m}" ${O()}/><path d="M26 10 Q34 10 36 14 Q34 18 28 18Z" fill="${b}" ${O(1)}/><circle cx="33" cy="13" r="1.6" fill="${OL}"/>${ey(4, -8, .85, { round: true })}
+      ${o.unicorn ? `<path d="M4 -20 L18 -50 L10 -18Z" fill="url(#${g}go)" ${O(1.4)}/><path d="M7 -26 l8 -2 M9 -32 l7 -2 M11 -38 l6 -2" stroke="#b8860b" stroke-width="1"/>` : ''}`,
+    rhino: `<path d="M-4 -16 L-6 -28 L4 -18Z" fill="${m}" ${O(1.3)}/><path d="M-16 2 Q-16 -22 4 -22 Q24 -20 32 -2 Q42 6 38 14 L12 16 Q-14 18 -16 2Z" fill="${m}" ${O()}/><path d="M28 -2 L46 -28 L38 2Z" fill="url(#${g}go)" ${O(1.4)}/><path d="M16 -14 L24 -26 L22 -12Z" fill="url(#${g}go)" ${O(1.2)}/>${jaw}${ey(6, -8, .75)}`,
+    ram: `<path d="M-12 -4 Q-12 -22 4 -22 Q18 -22 22 -8 L32 4 Q34 12 26 12 L8 12 Q-10 12 -12 -4Z" fill="${m}" ${O()}/><circle cx="31" cy="5" r="1.4" fill="${OL}"/>
+      <path d="M-2 -18 Q-26 -28 -26 -6 Q-26 8 -12 6 Q-4 4 -8 -4 Q-12 -10 -16 -4" stroke="${OL}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M-2 -18 Q-26 -28 -26 -6 Q-26 8 -12 6 Q-4 4 -8 -4 Q-12 -10 -16 -4" stroke="url(#${g}go)" stroke-width="6" fill="none" stroke-linecap="round"/>${ey(8, -8, .8)}`,
+    bull: `<path d="M-14 -2 Q-14 -22 4 -22 Q22 -22 26 -6 Q36 0 34 10 Q28 16 12 16 Q-12 16 -14 -2Z" fill="${m}" ${O()}/><ellipse cx="28" cy="8" rx="8" ry="6" fill="${b}" ${O(1)}/><circle cx="26" cy="7" r="1.3" fill="${OL}"/><circle cx="31" cy="7" r="1.3" fill="${OL}"/>
+      <path d="M-6 -18 Q-22 -22 -26 -38 Q-12 -28 0 -22Z M12 -20 Q26 -26 30 -42 Q20 -24 16 -18Z" fill="#fffbe6" ${O(1.3)}/><circle cx="28" cy="14" r="3" fill="none" stroke="url(#${g}go)" stroke-width="1.6"/>${ey(8, -8, .85)}`,
+    hare: `<path d="M-4 -14 Q-16 -56 -4 -58 Q4 -40 4 -16Z M6 -16 Q14 -56 24 -52 Q20 -36 12 -14Z" fill="${m}" ${O(1.4)}/><path d="M-2 -20 Q-10 -48 -4 -50 Q0 -36 0 -20Z" fill="#ffb3c6"/>
+      <path d="M-12 -2 Q-12 -20 4 -20 Q22 -20 26 -2 Q26 12 8 12 Q-10 12 -12 -2Z" fill="${m}" ${O()}/><ellipse cx="24" cy="2" rx="2.2" ry="1.8" fill="#ff8aa8" ${O(.6)}/><path d="M22 6 l12 -2 M22 8 l12 2" stroke="#fff" stroke-width=".8"/>${ey(10, -6, .9, { round: true })}`,
+    seal: `<path d="M-12 0 Q-12 -20 6 -20 Q24 -20 26 -2 Q26 12 8 12 Q-10 12 -12 0Z" fill="${m}" ${O()}/><ellipse cx="22" cy="2" rx="6" ry="4.4" fill="${b}" ${O(1)}/><ellipse cx="25" cy="0" rx="2.2" ry="1.6" fill="${OL}"/><path d="M20 4 l14 -3 M20 6 l14 3" stroke="#fff" stroke-width=".8"/>
+      ${o.tusk ? `<path d="M18 8 Q18 22 22 26 Q24 18 22 8Z M24 8 Q26 22 30 24 Q30 16 27 8Z" fill="#fffbe6" ${O(1.1)}/>` : ''}${ey(8, -6, .95, { round: true })}`,
+    eagle: `<path d="M-12 -2 Q-14 -24 4 -24 Q22 -22 24 -8 Q32 -6 36 4 Q30 2 24 6 Q20 12 6 12 Q-10 12 -12 -2Z" fill="#fff" ${O()}/><path d="M22 -6 Q36 -6 38 6 Q32 4 26 8Z" fill="url(#${g}go)" ${O(1.3)}/><path d="M-6 -22 L-16 -34 L-2 -26 L4 -38 L8 -24" fill="#fff" ${O(1.2)}/>${ey(8, -10, .85, { angry: true })}`,
+  };
+  const mane = S.mane === 'lion' ? Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return `<path d="M2 -4 L${f1(2 + Math.cos(a) * 30)} ${f1(-4 + Math.sin(a) * 28)} L${f1(2 + Math.cos(a + .25) * 19)} ${f1(-4 + Math.sin(a + .25) * 18)}Z" fill="${o.maneCol || (i % 2 ? P.dark : P.acc)}" ${O(1.2)}/>`; }).join('')
+    : S.mane === 'horse' ? `<path d="M-4 -20 Q-22 -16 -30 6 Q-20 0 -18 8 Q-12 -2 -8 4 Q-6 -10 2 -14Z" fill="${o.maneCol || P.acc}" ${O(1.3)}/>` : '';
+  return mane + (H[S.head] || H.canine);
+}
+DRAW.beast = function (r, P, g, o) {
+  let sp = o.species || pick(r, ['wolf', 'cat', 'fox', 'tiger', 'bear']);
+  if (o.metal && !o.species) sp = 'wolf';
+  if (sp === 'turtle') return DRAW.turtle(r, P, g, o);
+  if (sp === 'ape') return DRAW.ape(r, P, g, o);
+  const S = Object.assign({}, BSPEC[sp] || BSPEC.wolf);
+  if (o.wings) S.wings = o.wings === true ? 'feather' : o.wings;
+  let pose = { roar: 'roar', pounce: 'pounce', fly: 'run', action: 'pounce', spread: 'roar', stand: 'stand', dive: 'pounce' }[o.pose] || o.pose;
+  if (!pose || !['stand', 'prowl', 'run', 'pounce', 'sit', 'roar', 'crouch', 'rear'].includes(pose)) pose = pick(r, sp === 'seal' ? ['stand', 'roar'] : sp === 'hare' ? ['sit', 'run', 'stand'] : sp === 'horse' || sp === 'deer' ? ['stand', 'run', 'rear', 'roar', 'run'] : sp === 'bear' ? ['stand', 'rear', 'roar', 'prowl'] : BPOSES);
+  if (sp === 'seal' && !['stand', 'roar'].includes(pose)) pose = 'stand';
+  const m = `url(#${g}m)`, rx = 30 * S.len, ry = 16 * S.h, L = 26 * S.leg, lw = S.lw * 1.45, ground = 123;
+  const PZ = {
+    stand: { tilt: 0, dy: 0, legs: [[4, 0, 1], [10, 0, 1], [-4, 0, 1], [4, 0, 1]], head: [6, -4], ht: 0 },
+    prowl: { tilt: 4, dy: 6, legs: [[14, 0, 1], [-2, 0, 1], [-14, 0, 1], [6, 0, 1]], head: [10, 8], ht: 10 },
+    run: { tilt: -4, dy: -10, legs: [[26, 12, 0], [18, 18, 0], [-28, 10, 0], [-20, 16, 0]], head: [10, 0], ht: -4 },
+    pounce: { tilt: -20, dy: -10, legs: [[24, -6, 0], [18, 0, 0], [-6, 0, 1], [4, 0, 1]], head: [8, -4], ht: 10 },
+    sit: { tilt: -30, dy: 0, legs: [[6, 0, 1], [12, 0, 1], [20, 0, 2], [26, 0, 2]], head: [2, -6], ht: 26 },
+    roar: { tilt: -6, dy: 0, legs: [[12, 0, 1], [20, 0, 1], [-6, 0, 1], [2, 0, 1]], head: [4, -10], ht: -22, roar: true },
+    crouch: { tilt: 6, dy: 12, legs: [[18, 0, 1], [8, 0, 1], [-10, 0, 1], [-2, 0, 1]], head: [14, 10], ht: 14 },
+    rear: { tilt: -42, dy: -4, legs: [[16, -18, 0], [10, -10, 0], [-2, 0, 1], [6, 0, 1]], head: [2, -6], ht: 30, roar: true },
+  };
+  const pz = PZ[pose] || PZ.stand;
+  const cx = 96, cy = ground - L - ry * .55 + pz.dy;
+  const W = p => rotP([p[0] + cx, p[1] + cy], pz.tilt, [cx - rx * .6, cy + ry * .4]);
+  const aF = W([rx * .55, ry * .5]), aB = W([-rx * .6, ry * .45]), neck = W([rx * .78, -ry * .45]), tailA = W([-rx * .98, -ry * .25]);
+  const leg = (a, [dx, dy, planted], back, far) => {
+    const foot = planted === 1 ? [a[0] + dx, ground] : planted === 2 ? [a[0] + dx, ground] : [a[0] + dx, a[1] + L * .75 + dy];
+    let knee = mid(a, foot, back ? -6 : 3, 0);
+    if (planted === 2) knee = [a[0] + dx * .8, ground - 6];
+    if (pose === 'crouch' || pose === 'pounce' && back) knee = mid(a, foot, back ? -12 : 8, -4);
+    const col = far ? shade(P.main) : P.main;
+    const paw = sp === 'horse' || sp === 'deer' || sp === 'boar' || sp === 'ram' || sp === 'bull' ? `<path d="M${f1(foot[0] - 3.4)} ${f1(foot[1] - 4)} h7 v5 h-7Z" fill="${far ? '#2a1a14' : '#3a2a1a'}" ${O(1)}/>`
+      : sp === 'seal' ? '' : `<ellipse cx="${f1(foot[0] + 2)}" cy="${f1(foot[1] - 1)}" rx="${f1(lw * .7)}" ry="${f1(lw * .42)}" fill="${col}" ${O(1.1)}/><path d="M${f1(foot[0])} ${f1(foot[1] - 2)} v2 M${f1(foot[0] + 3)} ${f1(foot[1] - 2)} v2" stroke="${OL}" stroke-width=".9"/>`;
+    return tube([a, knee, foot], far ? lw * .9 : lw, col, far ? null : P.light) + paw;
+  };
+  const bodyPath = `M${-rx} 0 Q${-rx} ${-ry} ${f1(-rx * .2)} ${-ry} Q${f1(rx * .8)} ${f1(-ry * 1.12)} ${rx} ${f1(-ry * .15)} Q${f1(rx * 1.06)} ${f1(ry * .8)} ${f1(rx * .4)} ${ry} Q${f1(-rx * .3)} ${f1(ry * 1.1)} ${f1(-rx * .8)} ${f1(ry * .72)} Q${-rx} ${f1(ry * .5)} ${-rx} 0Z`;
+  const body = `<g transform="translate(${cx} ${cy}) rotate(${pz.tilt} ${f1(-rx * .6)} ${f1(ry * .4)})"><path d="${bodyPath}" fill="${m}" ${O()}/>
+    <path d="M${f1(-rx * .5)} ${f1(ry * .7)} Q0 ${f1(ry * 1.05)} ${f1(rx * .6)} ${f1(ry * .7)} Q${f1(rx * .2)} ${f1(ry * .4)} ${f1(-rx * .5)} ${f1(ry * .7)}Z" fill="url(#${g}b)" opacity=".9"/>
+    <path d="M${f1(-rx * .7)} ${f1(-ry * .55)} Q0 ${f1(-ry * 1.05)} ${f1(rx * .6)} ${f1(-ry * .75)}" stroke="${P.light}" stroke-width="2.2" fill="none" opacity=".75"/>
+    ${S.stripes || o.stripes ? Array.from({ length: 5 }, (_, i) => `<path d="M${f1(-rx * .6 + i * rx * .3)} ${f1(-ry * .95)} q4 ${f1(ry * .5)} -1 ${f1(ry * .9)}" stroke="${OL}" stroke-width="2.6" fill="none"/>`).join('') : ''}
+    ${S.spots ? Array.from({ length: 6 }, (_, i) => `<circle cx="${f1(-rx * .6 + i * rx * .25)}" cy="${f1(-ry * .3 + (i % 2) * ry * .4)}" r="2.2" fill="${P.dark}"/>`).join('') : ''}
+    ${S.wool ? Array.from({ length: 7 }, (_, i) => `<circle cx="${f1(-rx * .7 + i * rx * .24)}" cy="${f1(-ry * .7 + (i % 2) * 5)}" r="${f1(ry * .38)}" fill="#fffbe6" ${O(1)}/>`).join('') : ''}
+    ${S.mane === 'ridge' ? Array.from({ length: 6 }, (_, i) => `<path d="M${f1(-rx * .6 + i * rx * .26)} ${f1(-ry * .9)} l4 -9 4 9Z" fill="${P.dark}" ${O(1)}/>`).join('') : ''}
+    ${o.metal ? `<path d="M${f1(-rx * .6)} ${f1(-ry * .2)} h${f1(rx * 1.2)} M${f1(-rx * .5)} ${f1(ry * .3)} h${f1(rx)}" stroke="${P.dark}" stroke-width="1.6"/>${[0, 1, 2].map(i => `<circle cx="${f1(-rx * .3 + i * rx * .3)}" cy="${f1(ry * .05)}" r="2" fill="${P.acc}" ${O(.6)}/>`).join('')}` : ''}
+    ${o.armor ? `<path d="M${f1(-rx * .5)} ${f1(-ry * .9)} Q0 ${f1(-ry * 1.3)} ${f1(rx * .5)} ${f1(-ry * .95)} L${f1(rx * .45)} ${f1(-ry * .2)} Q0 ${f1(-ry * .4)} ${f1(-rx * .45)} ${f1(-ry * .15)}Z" fill="url(#${g}me)" ${O(1.3)}/><path d="M0 ${f1(-ry * 1.15)} V${f1(-ry * .35)}" stroke="${P.dark}" stroke-width="1.2"/>` : ''}
+    ${o.flame ? Array.from({ length: 5 }, (_, i) => `<path d="M${f1(-rx * .6 + i * rx * .28)} ${f1(-ry * .9)} q-4 -10 2 -18 q0 8 6 10 q-2 6 -8 8Z" fill="url(#${g}fx)"/>`).join('') : ''}</g>`;
+  const tails = {
+    bushy: `<path d="M0 0 Q-24 -2 -32 -22 Q-18 -16 -14 -24 Q-10 -10 0 -6Z" fill="${m}" ${O()}/><path d="M-32 -22 q5 4 10 2" stroke="${P.light}" stroke-width="2" fill="none"/>`,
+    fox: `<path d="M0 0 Q-30 4 -40 -20 Q-34 -30 -22 -26 Q-14 -10 0 -6Z" fill="${m}" ${O()}/><path d="M-40 -20 Q-34 -30 -26 -27 Q-32 -20 -36 -14Z" fill="#fff" ${O(1)}/>`,
+    long: `<path d="M0 0 Q-26 0 -28 -26 Q-26 -34 -20 -30" fill="none" stroke="${OL}" stroke-width="8" stroke-linecap="round"/><path d="M0 0 Q-26 0 -28 -26 Q-26 -34 -20 -30" fill="none" stroke="${P.main}" stroke-width="5" stroke-linecap="round"/>`,
+    tuft: `<path d="M0 0 Q-22 4 -26 -14" fill="none" stroke="${OL}" stroke-width="6"/><path d="M0 0 Q-22 4 -26 -14" fill="none" stroke="${P.main}" stroke-width="3.5"/><path d="M-26 -14 l-6 -8 10 2 2 -8 2 12Z" fill="${P.dark}" ${O(1.2)}/>`,
+    curl: `<path d="M0 0 q-10 -4 -8 -12 q6 0 4 6" fill="none" ${O(2.4)}/>`, stub: `<path d="M0 -2 q-8 -4 -6 -10 q6 2 8 8Z" fill="${m}" ${O(1.4)}/>`,
+    puff: `<circle cx="-4" cy="-4" r="7" fill="#fffbe6" ${O(1.2)}/>`,
+    horse: `<path d="M0 0 Q-20 0 -26 24 Q-18 16 -14 22 Q-12 8 0 6Z" fill="${o.maneCol || P.acc}" ${O(1.3)}/>`,
+    fin: `<path d="M0 4 Q-20 8 -30 -4 L-26 14 Q-14 18 0 12Z" fill="${m}" ${O()}/>`,
+  };
+  const ntail = o.tails || 1;
+  const tailG = Array.from({ length: ntail }, (_, i) => `<g transform="translate(${f1(tailA[0])} ${f1(tailA[1])}) rotate(${pz.tilt + (pose === 'crouch' ? 20 : pose === 'run' ? -20 : 0) + (i - (ntail - 1) / 2) * 22})">${o.flame && sp !== 'horse' ? `<path d="M0 0 Q-24 -4 -30 -26 Q-20 -18 -14 -28 Q-10 -12 0 -6Z" fill="url(#${g}fx)" ${O(1)}/>` : tails[S.tail] || tails.stub}</g>`).join('');
+  const nk = [neck[0] + pz.head[0], neck[1] + pz.head[1]];
+  const neckT = tube([mid(neck, aF, 0, -4), neck, nk], ry * (S.head === 'horse' || S.head === 'deer' ? .75 : 1.05), P.main, null, true);
+  const hsc = sp === 'hare' ? 1.05 : sp === 'bear' || sp === 'rhino' ? 1.15 : 1.1;
+  const head = `<g transform="translate(${f1(nk[0] + 4)} ${f1(nk[1])}) rotate(${pz.ht}) scale(${hsc})">${beastHead(sp, S, P, g, o, pz.roar || o.pose === 'roar')}</g>`;
+  const wingF = S.wings ? (back) => { const base = W([rx * .2, -ry * .8]), flap = pose === 'run' || pose === 'pounce' ? -16 : 0; return `<g transform="translate(${f1(base[0] + (back ? -10 : 0))} ${f1(base[1] + (back ? -4 : 0))}) scale(${back ? .85 : 1})" opacity="${back ? .85 : 1}">${S.wings === 'bat' ? `<path d="M0 0 L-30 ${-46 + flap} L-38 ${-30 + flap} L-54 ${-34 + flap} L-50 ${-14 + flap / 2} L-66 -10 Q-36 -2 0 8Z" fill="url(#${g}wm)" ${O(1.6)}/>` : [0, 1, 2, 3, 4].map(i => { const a = (-150 + i * 18 + flap) * Math.PI / 180, Lw = 56 - i * 6; return `<path d="M0 0 Q${f1(Math.cos(a) * Lw * .5 - 6)} ${f1(Math.sin(a) * Lw * .5 - 6)} ${f1(Math.cos(a) * Lw)} ${f1(Math.sin(a) * Lw)} Q${f1(Math.cos(a) * Lw * .6 + 6)} ${f1(Math.sin(a) * Lw * .6 + 6)} 0 5Z" fill="${o.wingCol || (i % 2 ? `url(#${g}wm)` : '#fffdf0')}" ${O(1.3)}/>`; }).join('')}</g>`; } : () => '';
+  const far = leg(aF, pz.legs[1], false, true) + leg(aB, pz.legs[3], true, true);
+  const haunch = (a, k) => `<ellipse cx="${f1(a[0])}" cy="${f1(a[1] - 2)}" rx="${f1(ry * k)}" ry="${f1(ry * k * 1.1)}" fill="${m}" ${O(1.6)} transform="rotate(${pz.tilt} ${f1(a[0])} ${f1(a[1])})"/><path d="M${f1(a[0] - ry * k * .5)} ${f1(a[1] - ry * k * .6)} q${f1(ry * k * .4)} ${f1(-ry * k * .3)} ${f1(ry * k * .8)} 0" stroke="${P.light}" stroke-width="1.6" fill="none" opacity=".7"/>`;
+  const near = leg(aB, pz.legs[2], true, false) + (sp === 'seal' ? '' : haunch(aB, .72)) + leg(aF, pz.legs[0], false, false) + (sp === 'seal' ? '' : haunch(aF, .58));
+  const shW = rx * 1.6 * (pose === 'run' || pose === 'pounce' ? .7 : 1);
+  return shadow(shW) + `${wingF(true)}${tailG}${far}${body}${near}${neckT}${head}${wingF(false)}`;
+};
+DRAW.turtle = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return shadow(56) + `<path d="M140 92 Q156 80 170 86 Q178 94 168 102 Q154 104 142 104Z" fill="${m}" ${O()}/>${eye(162, 90, .75, P.eye, { round: true })}<path d="M166 98 q4 2 8 -1" ${O(1)} fill="none"/>
+    ${[[66, 104], [130, 106]].map(([x, y]) => `<path d="M${x - 8} ${y} Q${x - 10} ${y + 18} ${x} ${y + 18} Q${x + 10} ${y + 18} ${x + 8} ${y}Z" fill="${m}" ${O()}/>`).join('')}
+    <path d="M44 104 Q46 52 100 48 Q154 52 156 104 Z" fill="url(#${g}d)" ${O()}/><path d="M50 104 Q100 112 150 104" stroke="url(#${g}go)" stroke-width="5" fill="none"/>
+    ${[[100, 66, 14], [74, 82, 11], [126, 82, 11], [100, 92, 10], [70, 98, 6], [130, 98, 6]].map(([x, y, k]) => `<path d="M${x - k} ${y} L${x - k / 2} ${y - k * .8} L${x + k / 2} ${y - k * .8} L${x + k} ${y} L${x + k / 2} ${y + k * .8} L${x - k / 2} ${y + k * .8}Z" fill="${m}" ${O(1.2)}/>`).join('')}
+    ${o.moss ? Array.from({ length: 8 }, () => { const x = 60 + r() * 80, y = 52 + r() * 20; return `<path d="M${f1(x)} ${f1(y)} q5 -7 10 0 q-5 7 -10 0Z" fill="${P.acc}" ${O(.7)}/>`; }).join('') : ''}
+    <path d="M70 60 Q90 52 108 54" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>`;
+};
+DRAW.ape = function (r, P, g, o) {
+  const m = `url(#${g}m)`, roar = r() < .5;
+  return shadow(50) + `${tube([[78, 64], [60, 92], [58, 122]], 14, shade(P.main), null)}${tube([[90, 100], [82, 112], [80, 123]], 12, P.dark, null)}${tube([[110, 100], [120, 112], [122, 123]], 12, P.dark, null)}
+    <path d="M70 72 Q68 46 100 42 Q134 46 132 74 Q132 104 100 106 Q70 104 70 72Z" fill="${m}" ${O()}/><path d="M86 70 Q100 62 114 70 Q114 96 100 98 Q86 96 86 70Z" fill="url(#${g}b)" ${O(1)}/>
+    ${roar ? `${tube([[122, 64], [146, 46], [152, 24]], 14, P.main, P.light)}<circle cx="152" cy="22" r="8" fill="${m}" ${O(1.3)}/>` : tube([[122, 64], [140, 92], [142, 122]], 14, P.main, P.light)}
+    <path d="M84 44 Q84 22 100 22 Q116 22 116 44 Q116 58 100 60 Q84 58 84 44Z" fill="${m}" ${O()}/><path d="M88 42 Q100 34 112 42 Q114 56 100 58 Q86 56 88 42Z" fill="url(#${g}b)" ${O(1)}/>
+    ${eye(94, 38, .6, P.eye, { angry: true })}${eye(106, 38, .6, P.eye, { angry: true })}<path d="M88 34 Q100 28 112 34" ${O(2.4)} fill="none"/>
+    ${roar ? `<path d="M93 48 Q100 46 107 48 Q106 56 100 56 Q94 56 93 48Z" fill="#5a1020" ${O(1)}/><path d="M95 49 l2 3 2 -3 2 3 2 -3" stroke="#fff" stroke-width="1" fill="none"/>` : `<path d="M95 51 Q100 49 105 51" ${O(1.2)} fill="none"/>`}
+    ${o.armor ? `<path d="M76 62 Q100 52 126 62 L122 80 Q100 74 80 80Z" fill="url(#${g}me)" ${O(1.3)}/>` : ''}${o.moss ? Array.from({ length: 5 }, (_, i) => `<path d="M${74 + i * 12} ${i % 2 ? 60 : 64} q5 -7 10 0 q-5 7 -10 0Z" fill="${P.acc}" ${O(.7)}/>`).join('') : ''}`;
+};
+
+// ---------------- DRAGHI: nuove forme ----------------
+function dHead(r, P, g, o, roar) {
+  const m = `url(#${g}m)`;
+  return `<path d="M-10 6 Q-18 -12 -2 -18 Q14 -22 28 -12 L38 -4 Q40 2 34 4 L18 10 Q2 16 -10 6Z" fill="${m}" ${O()}/>
+    <path d="M0 -16 Q-12 -32 -26 -36 Q-12 -28 -6 -14Z M10 -18 Q4 -34 -6 -44 Q12 -36 16 -18Z" fill="${o.hornCol || P.light}" ${O(1.4)}/>
+    ${roar ? `<path d="M8 4 L34 -2 L36 6 L14 14Z" fill="#3a0a14" ${O(1.3)}/><path d="M14 4 l3 4 3 -5 3 4 3 -5" stroke="#fff" stroke-width="1.3" fill="none"/>` : `<path d="M14 6 Q26 6 32 2" ${O(1.3)} fill="none"/>`}
+    ${eye(14, -8, .8, P.eye, { slit: true, angry: true })}<circle cx="34" cy="-4" r="1.2" fill="${OL}"/>`;
+}
+DRAW.dragonSerpent = function (r, P, g, o) {
+  const m = `url(#${g}m)`, roar = o.pose === 'roar' || r() < .5;
+  const pts = [[14, 116], [40, 84], [70, 108], [100, 80], [128, 98], [146, 66]];
+  const d = `M${pt(pts[0])} C30 70 56 72 ${pt(pts[2])} S96 60 ${pt(pts[3])} S124 112 ${pt(pts[4])} S150 84 ${pt(pts[5])}`;
+  const legs = [[54, 92, -1], [112, 92, 1]].map(([x, y, s]) => tube([[x, y], [x + 6 * s, y + 14], [x + 2, y + 22]], 6, P.main, P.light) + `<path d="M${x - 4} ${y + 22} l-3 4 M${x + 2} ${y + 23} l0 5 M${x + 7} ${y + 22} l3 4" ${O(1.6)}/>`).join('');
+  const whisk = `<path d="M178 60 Q196 64 198 80 M176 64 Q190 76 186 92" stroke="${P.light}" stroke-width="2" fill="none"/>`;
+  const mane = Array.from({ length: 7 }, (_, i) => { const t = i / 7; const x = 30 + t * 110, y = 80 + Math.sin(t * Math.PI * 2.4) * 14; return `<path d="M${f1(x)} ${f1(y - 6)} q-4 -14 6 -20 q-2 10 6 14Z" fill="${P.acc}" ${O(1)}/>`; }).join('');
+  return shadow(70) + `${mane}<path d="${d}" stroke="${OL}" stroke-width="22" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${P.main}" stroke-width="18.5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${P.light}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9" transform="translate(0 5)"/><path d="${d}" stroke="${P.dark}" stroke-width="2" fill="none" stroke-dasharray="1 6" transform="translate(0 -4)"/>
+    <path d="M10 118 l-10 -6 6 -4 -6 -8 12 6Z" fill="${P.acc}" ${O(1.2)}/>${legs}<g transform="translate(150 60) rotate(-18) scale(1.1)">${dHead(r, P, g, o, roar)}</g>${whisk}
+    ${o.pearl !== false ? `<circle cx="${roar ? 186 : 176}" cy="${roar ? 30 : 26}" r="7" fill="${P.light}" ${O(1.2)}/><circle cx="${roar ? 184 : 174}" cy="${roar ? 28 : 24}" r="2" fill="#fff"/><circle cx="${roar ? 186 : 176}" cy="${roar ? 30 : 26}" r="13" fill="${P.acc}" opacity=".3"/>` : ''}`;
+};
+DRAW.wyvern = function (r, P, g, o) {
+  const m = `url(#${g}m)`, roar = o.pose === 'roar' || r() < .45, fly = o.pose === 'fly' || r() < .4;
+  const wing = (dx, k, op) => `<g transform="translate(${100 + dx} 64) scale(${k})" opacity="${op}"><path d="M0 0 L-24 ${fly ? -62 : -50} L-46 ${fly ? -52 : -38} L-60 ${fly ? -28 : -16} L-56 10 Q-30 4 -4 14Z" fill="url(#${g}wm)" ${O(1.8)}/><path d="M0 0 L-24 ${fly ? -62 : -50} M0 3 L-46 ${fly ? -52 : -38} M0 6 L-60 ${fly ? -28 : -16}" stroke="${P.dark}" stroke-width="2.2"/><path d="M-24 ${fly ? -62 : -50} l-6 -4 4 7Z" fill="${P.light}" ${O(1)}/></g>`;
+  return shadow(fly ? 30 : 40) + `<g transform="translate(0 ${fly ? -10 : 0})">${wing(-6, .85, .85)}<path d="M84 98 Q58 112 30 100 Q22 96 18 86 Q30 94 40 92 Q60 88 80 86Z" fill="${m}" ${O()}/><path d="M18 86 l-6 -12 12 6Z" fill="${P.light}" ${O(1)}/>
+    ${tube([[92, 100], [86, 112], [92, 123]], 9, shade(P.main), null)}${fly ? '' : `<path d="M86 123 l-4 2 M92 123 l0 3 M98 122 l4 2" ${O(1.6)}/>`}
+    <path d="M80 92 Q78 64 104 58 Q126 56 128 78 Q128 102 108 108 Q84 110 80 92Z" fill="${m}" ${O()}/><path d="M102 66 Q120 70 120 88 Q114 102 102 104 Q96 86 102 66Z" fill="url(#${g}b)" ${O(1.2)}/>
+    ${tube([[112, 100], [122, 112], [116, 123]], 9, P.main, P.light)}${fly ? '' : `<path d="M110 123 l-3 2 M116 123 l0 3 M122 122 l3 2" ${O(1.6)}/>`}
+    ${tube([[116, 66], [124, 48], [132, 36]], 13, P.main, null, true)}<g transform="translate(132 34) rotate(${roar ? -24 : -6})">${dHead(r, P, g, o, roar)}</g>
+    ${wing(6, 1, 1)}${roar ? `<path d="M170 14 Q190 6 200 -4 Q198 12 190 18 Q200 18 204 14 Q194 32 172 26Z" fill="url(#${g}fx)" opacity=".95"/>` : ''}</g>`;
+};
+DRAW.babyDragon = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return shadow(30) + `<path d="M74 104 Q52 112 44 100 Q40 92 48 88 Q50 98 72 96Z" fill="${m}" ${O()}/><path d="M44 92 l-6 -6 8 0Z" fill="${P.light}" ${O(1)}/>
+    ${[-1, 1].map(d => `<path d="M${100 + d * 12} 76 Q${100 + d * 40} 50 ${100 + d * 46} 60 Q${100 + d * 40} 70 ${100 + d * 44} 78 Q${100 + d * 30} 82 ${100 + d * 14} 86Z" fill="url(#${g}wm)" ${O(1.4)}/>`).join('')}
+    <ellipse cx="100" cy="98" rx="24" ry="22" fill="${m}" ${O()}/><ellipse cx="100" cy="104" rx="14" ry="14" fill="url(#${g}b)" ${O(1)}/>
+    <path d="M86 118 q-4 6 2 6 h8 q2 -4 -2 -6Z M114 118 q4 6 -2 6 h-8 q-2 -4 2 -6Z" fill="${m}" ${O(1.2)}/>
+    <path d="M72 58 Q70 30 100 28 Q130 30 128 58 Q128 80 100 82 Q72 80 72 58Z" fill="${m}" ${O()}/>
+    <path d="M82 34 Q76 18 82 10 Q86 22 92 30Z M118 34 Q124 18 118 10 Q114 22 108 30Z" fill="${P.light}" ${O(1.3)}/>
+    ${eye(89, 56, 1.1, P.eye, { round: true })}${eye(111, 56, 1.1, P.eye, { round: true })}<path d="M94 70 Q100 74 106 70" ${O(1.2)} fill="none"/><path d="M98 72 l2 3 2 -3" fill="#fff" ${O(.6)}/>
+    <ellipse cx="82" cy="66" rx="3.4" ry="1.6" fill="#ff8aa8" opacity=".6"/><ellipse cx="118" cy="66" rx="3.4" ry="1.6" fill="#ff8aa8" opacity=".6"/>
+    ${o.flame !== false ? `<path d="M112 72 Q132 66 140 56 Q140 66 134 72 Q142 72 146 68 Q138 82 116 78Z" fill="url(#${g}fx)" opacity=".85"/>` : ''}`;
+};
+DRAW.hydra = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  const necks = [[-30, -14], [0, -26], [30, -12]].map(([dx, dy], i) => tube([[100 + dx * .3, 76], [100 + dx * .9, 56 + dy * .3], [100 + dx * 1.3, 40 + dy]], 11, i === 1 ? P.main : shade(P.main), null, true) + `<g transform="translate(${f1(100 + dx * 1.3)} ${f1(38 + dy)}) rotate(${dx * .6 - 10}) scale(.78)">${dHead(r, P, g, o, i === 1)}</g>`).join('');
+  return shadow(54) + `<path d="M74 102 Q44 116 24 104 Q14 98 12 88 Q24 96 34 94 Q50 90 68 90Z" fill="${m}" ${O()}/>${tube([[82, 100], [76, 112], [80, 123]], 10, shade(P.main))}${tube([[118, 100], [124, 112], [120, 123]], 10, P.main, P.light)}
+    <path d="M70 96 Q70 68 100 66 Q130 68 130 96 Q126 114 100 114 Q74 114 70 96Z" fill="${m}" ${O()}/><path d="M86 76 Q100 72 114 76 Q114 104 100 108 Q86 104 86 76Z" fill="url(#${g}b)" ${O(1)}/>${necks}`;
+};
+
+// ---------------- UCCELLI: nuove forme ----------------
+DRAW.birdPerch = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return `<path d="M30 124 Q100 110 170 124 L170 132 H30Z" fill="#5a3a2a" ${O(1.4)}/><path d="M40 122 Q100 112 160 122" stroke="#8a6a4a" stroke-width="2" fill="none"/>
+    ${o.flame ? `<path d="M76 108 Q50 132 38 134 Q48 116 46 110 Q34 122 24 120 Q40 104 70 98Z" fill="url(#${g}fx)" ${O(1)}/>` : `<path d="M78 104 L40 130 L52 112 L34 118 L70 96Z" fill="url(#${g}d)" ${O(1.4)}/>`}
+    <path d="M74 100 Q66 64 100 52 Q130 50 132 78 Q130 106 104 112 Q82 114 74 100Z" fill="${m}" ${O()}/><path d="M102 64 Q124 70 124 90 Q118 104 104 106 Q98 86 102 64Z" fill="url(#${g}b)" ${O(1)}/>
+    <path d="M80 74 Q74 96 90 110 Q108 104 110 84 Q100 70 80 74Z" fill="url(#${g}wm)" ${O(1.4)}/>${[0, 1, 2].map(i => `<path d="M${86 + i * 6} ${80 + i * 4} q4 10 0 22" stroke="${P.dark}" stroke-width="1.2" fill="none"/>`).join('')}
+    <circle cx="118" cy="46" r="15" fill="${m}" ${O()}/><path d="M128 42 L146 48 L130 54Z" fill="url(#${g}go)" ${O(1.3)}/><path d="M130 48 h12" ${O(.8)}/>${eye(120, 42, .7, P.eye, { angry: !o.cute })}
+    ${o.crest !== false ? `<path d="M110 34 Q100 16 112 8 Q112 20 118 24 Q122 12 132 12 Q124 24 122 34Z" fill="${o.flame ? `url(#${g}fx)` : P.light}" ${O(1.3)}/>` : ''}
+    <path d="M96 110 l-2 12 M96 122 l-5 2 M96 122 l5 2 M110 108 l2 14 M112 122 l-5 2 M112 122 l5 2" stroke="url(#${g}go)" stroke-width="2.2"/>`;
+};
+DRAW.birdSoar = function (r, P, g, o) {
+  const m = `url(#${g}m)`, fe = (x, y, a, L, f) => `<path d="M${x} ${y} q${L * .5} ${-L * .18} ${L} ${L * .25} q${-L * .5} ${L * .1} ${-L} ${-L * .25}Z" fill="${f}" ${O(1.1)} transform="rotate(${a} ${x} ${y})"/>`;
+  const wingBack = Array.from({ length: 6 }, (_, i) => fe(96 + i * 6, 64 - i * 2, -160 + i * 8, 40 - i * 3, i % 2 ? `url(#${g}wm)` : '#fffdf0')).join('');
+  const wingFront = Array.from({ length: 7 }, (_, i) => fe(98 + i * 4, 76, -110 - i * 10, 52 - i * 2, i % 2 ? `url(#${g}wm)` : m)).join('');
+  return shadow(24, 104) + `<g transform="rotate(-8 100 74)">${wingBack}${o.flame ? `<path d="M60 80 Q30 90 6 82 Q26 96 10 108 Q36 100 62 90Z" fill="url(#${g}fx)" ${O(1)}/>` : `<path d="M62 78 L22 70 L34 82 L18 90 L60 88Z" fill="url(#${g}d)" ${O(1.3)}/>`}
+    <path d="M58 82 Q70 64 110 66 Q142 68 152 76 Q140 90 110 92 Q74 94 58 82Z" fill="${m}" ${O()}/><path d="M80 86 Q110 92 140 82 Q120 90 80 86Z" fill="url(#${g}b)"/>
+    <circle cx="150" cy="72" r="11" fill="${m}" ${O()}/><path d="M158 70 L174 74 L158 78Z" fill="url(#${g}go)" ${O(1.2)}/>${eye(152, 69, .55, P.eye, { angry: true })}
+    ${wingFront}<path d="M104 90 l6 12 M114 90 l4 12" stroke="url(#${g}go)" stroke-width="2.4"/></g>`;
+};
+DRAW.owl = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return shadow(36) + `<path d="M64 100 Q60 60 100 52 Q140 60 136 100 Q130 124 100 124 Q70 124 64 100Z" fill="${m}" ${O()}/><path d="M80 80 Q100 70 120 80 Q122 112 100 118 Q78 112 80 80Z" fill="url(#${g}b)" ${O(1)}/>
+    ${Array.from({ length: 9 }, (_, i) => `<path d="M${84 + (i % 3) * 12} ${86 + Math.floor(i / 3) * 9} q4 4 8 0" stroke="${P.main}" stroke-width="1.3" fill="none"/>`).join('')}
+    <path d="M64 88 Q52 104 62 122 Q72 108 74 94Z M136 88 Q148 104 138 122 Q128 108 126 94Z" fill="url(#${g}wm)" ${O(1.4)}/>
+    <path d="M68 44 Q66 14 100 12 Q134 14 132 44 Q132 66 100 68 Q68 66 68 44Z" fill="${m}" ${O()}/><path d="M70 22 L64 4 L82 16Z M130 22 L136 4 L118 16Z" fill="${m}" ${O(1.4)}/>
+    <circle cx="86" cy="42" r="12" fill="#fffdf0" ${O(1.2)}/><circle cx="114" cy="42" r="12" fill="#fffdf0" ${O(1.2)}/>${eye(86, 42, 1.05, P.eye, { round: true })}${eye(114, 42, 1.05, P.eye, { round: true })}
+    <path d="M96 50 L100 60 L104 50Z" fill="url(#${g}go)" ${O(1.1)}/>${o.glasses ? `<path d="M74 42 h-6 M126 42 h6 M98 42 h4" ${O(1.2)}/>` : ''}<path d="M90 122 v4 M96 122 v4 M104 122 v4 M110 122 v4" stroke="url(#${g}go)" stroke-width="2.2"/>`;
+};
+
+// ---------------- SPETTRI: nuove forme ----------------
+DRAW.wraith = function (r, P, g, o) {
+  const d = `url(#${g}d)`;
+  const tatters = Array.from({ length: 7 }, (_, i) => `<path d="M${64 + i * 12} 108 l6 ${14 + (i % 3) * 6} l6 -${14 + (i % 2) * 6}" fill="${d}" ${O(1.2)}/>`).join('');
+  return `<ellipse cx="100" cy="128" rx="28" ry="4" fill="#000" opacity=".3"/><path d="M64 110 Q56 60 72 40 Q84 18 100 16 Q118 18 128 40 Q144 60 136 110Z" fill="${d}" ${O()}/>${tatters}
+    <path d="M78 46 Q80 28 100 26 Q120 28 122 46 Q122 66 100 70 Q78 66 78 46Z" fill="#05000f" ${O(1.2)}/>
+    <ellipse cx="91" cy="48" rx="4.4" ry="2.6" fill="${P.eye}" transform="rotate(12 91 48)"/><ellipse cx="109" cy="48" rx="4.4" ry="2.6" fill="${P.eye}" transform="rotate(-12 109 48)"/><circle cx="91" cy="48" r="8" fill="${P.eye}" opacity=".25"/><circle cx="109" cy="48" r="8" fill="${P.eye}" opacity=".25"/>
+    ${[-1, 1].map(s => `<path d="M${100 + s * 30} 64 Q${100 + s * 50} 76 ${100 + s * 56} 92" stroke="${OL}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M${100 + s * 30} 64 Q${100 + s * 50} 76 ${100 + s * 56} 92" stroke="${P.dark}" stroke-width="9" fill="none" stroke-linecap="round"/>${[0, 1, 2, 3].map(k => `<path d="M${100 + s * 56} 92 l${s * (k * 3 - 4)} ${10 + (k % 2) * 3}" stroke="#efe9dc" stroke-width="2" stroke-linecap="round"/>`).join('')}`).join('')}
+    <path d="M78 30 Q90 20 104 20" stroke="${P.light}" stroke-width="2" fill="none" opacity=".5"/>${o.weapon === 'scythe' ? `<g transform="translate(156 94) rotate(18)">${hWeapon('scythe', P, g)}</g>` : o.lantern ? `<path d="M44 92 v10" ${O(1.2)}/><path d="M38 102 h12 l-2 16 h-8Z" fill="${P.acc}" ${O(1.4)}/><circle cx="44" cy="110" r="4" fill="#fff"/><circle cx="44" cy="110" r="14" fill="${P.acc}" opacity=".3"/>` : ''}`;
+};
+DRAW.wisp = function (r, P, g, o) {
+  const fx = `url(#${g}fx)`;
+  return `<circle cx="100" cy="76" r="44" fill="${P.acc}" opacity=".18"/><path d="M100 126 Q62 116 66 82 Q70 58 86 44 Q84 62 94 66 Q90 44 104 18 Q110 46 120 52 Q122 40 128 34 Q140 64 134 90 Q130 118 100 126Z" fill="${fx}" ${O(1.6)}/>
+    <path d="M100 118 Q78 110 80 88 Q84 72 94 66 Q100 84 112 80 Q122 94 116 108 Q110 118 100 118Z" fill="#fff" opacity=".8"/>
+    ${eye(92, 92, .8, P.eye, { round: true })}${eye(110, 92, .8, P.eye, { round: true })}<path d="M96 104 Q101 108 106 104" ${O(1.2)} fill="none"/>
+    ${Array.from({ length: 7 }, () => `<circle cx="${f1(60 + r() * 80)}" cy="${f1(20 + r() * 100)}" r="${f1(1 + r() * 2.4)}" fill="${P.light}" opacity=".8"/>`).join('')}`;
+};
+DRAW.maskSpirit = function (r, P, g, o) {
+  const d = `url(#${g}d)`;
+  const ribbons = Array.from({ length: 5 }, (_, i) => { const x = 74 + i * 13; return `<path d="M${x} 72 Q${x - 10 + r() * 20} 100 ${x - 6 + r() * 12} 128" stroke="${OL}" stroke-width="7" fill="none"/><path d="M${x} 72 Q${x - 10 + r() * 20} 100 ${x - 6 + r() * 12} 128" stroke="${i % 2 ? P.acc : P.main}" stroke-width="4.5" fill="none"/>`; }).join('');
+  return `<path d="M62 70 Q60 40 100 34 Q140 40 138 70 Q130 110 100 112 Q70 110 62 70Z" fill="${d}" opacity=".85" ${O()}/>${ribbons}
+    <path d="M74 44 Q74 14 100 12 Q126 14 126 44 Q126 74 100 80 Q74 74 74 44Z" fill="#fffaf0" ${O()}/>
+    <path d="M82 40 Q90 32 96 40 Q90 46 82 40Z M104 40 Q110 32 118 40 Q110 46 104 40Z" fill="${OL}"/><circle cx="89" cy="40" r="2" fill="${P.eye}"/><circle cx="111" cy="40" r="2" fill="${P.eye}"/>
+    <path d="M86 58 Q100 70 114 58 Q100 64 86 58Z" fill="${OL}"/><path d="M80 24 Q90 22 96 30 M120 24 Q110 22 104 30" stroke="#d0224a" stroke-width="2.4" fill="none"/><path d="M100 16 v10" stroke="#d0224a" stroke-width="2"/>
+    <circle cx="76" cy="54" r="3" fill="#d0224a" opacity=".6"/><circle cx="124" cy="54" r="3" fill="#d0224a" opacity=".6"/>${o.horns ? `<path d="M80 22 Q70 4 76 -6 Q82 8 90 16Z M120 22 Q130 4 124 -6 Q118 8 110 16Z" fill="${d}" ${O(1.4)}/>` : ''}`;
+};
+DRAW.ghostCat = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return `<ellipse cx="100" cy="126" rx="30" ry="4" fill="#000" opacity=".3"/>${[0, 1].map(i => `<path d="M76 96 Q${50 - i * 10} ${86 - i * 16} ${46 - i * 14} ${60 - i * 18} Q${52 - i * 6} ${54 - i * 20} ${58 - i * 8} ${62 - i * 18}" stroke="${OL}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M76 96 Q${50 - i * 10} ${86 - i * 16} ${46 - i * 14} ${60 - i * 18}" stroke="${P.main}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${46 - i * 14}" cy="${58 - i * 18}" r="5" fill="${P.acc}" opacity=".7"/>`).join('')}
+    <path d="M72 100 Q70 72 100 70 Q130 72 128 100 Q130 120 140 124 H60 Q70 120 72 100Z" fill="${m}" ${O()}/><path d="M80 124 q4 -6 8 0 M112 124 q4 -6 8 0" ${O(1.2)} fill="none"/>
+    <path d="M74 50 L72 22 L90 36Z M126 50 L128 22 L110 36Z" fill="${m}" ${O(1.4)}/><path d="M76 44 L75 28 L86 37Z" fill="#ffb3c6" opacity=".7"/>
+    <path d="M70 56 Q70 32 100 32 Q130 32 130 56 Q130 78 100 80 Q70 78 70 56Z" fill="${m}" ${O()}/>${eye(88, 54, .95, P.eye, { slit: true, angry: true })}${eye(112, 54, .95, P.eye, { slit: true, angry: true })}
+    <path d="M97 64 l3 3 3 -3Z" fill="#ffb3c6" ${O(.6)}/><path d="M94 70 Q100 74 106 70" ${O(1.1)} fill="none"/><path d="M106 66 l18 -3 M106 68 l18 3 M94 66 l-18 -3 M94 68 l-18 3" stroke="#fff" stroke-width=".8"/>
+    <path d="M100 32 Q90 10 74 6 Q90 14 96 30" fill="${P.acc}" opacity=".5"/>`;
+};
+
+// ---------------- INSETTI: nuove forme ----------------
+DRAW.spider = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  const legs = [-1, 1].map(s => [0, 1, 2, 3].map(i => { const a = [96 + s * 6, 82 + i * 4], k = [100 + s * (30 + i * 6), 54 + i * 12], f = [100 + s * (46 + i * 4), 122 - (i === 0 ? 8 : 0)]; return tube([a, k, f], 4.6, i % 2 ? shade(P.dark) : P.dark, null); }).join('')).join('');
+  return shadow(56) + `${o.web ? `<g stroke="#fff" stroke-width=".7" opacity=".45" fill="none">${[0, 1, 2, 3, 4, 5].map(i => `<path d="M100 40 L${f1(100 + Math.cos(i) * 110)} ${f1(40 + Math.sin(i) * 110)}"/>`).join('')}<circle cx="100" cy="40" r="20"/><circle cx="100" cy="40" r="40"/></g>` : ''}${legs}
+    <path d="M70 76 Q66 40 100 38 Q134 40 130 76 Q126 104 100 104 Q74 104 70 76Z" fill="${m}" ${O()}/><path d="M92 50 L100 44 L108 50 L104 64 L100 70 L96 64Z" fill="${P.acc}" ${O(1.1)}/>
+    <path d="M78 98 Q78 84 100 82 Q122 84 122 98 Q120 112 100 112 Q80 112 78 98Z" fill="url(#${g}d)" ${O()}/>
+    ${[[92, 94, .55], [108, 94, .55], [96, 102, .42], [104, 102, .42], [86, 100, .3], [114, 100, .3]].map(([x, y, k]) => eye(x, y, k, P.eye, { round: true })).join('')}
+    <path d="M94 110 q-4 6 -2 10 M106 110 q4 6 2 10" stroke="url(#${g}me)" stroke-width="3" ${O(0)}/><path d="M94 110 q-4 6 -2 10 M106 110 q4 6 2 10" ${O(1)} fill="none"/>${o.armor ? `<path d="M76 62 Q100 48 124 62" stroke="url(#${g}me)" stroke-width="7" fill="none"/>` : ''}`;
+};
+DRAW.mantis = function (r, P, g, o) {
+  const m = `url(#${g}m)`, strike = o.pose === 'action' || r() < .5;
+  return shadow(44) + `${tube([[92, 96], [72, 104], [62, 123]], 4, P.dark)}${tube([[98, 98], [86, 110], [84, 123]], 4, P.dark)}${tube([[104, 96], [124, 106], [132, 123]], 4, P.dark)}
+    <path d="M86 92 Q70 112 52 118 Q66 100 76 86Z" fill="#e8f8ff" opacity=".5" ${O(1)}/><path d="M80 98 Q58 108 40 104 Q56 96 74 86 Q84 84 96 90Z" fill="${m}" ${O()}/>${[0, 1, 2].map(i => `<path d="M${52 + i * 12} ${102 - i * 4} q2 -6 -2 -10" stroke="${P.dark}" stroke-width="1.3" fill="none"/>`).join('')}
+    <path d="M92 92 Q94 70 106 54 Q112 50 114 58 Q106 76 102 94Z" fill="${m}" ${O()}/>
+    ${tube(strike ? [[108, 62], [132, 40], [140, 64]] : [[108, 62], [128, 74], [122, 54]], 5.5, P.main, P.light)}<path d="${strike ? 'M140 64 L134 44 L146 60Z' : 'M122 54 L128 72 L118 60Z'}" fill="url(#${g}me)" ${O(1.2)}/>
+    <path d="M106 56 Q98 40 110 30 Q124 28 128 38 Q126 50 114 56Z" fill="${m}" ${O()}/>${eye(108, 38, .7, P.eye, { round: true })}${eye(122, 36, .7, P.eye, { round: true })}
+    <path d="M112 30 Q104 12 90 6 M118 30 Q124 12 138 6" ${O(1.3)} fill="none"/>${tube(strike ? [[104, 64], [84, 42], [98, 30]] : [[104, 64], [90, 72], [94, 54]], 5.5, shade(P.main))}<path d="${strike ? 'M98 30 L86 44 L102 36Z' : 'M94 54 L92 70 L100 60Z'}" fill="url(#${g}me)" ${O(1.2)}/>
+    ${o.crown ? `<path d="M110 30 l2 -8 4 5 3 -8 3 8 4 -5 1 8Z" fill="url(#${g}go)" ${O(1)}/>` : ''}`;
+};
+DRAW.larva = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  const segs = Array.from({ length: 6 }, (_, i) => { const x = 40 + i * 18, y = 106 - Math.sin(i / 5 * Math.PI) * 18; return `<ellipse cx="${x}" cy="${f1(y)}" rx="13" ry="14" fill="${m}" ${O()}/><circle cx="${x}" cy="${f1(y - 4)}" r="3" fill="${P.acc}" ${O(.8)}/><path d="M${x - 4} ${f1(y + 12)} v6 M${x + 4} ${f1(y + 12)} v6" ${O(2)}/>`; }).join('');
+  return shadow(64) + segs + `<path d="M132 104 Q130 74 152 72 Q174 74 172 100 Q170 118 150 118 Q132 116 132 104Z" fill="${m}" ${O()}/>${eye(146, 92, .9, P.eye, { round: true })}${eye(162, 90, .9, P.eye, { round: true })}
+    <path d="M148 106 Q155 110 162 104" ${O(1.2)} fill="none"/><path d="M146 74 Q140 56 132 52 M160 74 Q166 56 176 54" ${O(1.4)} fill="none"/><circle cx="132" cy="52" r="2.6" fill="${P.acc}" ${O(.8)}/><circle cx="176" cy="54" r="2.6" fill="${P.acc}" ${O(.8)}/>`;
+};
+DRAW.antSoldier = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return shadow(40) + `<path d="M70 90 Q56 76 64 64 Q80 62 88 78 Q90 92 78 98Z" fill="${m}" ${O()}/>${[0, 1, 2].map(i => `<path d="M${68 + i * 5} ${68 + i * 6} q6 4 12 2" stroke="${OL}" stroke-width="2.4" fill="none"/>`).join('')}
+    ${tube([[96, 96], [90, 110], [86, 123]], 4.5, P.dark)}${tube([[104, 96], [112, 110], [116, 123]], 4.5, P.dark)}${tube([[92, 86], [76, 100], [70, 114]], 4, shade(P.dark))}
+    <path d="M90 98 Q86 72 100 60 Q114 72 110 98 Q100 104 90 98Z" fill="${m}" ${O()}/>${tube([[106, 70], [124, 58], [130, 40]], 4.5, P.main, P.light)}<g transform="translate(130 40) rotate(20)">${hWeapon(o.leaf ? 'axe' : 'spear', P, g)}</g>
+    ${o.leaf ? `<path d="M60 40 Q90 6 118 30 Q92 34 60 40Z" fill="#5ad16a" ${O(1.3)}/><path d="M64 38 Q90 22 116 30" stroke="#2a7a3a" stroke-width="1.2" fill="none"/>` : ''}
+    <path d="M86 50 Q86 30 102 30 Q118 30 118 48 Q116 62 102 64 Q88 62 86 50Z" fill="${m}" ${O()}/>${eye(96, 46, .62, P.eye, { round: true })}${eye(109, 46, .62, P.eye, { round: true })}
+    <path d="M92 60 L84 68 L94 64Z M112 60 L120 68 L110 64Z" fill="${P.light}" ${O(1)}/><path d="M94 32 Q84 14 72 12 M110 32 Q118 14 130 14" ${O(1.3)} fill="none"/>${o.helm ? `<path d="M86 42 Q86 26 102 26 Q118 26 118 42" fill="url(#${g}me)" ${O(1.3)}/>` : ''}`;
+};
+
+// ---------------- PIANTE: nuove forme ----------------
+DRAW.flytrap = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  const leaves = [[-1, 60], [1, 50], [-1, 36]].map(([s, a]) => `<path d="M100 122 Q${100 + s * 30} ${120 - a * .3} ${100 + s * a} ${110 - a * .4} Q${100 + s * 20} ${112} 100 122Z" fill="${m}" ${O(1.3)}/>`).join('');
+  const jaw = (top) => `<path d="M${top ? 'M84 56 Q110 14 156 34 Q130 46 96 62Z' : 'M88 66 Q118 90 160 70 Q130 62 96 62Z'}" fill="${top ? m : `url(#${g}d)`}" ${O()}/>`;
+  const teeth = Array.from({ length: 8 }, (_, i) => `<path d="M${100 + i * 7} ${f1(54 - i * 2.4)} l3 6 3 -6 M${102 + i * 7} ${f1(66 + i * .8)} l3 -6 3 6" stroke="#fff" stroke-width="1.4" fill="#fff"/>`).join('');
+  return shadow(46) + leaves + `<path d="M98 122 Q90 96 96 66" stroke="${OL}" stroke-width="11" fill="none"/><path d="M98 122 Q90 96 96 66" stroke="${P.main}" stroke-width="8" fill="none"/>
+    <path d="M84 56 Q110 14 156 34 Q130 46 96 62Z" fill="${m}" ${O()}/><path d="M88 66 Q118 90 160 70 Q130 62 96 62Z" fill="url(#${g}d)" ${O()}/><path d="M96 62 Q130 50 156 36 Q140 58 160 70 Q130 66 96 62Z" fill="#c8224a" ${O(1)}/>${teeth}
+    ${eye(110, 36, .7, P.eye, { angry: true })}${eye(126, 32, .7, P.eye, { angry: true })}<path d="M156 34 Q168 28 172 18 M160 70 Q172 76 176 86" stroke="${P.acc}" stroke-width="2.4" fill="none"/>
+    ${Array.from({ length: 4 }, (_, i) => `<path d="M${130 + i * 6} ${74 + i * 2} q1 6 -1 10" stroke="#d0ff8a" stroke-width="2" fill="none" opacity=".8"/>`).join('')}`;
+};
+DRAW.treant = function (r, P, g, o) {
+  const pose = pick(r, ['raise', 'walk', 'stand']), bark = '#8a5a30';
+  const leaf = (x, y, k, a) => `<path d="M${f1(x)} ${f1(y)} q${f1(k)} ${f1(-k * .8)} ${f1(k * 2)} 0 q${f1(-k)} ${f1(k * .8)} ${f1(-k * 2)} 0Z" fill="url(#${g}m)" ${O(1.2)} transform="rotate(${f1(a)} ${f1(x)} ${f1(y)})"/>`;
+  const crownN = 16, crown = Array.from({ length: crownN }, (_, i) => { const a = i / crownN * Math.PI * 2; return leaf(100 + Math.cos(a) * 36, 34 + Math.sin(a) * 22, 11 + r() * 4, a * 57); }).join('');
+  const armL = pose === 'raise' ? [[82, 64], [60, 44], [52, 20]] : [[82, 66], [62, 82], [56, 104]], armR = pose === 'raise' ? [[118, 64], [140, 44], [150, 22]] : pose === 'walk' ? [[118, 66], [146, 58], [164, 44]] : [[118, 66], [138, 82], [144, 104]];
+  const twig = (p) => `<path d="M${f1(p[0])} ${f1(p[1])} l-8 -8 M${f1(p[0])} ${f1(p[1])} l2 -12 M${f1(p[0])} ${f1(p[1])} l10 -6" stroke="${OL}" stroke-width="5" stroke-linecap="round"/><path d="M${f1(p[0])} ${f1(p[1])} l-8 -8 M${f1(p[0])} ${f1(p[1])} l2 -12 M${f1(p[0])} ${f1(p[1])} l10 -6" stroke="${bark}" stroke-width="2.6" stroke-linecap="round"/>${leaf(p[0] - 10, p[1] - 10, 6, -40)}`;
+  const legL = pose === 'walk' ? [[90, 100], [78, 112], [70, 123]] : [[90, 100], [86, 112], [82, 123]], legR = pose === 'walk' ? [[110, 100], [118, 110], [128, 122]] : [[110, 100], [114, 112], [118, 123]];
+  return shadow(52) + `${tube(legL, 12, '#6a4220')}${tube(legR, 12, bark)}<path d="M74 123 l-8 3 M82 124 l0 4 M124 123 l8 3" stroke="#6a4220" stroke-width="3" stroke-linecap="round"/>
+    <path d="M80 104 Q76 76 84 56 Q100 48 116 56 Q124 76 120 104 Q100 110 80 104Z" fill="${bark}" ${O()}/>${[0, 1, 2, 3].map(i => `<path d="M${88 + i * 7} 60 q-2 22 1 42" stroke="#5a3418" stroke-width="1.4" fill="none"/>`).join('')}
+    ${tube(armL, 9, '#6a4220')}${twig(armL[2])}${tube(armR, 9, bark)}${twig(armR[2])}
+    <ellipse cx="100" cy="34" rx="40" ry="28" fill="url(#${g}d)" ${O()}/>${crown}
+    ${o.flower ? [[86, 26], [114, 22], [100, 14], [74, 38], [126, 38]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${P.acc}" ${O(1)}/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff"/>`).join('') : ''}
+    <path d="M88 76 Q94 70 98 76 M104 76 Q108 70 114 76" stroke="${OL}" stroke-width="3" fill="none"/>${eye(93, 80, .7, P.eye, { angry: true })}${eye(108, 80, .7, P.eye, { angry: true })}
+    <path d="M92 94 Q100 ${pose === 'raise' ? 102 : 98} 108 94 Q100 96 92 94Z" fill="#3a2010" ${O(1)}/>${o.beard ? `<path d="M88 92 Q90 112 100 116 Q110 112 112 92 Q100 100 88 92Z" fill="#5ad16a" ${O(1.2)}/>` : ''}`;
+};
+
+// ---------------- MACCHINE: nuove forme ----------------
+DRAW.tank = function (r, P, g, o) {
+  const me = `url(#${g}me)`, m = `url(#${g}m)`;
+  return shadow(70) + `<path d="M34 102 h132 q12 0 12 11 q0 11 -12 11 h-132 q-12 0 -12 -11 q0 -11 12 -11Z" fill="${P.dark}" ${O()}/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<circle cx="${40 + i * 20}" cy="113" r="6.5" fill="${me}" ${O(1.2)}/><circle cx="${40 + i * 20}" cy="113" r="2" fill="${P.dark}"/>`).join('')}
+    <path d="M30 102 L44 78 H156 L172 102Z" fill="${m}" ${O()}/><path d="M50 88 h100" stroke="${P.acc}" stroke-width="3"/><path d="M48 82 Q100 76 150 82" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>
+    <path d="M70 78 Q70 54 100 52 Q130 54 130 78Z" fill="${me}" ${O()}/><path d="M118 62 L188 ${o.aimUp ? 30 : 50} L190 ${o.aimUp ? 38 : 58} L120 72Z" fill="${me}" ${O(1.4)}/><circle cx="${o.aimUp ? 192 : 192}" cy="${o.aimUp ? 34 : 54}" r="6" fill="${P.acc}" opacity=".8"/>
+    <path d="M84 62 h20 v8 h-20Z" fill="${P.bg1}" ${O(1)}/><path d="M86 66 h16" stroke="${P.eye}" stroke-width="2.4"/>${o.snow ? `<path d="M70 56 Q100 46 130 56 Q120 52 100 52 Q80 52 70 56Z M44 80 Q100 72 156 80" fill="#fff" stroke="#fff" stroke-width="3" opacity=".85"/>` : ''}`;
+};
+DRAW.drone = function (r, P, g, o) {
+  const me = `url(#${g}me)`, m = `url(#${g}m)`, big = o.big;
+  const s = big ? 1.25 : .9;
+  return `<ellipse cx="100" cy="128" rx="${30 * s}" ry="4" fill="#000" opacity=".3"/><path d="M100 96 L${100 - 20 * s} 128 H${100 + 20 * s}Z" fill="${P.acc}" opacity=".18"/><g transform="translate(100 64) scale(${s}) translate(-100 -64)">
+    ${[-1, 1].map(d => `<path d="M${100 + d * 24} 62 L${100 + d * 54} 52" stroke="${OL}" stroke-width="6"/><path d="M${100 + d * 24} 62 L${100 + d * 54} 52" stroke="${P.dark}" stroke-width="3.4"/><ellipse cx="${100 + d * 56}" cy="48" rx="22" ry="4" fill="${P.light}" opacity=".55" ${O(1)}/><circle cx="${100 + d * 56}" cy="50" r="4" fill="${me}" ${O(1)}/>`).join('')}
+    <path d="M64 66 Q64 40 100 38 Q136 40 136 66 Q130 86 100 88 Q70 86 64 66Z" fill="${m}" ${O()}/><path d="M72 62 h56" stroke="${P.acc}" stroke-width="3"/><path d="M74 52 Q90 42 108 44" stroke="#fff" stroke-width="2.2" fill="none" opacity=".7"/>
+    <circle cx="100" cy="72" r="11" fill="${P.bg1}" ${O(1.4)}/><circle cx="100" cy="72" r="6" fill="${P.eye}"/><circle cx="98" cy="70" r="2" fill="#fff"/>
+    ${big ? `<path d="M80 38 V22 h10 V38 M110 38 V18 h12 V38" fill="${me}" ${O(1.2)}/><path d="M84 86 v14 M116 86 v14" ${O(2.4)}/>` : `<path d="M90 88 l-6 10 M110 88 l6 10" ${O(2)}/>`}</g>`;
+};
+DRAW.sub = function (r, P, g, o) {
+  const me = `url(#${g}me)`, m = `url(#${g}m)`;
+  return shadow(70) + `${Array.from({ length: 6 }, () => `<circle cx="${f1(20 + r() * 40)}" cy="${f1(60 + r() * 40)}" r="${f1(1.5 + r() * 2.5)}" fill="none" stroke="#dff6ff" stroke-width="1" opacity=".7"/>`).join('')}
+    <path d="M30 84 Q34 60 90 58 H150 Q182 60 184 84 Q182 106 150 108 H90 Q34 106 30 84Z" fill="${m}" ${O()}/><path d="M40 84 H178" stroke="${P.acc}" stroke-width="3"/><path d="M50 68 Q90 62 140 64" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>
+    <path d="M96 58 L102 36 H136 L140 58Z" fill="${me}" ${O()}/><path d="M118 36 V22 H128" ${O(2.2)} fill="none"/><circle cx="114" cy="46" r="4" fill="${P.bg1}" ${O(1)}/><circle cx="128" cy="46" r="4" fill="${P.bg1}" ${O(1)}/>
+    <path d="M30 84 L14 70 L18 84 L14 98Z" fill="${me}" ${O(1.3)}/>${[0, 1, 2].map(i => `<circle cx="${70 + i * 26}" cy="94" r="4.6" fill="${P.eye}" ${O(1)}/>`).join('')}
+    <path d="M184 84 L196 80 L196 88Z" fill="${P.acc}" ${O(1)}/>${o.jaws ? `<path d="M168 92 l4 -6 4 6 4 -6 4 6" stroke="#fff" stroke-width="1.6" fill="none"/>${eye(170, 74, .8, P.eye, { angry: true })}` : ''}`;
+};
+DRAW.mechBeast = DRAW.beast;
+
+// ---------------- GOLEM: nuove forme ----------------
+DRAW.crystalGolem = function (r, P, g, o) {
+  const shard = (x, y, w, h, a) => `<path d="M${x} ${y + h} L${x - w * .5} ${y + h * .45} L${x} ${y} L${x + w * .5} ${y + h * .45}Z" fill="url(#${g}m)" ${O(1.3)} transform="rotate(${a} ${x} ${y + h})"/><path d="M${x} ${y + 4} L${x} ${y + h - 4}" stroke="#fff" stroke-width="1.2" opacity=".75" transform="rotate(${a} ${x} ${y + h})"/>`;
+  const raise = r() < .5;
+  return shadow(54) + `${shard(84, 98, 16, 26, -4)}${shard(116, 98, 16, 26, 4)}${shard(56, raise ? 26 : 62, 18, 38, raise ? -30 : 10)}${shard(144, raise ? 26 : 62, 18, 38, raise ? 30 : -10)}
+    <path d="M70 100 L64 66 L84 46 H116 L136 66 L130 100 L100 110Z" fill="url(#${g}m)" ${O()}/><path d="M84 46 L100 76 L116 46 M64 66 L100 76 L136 66 M100 76 V110" stroke="#fff" stroke-width="1.2" opacity=".6"/>
+    ${shard(80, 4, 10, 30, -18)}${shard(120, 4, 10, 30, 18)}${shard(100, -2, 12, 34, 0)}<path d="M84 46 L88 26 H112 L116 46Z" fill="url(#${g}d)" ${O(1.3)}/>
+    ${eye(93, 36, .65, P.eye, { angry: true })}${eye(107, 36, .65, P.eye, { angry: true })}<circle cx="100" cy="80" r="7" fill="${P.acc}" ${O(1.2)}/><circle cx="100" cy="80" r="15" fill="${P.acc}" opacity=".3"/>${Array.from({ length: 5 }, () => sparkle(f1(50 + r() * 100), f1(20 + r() * 80), 3)).join('')}`;
+};
+DRAW.snowGolem = function (r, P, g, o) {
+  return shadow(46) + `<circle cx="100" cy="100" r="26" fill="#f4f9ff" ${O()}/><circle cx="100" cy="66" r="20" fill="#f4f9ff" ${O()}/><circle cx="100" cy="36" r="16" fill="#f4f9ff" ${O()}/>
+    <path d="M84 100 Q100 108 116 100 M86 66 Q100 72 114 66" stroke="#bcd6ee" stroke-width="2" fill="none"/><path d="M82 52 Q100 60 118 52 L122 62 L114 58 L112 72 L106 58 Q100 60 84 58Z" fill="${P.acc}" ${O(1.2)}/>
+    ${tube([[82, 64], [62, 52], [50, 34]], 3.4, '#6a4220')}${tube([[118, 64], [140, 56], [150, 40]], 3.4, '#6a4220')}<path d="M50 34 l-6 -6 M50 34 l-2 -8 M150 40 l6 -6 M150 40 l2 -8" stroke="#6a4220" stroke-width="2.4"/>
+    ${eye(94, 34, .6, P.eye, { round: true })}${eye(106, 34, .6, P.eye, { round: true })}<path d="M100 40 L114 44 L100 44Z" fill="#ff8a3a" ${O(1)}/><path d="M86 22 Q100 12 114 22 L110 26 H90Z" fill="${P.main}" ${O(1.2)}/>
+    ${[0, 1, 2].map(i => `<circle cx="100" cy="${92 + i * 9}" r="2.4" fill="${P.dark}"/>`).join('')}${Array.from({ length: 8 }, () => `<circle cx="${f1(r() * 200)}" cy="${f1(r() * 110)}" r="1.4" fill="#fff"/>`).join('')}`;
+};
+DRAW.colossus = function (r, P, g, o) {
+  const me = `url(#${g}me)`, m = `url(#${g}m)`, raise = r() < .5;
+  return shadow(60) + `${tube([[88, 98], [84, 112], [82, 123]], 16, shade(P.main))}${tube([[112, 98], [116, 112], [118, 123]], 16, P.main, P.light)}
+    <path d="M62 54 Q100 38 138 54 L132 100 Q100 110 68 100Z" fill="${me}" ${O()}/><path d="M72 62 Q100 52 128 62 L124 90 Q100 98 76 90Z" fill="${m}" ${O(1.3)}/><circle cx="100" cy="74" r="7" fill="${P.acc}" ${O(1.2)}/><circle cx="100" cy="74" r="15" fill="${P.acc}" opacity=".3"/>
+    ${tube([[66, 58], [50, 78], [48, 100]], 15, shade(P.main))}<circle cx="48" cy="104" r="10" fill="${me}" ${O(1.3)}/>
+    ${tube(raise ? [[134, 58], [154, 40], [158, 16]] : [[134, 58], [150, 80], [152, 102]], 15, P.main, P.light)}<circle cx="${raise ? 158 : 152}" cy="${raise ? 12 : 106}" r="10" fill="${me}" ${O(1.3)}/>
+    <path d="M54 48 Q56 34 76 38 L80 54 Q66 56 54 48Z M146 48 Q144 34 124 38 L120 54 Q134 56 146 48Z" fill="${m}" ${O(1.3)}/>
+    <path d="M84 46 L84 24 Q100 14 116 24 L116 46 Q100 52 84 46Z" fill="${me}" ${O()}/><path d="M86 32 H114 L112 38 H88Z" fill="${P.bg1}" ${O(1)}/><path d="M89 35 H111" stroke="${P.eye}" stroke-width="2.6"/><path d="M100 18 L100 4 L106 14Z" fill="${P.acc}" ${O(1)}/>`;
+};
+
+// ---------------- MARE: nuove forme ----------------
+DRAW.ray = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return `<ellipse cx="100" cy="128" rx="40" ry="4" fill="#000" opacity=".25"/><path d="M100 40 Q130 46 190 ${70 + r() * 10} Q150 82 120 96 Q110 104 100 104 Q90 104 80 96 Q50 82 10 ${70 + r() * 10} Q70 46 100 40Z" fill="${m}" ${O()}/>
+    <path d="M100 104 Q104 120 120 136" stroke="${OL}" stroke-width="5" fill="none"/><path d="M100 104 Q104 120 120 136" stroke="${P.main}" stroke-width="2.6" fill="none"/>
+    <path d="M60 64 Q100 54 140 64" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>${Array.from({ length: 8 }, (_, i) => `<circle cx="${70 + i * 9}" cy="${78 + (i % 2) * 6}" r="2" fill="${P.light}" opacity=".8"/>`).join('')}
+    <path d="M86 42 Q84 30 92 28 M114 42 Q116 30 108 28" ${O(1.6)} fill="${m}"/>${eye(90, 52, .7, P.eye, { round: true })}${eye(110, 52, .7, P.eye, { round: true })}<path d="M94 62 Q100 66 106 62" ${O(1.1)} fill="none"/>`;
+};
+DRAW.whale = function (r, P, g, o) {
+  const m = `url(#${g}m)`;
+  return shadow(80) + `<path d="M16 58 Q30 74 44 82 Q24 92 10 108 Q36 104 52 92Z" fill="url(#${g}d)" ${O()}/><path d="M40 86 Q46 50 110 46 Q170 46 186 80 Q186 112 140 116 H80 Q42 114 40 86Z" fill="${m}" ${O()}/>
+    <path d="M80 112 Q140 120 184 88 Q170 110 140 114 Q110 118 80 112Z" fill="url(#${g}b)" ${O(1)}/>${Array.from({ length: 6 }, (_, i) => `<path d="M${104 + i * 12} ${104 - i * 2} v12" stroke="${P.main}" stroke-width="1.3"/>`).join('')}
+    <path d="M110 108 Q100 130 120 132 Q124 118 126 110Z" fill="url(#${g}d)" ${O(1.3)}/>${eye(160, 84, .75, P.eye, { round: true })}<path d="M150 98 Q166 100 180 92" ${O(1.4)} fill="none"/>
+    <path d="M118 46 Q114 20 102 14 M118 46 Q120 18 132 12 M118 46 Q118 22 118 8" stroke="#dff6ff" stroke-width="3" fill="none" opacity=".85"/>${o.storm ? `<path d="M60 4 L52 28 L60 28 L48 50" stroke="#fff36b" stroke-width="3" fill="none"/>` : ''}<path d="M70 62 Q100 50 140 54" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>`;
+};
+DRAW.jelly = function (r, P, g, o) {
+  const tent = Array.from({ length: 7 }, (_, i) => { const x = 74 + i * 9; return `<path d="M${x} 74 Q${x - 8 + r() * 16} 98 ${x - 4 + r() * 8} 112 T${x - 6 + r() * 12} 136" stroke="${i % 2 ? P.acc : P.light}" stroke-width="2.4" fill="none" opacity=".85"/>`; }).join('');
+  return `${tent}<path d="M60 74 Q58 26 100 22 Q142 26 140 74 Q128 80 120 74 Q110 82 100 74 Q90 82 80 74 Q70 80 60 74Z" fill="url(#${g}m)" opacity=".85" ${O()}/><path d="M66 70 Q64 34 100 30 Q136 34 134 70" fill="#fff" opacity=".2"/>
+    <path d="M76 44 Q84 32 100 30" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>${eye(88, 54, .8, P.eye, { round: true })}${eye(112, 54, .8, P.eye, { round: true })}<path d="M95 64 Q100 68 105 64" ${O(1)} fill="none"/>
+    <circle cx="100" cy="50" r="44" fill="${P.acc}" opacity=".12"/>${Array.from({ length: 5 }, () => sparkle(f1(50 + r() * 100), f1(20 + r() * 100), 2.4)).join('')}`;
+};
+DRAW.shark = function (r, P, g, o) {
+  const m = `url(#${g}m)`, ham = o.hammer;
+  return shadow(70) + `<path d="M30 76 L6 50 L14 78 L4 106Z" fill="url(#${g}d)" ${O()}/><path d="M24 78 Q60 56 120 54 Q164 56 182 76 Q170 96 120 100 Q60 100 24 78Z" fill="${m}" ${O()}/>
+    <path d="M40 84 Q100 98 176 80 Q156 94 120 96 Q70 96 40 84Z" fill="url(#${g}b)"/><path d="M98 56 L112 22 L128 58Z" fill="url(#${g}d)" ${O(1.5)}/><path d="M110 96 L100 120 L126 98Z" fill="url(#${g}d)" ${O(1.4)}/>
+    ${[0, 1, 2, 3].map(i => `<path d="M${136 + i * 5} 70 q-3 8 0 16" stroke="${P.dark}" stroke-width="1.5" fill="none"/>`).join('')}
+    ${ham ? `<path d="M168 58 Q176 54 186 40 Q198 40 196 50 L186 76 L194 102 Q196 110 186 108 Q176 96 168 92Z" fill="${m}" ${O()}/>${eye(190, 46, .55, P.eye, { angry: true })}${eye(190, 104, .55, P.eye, { angry: true })}`
+      : `${eye(164, 70, .8, P.eye, { angry: true })}`}<path d="M160 84 L182 82 L176 88 L184 88 L178 92 L162 90Z" fill="#fff" ${O(1.1)}/>
+    <path d="M60 64 Q100 54 140 58" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6"/>${o.scar ? `<path d="M120 62 l10 14" stroke="#fff" stroke-width="1.6"/>` : ''}`;
+};
+DRAW.school = function (r, P, g, o) {
+  const fish = (x, y, k, fl) => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(k * fl)} ${f1(k)})"><path d="M12 0 L22 -8 L20 0 L22 8Z" fill="url(#${g}d)" ${O(1.2)}/><path d="M-14 0 Q-6 -10 8 -8 Q16 -4 14 0 Q16 4 8 8 Q-6 10 -14 0Z" fill="url(#${g}m)" ${O(1.2)}/><circle cx="-7" cy="-2" r="2.2" fill="#fff" ${O(.6)}/><circle cx="-7" cy="-2" r="1" fill="${OL}"/></g>`;
+  return Array.from({ length: 13 }, (_, i) => { const a = i * 2.4, rr = 14 + i * 4.4; return fish(100 + Math.cos(a) * rr * 1.5, 72 + Math.sin(a) * rr * .8, .9 - i * .03, 1); }).join('') + `<circle cx="100" cy="72" r="10" fill="${P.acc}" opacity=".35"/>`;
+};
+
+// ---------------- scelta della forma e della posa per ogni carta ----------------
+const FEM_W = ['guerriera', 'paladina', 'regina', 'strega', 'sacerdotessa', 'imperatrice', 'arcangela', 'monaca', 'valchiria', 'signora', 'vampira', 'sirena', 'fata', 'fatina', 'ninfa', 'driade', 'ammiraglia', 'evocatrice', 'madre', 'vergine', 'dea '];
+const MASC_W = ['cavaliere', 'imperatore', 'paladino', 'conte', 'principe', 'capitano', 'ammiraglio', 'nostromo', 'generale', 'sciamano', 'berserker', 'arcangelo', 'sacerdote', 'profeta', 'dio ', 'corsaro', 'marinaio', 'samurai', 'ninja', 'assassino', 'mozzo', 'serafino', 're '];
+function artSpec2(def) {
+  const n = def.name.toLowerCase() + ' ', f = (def.family || '').toLowerCase(), has = (...w) => w.some(x => n.includes(x));
+  const rv = seeded(def.id + 'body');
+  let [kind, opt] = artSpec(def); opt = Object.assign({}, opt);
+  if (['sigil', 'place', 'item'].includes(kind) || f === 'zodiaco') return [kind, opt];
+  if ((f === 'guerriero' || f === 'pirata') && kind !== 'humanoid') {
+    kind = 'humanoid';
+    opt = f === 'pirata' ? { hat: 'pirate', weapon: 'sword', angry: true, hair: '#3a2a1a' } : { hat: has('regina') ? 'crown' : pick(rv, ['horned', 'helm']), weapon: has('sciamano') ? 'staff' : pick(rv, ['lance', 'sword']), armor: !has('sciamano'), robe: has('sciamano'), angry: true, pet: 'dragon' };
+    if (has('squalo')) opt.pet = 'shark';
+  }
+  // forme dedicate per nome
+  if (has('ragno')) return ['spider', { web: has('tessitore', 'tombe'), armor: has('corazzat') }];
+  if (has('mantide')) return ['mantis', { crown: has('imperatrice'), pose: rv() < .6 ? 'action' : 'stand' }];
+  if (has('bruco', 'larva')) return ['larva', {}];
+  if (has('formica')) return ['antSoldier', { leaf: has('tagliafoglie') }];
+  if (n.startsWith('razza')) return ['ray', {}];
+  if (has('balena')) return ['whale', { storm: has('tonante') }];
+  if (has('medusa')) return ['jelly', {}];
+  if (has('banco')) return ['school', {}];
+  if (has('squalo') && kind === 'sea') return ['shark', { hammer: has('martello'), scar: has('duellante') }];
+  if (has('testuggine', 'tartaruga')) return ['turtle', { moss: has('muschio') }];
+  if (has('fiore carnivoro')) return ['flytrap', {}];
+  if (has('treant', 'albero', 'madre bosco')) return ['treant', { flower: has('primo', 'madre'), beard: has('antico', 'primo') }];
+  if (has('gorilla')) return ['ape', { armor: has('giada') && false, moss: has('giada') }];
+  if (has('tricheco')) return ['beast', { species: 'seal', tusk: true }];
+  if (has('foca')) return ['beast', { species: 'seal' }];
+  if (has('cucciolo di drago', 'draghetto')) return ['babyDragon', {}];
+  if (has('gatto nero')) return ['ghostCat', {}];
+  if (has('fuoco fatuo', 'fiamma fatua')) return ['wisp', {}];
+  if (has('grifone') && f !== 'guerriero') return ['beast', { species: 'griffin', flame: has('lanciafiamme', 'vapore'), wingCol: has('sole', 'alba', 'reale') ? null : null }];
+  if (has('leone alato', 'leone fulmineo')) return ['beast', { species: 'lion', wings: true }];
+  if (has('pegaso')) return ['beast', { species: 'horse', wings: true, pose: has('guerriero') ? 'rear' : null, armor: has('guerriero') }];
+  if (has('unicorno')) return ['beast', { species: 'horse', unicorn: true }];
+  if (has('lepre', 'coniglio')) return ['beast', { species: 'hare', pose: has('vento') ? 'run' : null }];
+  if (has('carro', 'fortezza mobile')) return ['tank', { snow: has('polare', 'glacis'), aimUp: has('assalto') }];
+  if (has('drone', 'fortezza volante', 'officina celeste')) return ['drone', { big: has('fortezza', 'officina') }];
+  if (has('sottomarino', 'corazzata degli abissi')) return ['sub', { jaws: has('corazzata') }];
+  if (has('golem di neve')) return ['snowGolem', {}];
+  if (has('cristallo') && (f === 'golem')) return ['crystalGolem', {}];
+  if (has('titano', 'gigante meccanico')) return ['colossus', {}];
+  if (has('lich', 'mietitore')) return ['wraith', { weapon: has('mietitore') ? 'scythe' : null, lantern: has('lich') }];
+  if (has('lanterna infestata')) return ['wraith', { lantern: true }];
+  if (has('spettro') && kind === 'ghost' && rv() < .5) return ['wraith', {}];
+  if (kind === 'ghost' && (has('fantasma mutaforma', 'principe demone', 'demone duellante', 'diavoletto') || rv() < .25)) return ['maskSpirit', { horns: f === 'demone' }];
+  // umanoidi: genere, accessori, armi coerenti col nome
+  if (kind === 'humanoid') {
+    if (has(...FEM_W)) opt.fem = true; else if (has(...MASC_W)) opt.masc = true;
+    if (has('arciere')) opt.weapon = 'bow';
+    if (has('lanciere', 'lancia')) opt.weapon = 'spear';
+    if (has('berserker')) { opt.weapon = 'axe'; opt.hstyle = 'wild'; opt.pose = rv() < .5 ? 'action' : 'leap'; }
+    if (has('duellant')) opt.weapon = pick(rv, ['sword', 'dagger', 'katana']);
+    if (has('incendiar', 'fiammante', 'braci') && opt.weapon !== 'sword') opt.weapon = 'flame';
+    if (has('sciamano', 'evocatrice', 'profeta', 'sacerdot', 'monaca')) opt.weapon = pick(rv, ['staff', 'book', 'orb']);
+    if (has('ninja')) { opt.mask = true; opt.hat = 'band'; opt.weapon = 'dagger'; }
+    if (has('samurai') && !opt.robot) { opt.hat = 'kabuto'; opt.weapon = 'katana'; }
+    if (has('nostromo', 'barbagrigia', 'sommo', 'lich')) opt.beard = true;
+    if (has('capitano', 'ammiragli') && f === 'pirata') { opt.patch = rv() < .5; opt.weapon = rv() < .5 ? 'sword' : 'dagger'; opt.cape = true; }
+    if (has('tritone', 'sirena')) opt.tail = has('ghiacci') ? '#9adfff' : '#3ad1b0';
+    if (f === 'fata' && !opt.tail) { opt.fairy = true; opt.wings = false; opt.pose = opt.pose || pick(rv, ['float', 'cast', 'float']); opt.ears = 'elf'; }
+    if (has('driade', 'ninfa')) { opt.ears = 'elf'; opt.fairy = false; }
+    if (has('folletto')) { opt.ears = 'elf'; opt.fem = false; opt.hstyle = 'spiky'; }
+    if (f === 'demone' || has('caduto', 'demone')) { opt.horns = true; if (opt.wings) opt.wingCol = '#2a1a3a'; }
+    if (has('caduto')) opt.wingCol = '#3a2a4a';
+    if (has('vampir')) opt.cape = true;
+    if (has('sacerdotessa', 'monaca') && !opt.hat) opt.hat = 'veil';
+    if (has('principessa', 'regina') && !opt.hat) opt.hat = 'tiara';
+    if (f === 'gigante') { opt.beard = has('re ', 'signore', 'ariete') ? P_BEARD(def) : opt.beard; opt.weapon = has('signore', 're ') ? 'trident' : has('ariete') ? 'hammer' : pick(rv, ['hammer', 'fist', 'trident']); if (has('ariete')) opt.hat = 'horned'; }
+    if (has('valchiria') && !opt.hat) opt.hat = 'horned';
+    if (has('guardian', 'scudo', 'custode', 'paladin') && !['staff', 'bow'].includes(opt.weapon)) opt.shield = rv() < .7;
+    if (has('generale', 'comandante')) opt.pose = opt.pose || 'point';
+    if (has('assassino')) { opt.hat = opt.hat || 'hood'; opt.weapon = 'dagger'; opt.mask = true; }
+    if (has('zombie')) opt.pose = opt.pose || 'stand';
+    return [kind, opt];
+  }
+  // draghi: forme diverse
+  if (kind === 'dragon') {
+    if (has('marino', 'vapore', 'giada', 'celeste', 'paludi', 'radici', 'serpente')) return ['dragonSerpent', { pose: opt.pose }];
+    if (has('viverna', 'picchiatore', 'stormo', 'assaltatore')) return ['wyvern', { pose: opt.pose }];
+    if (has('gemello', 'gemino', 'madre')) return ['hydra', {}];
+    if (f === 'rettile') return ['dragon', Object.assign(opt, { wingless: true })];
+    const form = pick(rv, ['classic', 'classic', 'classic', 'serpent', 'wyvern']);
+    if (form === 'serpent' && !opt.armored) return ['dragonSerpent', { pose: opt.pose }];
+    if (form === 'wyvern') return ['wyvern', { pose: opt.pose }];
+    return [kind, opt];
+  }
+  if (kind === 'bird') {
+    if (opt.bat) return [kind, opt];
+    if (has('gufo')) return ['owl', { glasses: has('saggezza') }];
+    const form = has('aquila', 'falco') ? pick(rv, ['soar', 'perch', 'classic']) : has('corvo') ? pick(rv, ['perch', 'soar']) : opt.cute ? pick(rv, ['classic', 'perch']) : pick(rv, ['classic', 'soar', 'perch', 'classic']);
+    if (form === 'soar') return ['birdSoar', opt];
+    if (form === 'perch') return ['birdPerch', opt];
+    return [kind, opt];
+  }
+  if (kind === 'beast') {
+    if (has('volpe')) opt.species = 'fox';
+    if (has('lince')) opt.species = 'lynx';
+    if (has('pantera')) opt.species = 'cat';
+    if (has('iena')) opt.species = 'hyena';
+    if (has('alce', 'cervo')) { opt.species = 'deer'; if (has('dorato')) opt.antlerCol = '#ffd34d'; }
+    if (has('toro', 'ariete') && !opt.species) opt.species = has('toro') ? 'bull' : 'ram';
+    if (has('rinoceronte ariete')) opt.species = 'rhino';
+    if (has('lava', 'fiamm', 'magma', 'vulcan', 'cenere')) opt.flame = true;
+    if (has('corazzat', 'totem', 'custode')) opt.armor = true;
+    if (has('gemell')) opt.tails = 2;
+    if (has('lupacchiotto')) opt.pose = 'sit';
+    if (has('alla carica', 'carica')) opt.pose = 'run';
+    if (has('re ', 'capobranco', 'alfa')) opt.pose = opt.pose || 'roar';
+    if (!opt.species) opt.species = pick(rv, ['wolf', 'cat', 'fox', 'tiger', 'bear']);
+    return [kind, opt];
+  }
+  if (kind === 'ghost' && f === 'demone' && has('rovi', 'catene')) return [kind, opt];
+  if (kind === 'insect') {
+    if (!opt.wings && !opt.shell && rv() < .4) return ['mantis', {}];
+    return [kind, opt];
+  }
+  if (kind === 'machine') {
+    if (opt.round && rv() < .5) return ['drone', {}];
+    return [kind, opt];
+  }
+  if (kind === 'golem') {
+    if (has('ghiaccio', 'neve')) return [rv() < .5 ? 'crystalGolem' : 'snowGolem', {}];
+    return [pick(rv, ['golem', 'crystalGolem', 'colossus']), {}];
+  }
+  if (kind === 'sea' && opt.kind === 'fish' && !has('lanterna', 'pesciolino', 'volante')) return [pick(rv, ['sea', 'shark']), opt];
+  return [kind, opt];
+}
+function P_BEARD(def) { return { blue: '#bfefff', white: '#f4f9ff', green: '#8ad16a', red: '#ff8a3a', yellow: '#fff0b0', purple: '#c8b0ff' }[def.color] || true; }
+
 const ART_CACHE = {}; let ART_N = 0;
 function cardArtBase(def) {
   if (ART_CACHE[def.id]) return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
   const P = PAL[def.color], r = seeded(def.id), g = '__G__';
-  let [kind, opt] = artSpec(def);
+  let [kind, opt] = artSpec2(def);
   const X = def.rarity === 'X' || def.rarity === 'K' ? (XSPEC[def.id] || {}) : def.rarity === 'Z' ? { aura: 'stars' } : null;
   if (X) opt = Object.assign({}, opt, X.pose ? { pose: X.pose } : {});
   const twin = /gemell|gemin|gemello|gemelle/i.test(def.name) && !['sigil', 'place', 'item'].includes(kind);

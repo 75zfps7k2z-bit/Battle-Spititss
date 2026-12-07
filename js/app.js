@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.2';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.3';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -2548,6 +2548,7 @@ function initOpts() {
   $('volFx').onchange = () => sfx('enter');
   $('volMus').oninput = () => { save.volMus = +$('volMus').value; persist(); auInit(); auVol(); };
   $('bigText').onchange = () => { save.bigText = $('bigText').checked; persist(); applyLook(); };
+  if ($('artStyleSel')) { $('artStyleSel').value = save.artStyle || 'A'; $('artStyleSel').onchange = () => { save.artStyle = $('artStyleSel').value; persist(); setArtStyle(save.artStyle); toast(save.artStyle === 'B' ? 'Illustrazioni: stile ricco.' : 'Illustrazioni: stile pulito.'); if (current === 'coll') renderColl(); }; }
   if ($('styOnHome')) { $('styOnHome').checked = !!(save.style && save.style.on); $('styOnHome').onchange = () => { sty().on = $('styOnHome').checked; persist(); toast($('styOnHome').checked ? 'Studio del tuo stile attivo: lo trovi nel Profilo.' : 'Studio del tuo stile spento.'); }; }
 }
 HOOK.home.push(() => {
@@ -2811,6 +2812,7 @@ function styShadow() {
   startGame({ mine: mineD.ids, foe: [...fav.ids], foeName: 'La tua ombra', level: 'normal', mode: 'free', shadow: true, deckName: mineD.name, aiMods: { set: styImitate(styFeat(s.tot)), name: 'Il tuo stile' } }).then(() => show('prof'));
 }
 
+if (save.artStyle) setArtStyle(save.artStyle);
 // avvio
 show('home');
 // esposto per i test automatici

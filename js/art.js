@@ -1403,10 +1403,180 @@ function artSpec2(def) {
 function P_BEARD(def) { return { blue: '#bfefff', white: '#f4f9ff', green: '#8ad16a', red: '#ff8a3a', yellow: '#fff0b0', purple: '#c8b0ff' }[def.color] || true; }
 
 const ART_CACHE = {}; let ART_N = 0;
+
+// =====================================================================
+// v24.3 · carte più uniche: tavolozza per carta, elementi dal nome, occhi e segni sul viso, proporzioni,
+// scene lontane e meteo, magie/Nexus/Brave in più composizioni; due stili (A pulito, B ricco)
+// =====================================================================
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgb2hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mixC = (a, b, t) => /^#[0-9a-f]{6}$/i.test(a) && /^#[0-9a-f]{6}$/i.test(b) ? rgb2hex(hex2rgb(a).map((v, i) => v + (hex2rgb(b)[i] - v) * t)) : a;
+function hueC(h, deg, sat = 1, lig = 0) {
+  if (!/^#[0-9a-f]{6}$/i.test(h)) return h;
+  let [r, g, b] = hex2rgb(h).map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let H = 0, S = 0, L = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; S = L > .5 ? d / (2 - mx - mn) : d / (mx + mn); H = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; H /= 6; }
+  H = (H + deg / 360 + 1) % 1; S = Math.max(0, Math.min(1, S * sat)); L = Math.max(0, Math.min(1, L + lig));
+  const q = L < .5 ? L * (1 + S) : L + S - L * S, p = 2 * L - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return rgb2hex(S ? [f(H + 1 / 3), f(H), f(H - 1 / 3)].map(v => v * 255) : [L * 255, L * 255, L * 255]);
+}
+// elementi riconosciuti dal nome
+const ELEM_W = {
+  fire: ['fiamm', 'brace', 'fuoco', 'ardent', 'ignis', 'pyr', 'cener', 'lava', 'magma', 'vulcan', 'fornace', 'rovent', 'incend', 'tizzon', 'scintill', 'infern'],
+  ice: ['ghiacc', 'glacial', 'neve', 'polar', 'gelo', 'brina', 'frost', 'inverno', 'glacis'],
+  shadow: ['ombra', 'ombre', 'notte', 'oscur', 'crepusc', 'tenebr', 'nyx', 'nocturn', 'eclis', 'nebbia', 'buio'],
+  gold: ['oro ', 'd\'oro', 'dorat', 'aure', 'solar', 'sole', 'alba', 'luce', 'lucent', 'radios'],
+  metal: ['acciaio', 'ferro', 'argent', 'metall', 'mecc', 'ingranagg', 'bronz', 'corazz', 'cromat'],
+  jade: ['giada', 'smerald', 'muschi', 'foglie', 'fronde', 'radic', 'liana', 'germogl', 'bosco', 'silv', 'foresta', 'pini'],
+  crystal: ['cristall', 'quarz', 'gemma', 'diamant', 'prism', 'specchi', 'riflett'],
+  storm: ['tempest', 'tuono', 'tonante', 'fulmin', 'elettric', 'saett', 'lampo'],
+  blood: ['sangue', 'cremisi', 'rubin', 'vampir', 'scarlatt'],
+  deep: ['abiss', 'maree', 'marea', 'onda ', 'onde ', 'corall', 'sommers', 'correnti', 'profond', 'secche', 'scoglio'],
+  cosmic: ['stell', 'astra', 'celest', 'cometa', 'meteor', 'cosm', 'galass', 'luna', 'lunare', 'zodiac'],
+  ancient: ['antic', 'primo ', 'primordial', 'ancestr', 'vecch', 'rune', 'sepolcr', 'tomb', 'eterno', 'millenar'],
+  royal: ['regina', 'imperat', 'sovran', 'signor', 'principe', 'principessa', 're ', 'reale ', 'trono'],
+  poison: ['veleno', 'velenos', 'tossic', 'palude', 'paludi', 'spore', 'marcio', 'putrid'],
+  wind: ['vento', 'tornado', 'vortic', 'gorgo', 'turbin', 'brezza', 'raffica', 'ali ', 'alato'],
+};
+function elemsOf(def) {
+  const n = def.name.toLowerCase() + ' ';
+  const hit = w => w.endsWith(' ') ? new RegExp('(^|[^a-zà-ù])' + w.trim() + '([^a-zà-ù]|$)').test(n) : n.includes(w);
+  return Object.keys(ELEM_W).filter(k => ELEM_W[k].some(hit)).slice(0, 2);
+}
+const ELEM_TINT = {
+  fire: { main: ['#ff5a2a', .35], acc: '#ffb020', eye: '#ffe94a', fx: '#ff8a2a' }, ice: { main: ['#bfefff', .45], light: '#f4fdff', acc: '#7ae8ff', eye: '#3fd8ff', fx: '#dff6ff' },
+  shadow: { main: ['#2a1a40', .35], dark: ['#0a0614', .4], eye: '#ff3a6a', acc: '#b47bff' }, gold: { main: ['#ffd34d', .3], acc: '#ffd34d', light: '#fff2b0', eye: '#ff9a2a' },
+  metal: { main: ['#b8c4d6', .45], dark: ['#4a5466', .35], acc: '#7ae8ff', eye: '#5af0ff' }, jade: { main: ['#3ad1a0', .35], acc: '#c6f58a', eye: '#ffe14a' },
+  crystal: { main: ['#e8f4ff', .35], light: '#ffffff', acc: '#ff9ad0', eye: '#ffffff', fx: '#e8f4ff' }, storm: { main: ['#5a6aff', .2], acc: '#fff36b', eye: '#fff36b', fx: '#bfe6ff' },
+  blood: { main: ['#c0102a', .4], acc: '#ff4a6a', eye: '#ff2a4a' }, deep: { main: ['#1a4aa0', .3], bg1: ['#020818', .5], acc: '#5af0ff', eye: '#7affd0' },
+  cosmic: { main: ['#5a3ad0', .25], bg1: ['#06041a', .6], acc: '#c8b0ff', eye: '#fffbe0' }, ancient: { main: ['#a89878', .3], acc: '#d8c08a', eye: '#ffd27a' },
+  royal: { acc: '#ffd34d', light: '#fff6c8' }, poison: { main: ['#6ad13a', .3], acc: '#b6ff3a', eye: '#b6ff3a', fx: '#c6ff7a' }, wind: { main: ['#cfefff', .2], acc: '#ffffff', fx: '#e6fbff' },
+};
+const EYE_HUES = ['#ffe94a', '#3fd8ff', '#ff4a7a', '#7affd0', '#ff9a2a', '#c47bff', '#5af0a0', '#ffffff', '#ff5a3a', '#6ab4ff'];
+// tavolozza della carta: colore base + variazione propria + elemento dal nome
+function cardPal(def) {
+  const base = PAL[def.color], r = seeded(def.id + 'pal'), P = Object.assign({}, base);
+  const hue = (r() - .5) * 28, sat = .9 + r() * .3, lig = (r() - .5) * .08;
+  for (const k of ['main', 'dark', 'light', 'bg2']) P[k] = hueC(P[k], hue, sat, k === 'light' ? lig / 2 : lig);
+  P.eye = r() < .45 ? pick(r, EYE_HUES) : P.eye;
+  if (r() < .35) P.acc = hueC(P.acc, (r() - .5) * 90);
+  for (const e of elemsOf(def)) { const T = ELEM_TINT[e]; for (const k in T) P[k] = Array.isArray(T[k]) ? mixC(P[k], T[k][0], T[k][1]) : T[k]; }
+  return P;
+}
+// occhi: stile per carta (impostato da cardArtBase, null nei ritratti)
+let EYE_ST = null;
+const EYE_TYPES = { dragon: ['slit', 'sharp', 'glow', 'slit', 'ring'], beast: ['sharp', 'anime', 'slit', 'ring', 'heavy'], humanoid: ['anime', 'ring', 'heavy', 'cute', 'star', 'sharp', 'anime'],
+  ghost: ['glow', 'glow', 'ring', 'cute'], machine: ['glow', 'glow', 'ring'], golem: ['glow', 'glow', 'sharp'], insect: ['glow', 'ring', 'cute'], bird: ['anime', 'sharp', 'ring', 'cute'], sea: ['cute', 'anime', 'ring', 'glow'], plant: ['cute', 'anime', 'heavy', 'glow'] };
+const FACE_MARKS = ['', '', 'paint', 'brow', 'scar', 'lash', 'tear', 'trail', 'paint2', 'gem'];
+const eyeBase = eye;
+eye = function (x, y, s, col, o = {}) {
+  const E = EYE_ST; if (!E) return eyeBase(x, y, s, col, o);
+  const n = E.n++, c = n % 2 && E.col2 ? E.col2 : col, w = 5.5 * s, h = (o.round ? 5.5 : 3.6) * s, ang = o.angry ? -14 : 0, t = o.slit && E.type !== 'glow' ? 'slit' : E.type;
+  let out;
+  if (t === 'glow') out = `<ellipse cx="${x}" cy="${y}" rx="${w * 1.5}" ry="${h * 1.3}" fill="${c}" opacity=".3"/><path d="M${x - w} ${y} Q${x} ${y - h * 1.4} ${x + w} ${y - h * .3} Q${x} ${y + h} ${x - w} ${y}Z" fill="${c}" ${O(1.1)}/><path d="M${x - w * .5} ${y - h * .25} Q${x} ${y - h * .8} ${x + w * .5} ${y - h * .4}" stroke="#fff" stroke-width="${(.7 * s).toFixed(2)}" fill="none" opacity=".9"/>`;
+  else if (t === 'slit') out = `<path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" fill="${c}" ${O(1.2)}/><ellipse cx="${x + w * .1}" cy="${y - h * .2}" rx="${w * .13}" ry="${h * 1.05}" fill="${OL}"/><circle cx="${x + w * .45}" cy="${y - h * .6}" r="${w * .17}" fill="#fff"/>`;
+  else if (t === 'sharp') out = `<path d="M${x - w * 1.1} ${y + h * .2} Q${x} ${y - h} ${x + w * 1.1} ${y - h * .5} Q${x} ${y + h * .6} ${x - w * 1.1} ${y + h * .2}Z" fill="#fff" ${O(1.2)}/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .62}" fill="${c}"/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .28}" fill="${OL}"/><circle cx="${x + w * .35}" cy="${y - h * .4}" r="${w * .13}" fill="#fff"/>`;
+  else if (t === 'ring') out = eyeBase(x, y, s, c, o) + `<ellipse cx="${x + w * .15}" cy="${y - h * .2}" rx="${w * .42}" ry="${h * .75}" fill="none" stroke="#fff" stroke-width="${(.45 * s).toFixed(2)}" opacity=".7" transform="rotate(${ang} ${x} ${y})"/>`;
+  else if (t === 'cute') out = eyeBase(x, y, s * 1.12, c, Object.assign({}, o, { round: true, angry: false })) + `<circle cx="${x - w * .25}" cy="${y - h * .05}" r="${w * .18}" fill="#fff"/>`;
+  else if (t === 'star') out = eyeBase(x, y, s, c, o) + `<g transform="translate(${x + w * .15} ${y - h * .15}) rotate(${ang})">${sparkle(0, 0, h * .55, '#fff')}</g>`;
+  else if (t === 'heavy') out = eyeBase(x, y, s, c, o) + `<path d="M${x - w * 1.05} ${y - h * .15} Q${x} ${y - h * 1.35} ${x + w * 1.05} ${y - h * .45} L${x + w} ${y - h * 1.1} Q${x} ${y - h * 2} ${x - w} ${y - h * .9}Z" fill="${E.lid || OL}" opacity=".9" transform="rotate(${ang} ${x} ${y})"/>`;
+  else out = eyeBase(x, y, s, c, o);
+  // segni sul viso
+  const m = E.mark, side = n % 2 ? 1 : -1;
+  if (m === 'paint') out += `<path d="M${x - w * .6} ${y + h * 1.6} l${w * .4} ${h * 1.6} M${x} ${y + h * 1.6} l${w * .4} ${h * 1.6}" stroke="${E.mc}" stroke-width="${(1.1 * s).toFixed(2)}" stroke-linecap="round"/>`;
+  if (m === 'paint2') out += `<path d="M${x - w * 1.1} ${y + h * 1.5} Q${x} ${y + h * 2.3} ${x + w * 1.1} ${y + h * 1.5}" stroke="${E.mc}" stroke-width="${(1.3 * s).toFixed(2)}" fill="none" stroke-linecap="round"/>`;
+  if (m === 'brow') out += `<path d="M${x - w * 1.1} ${y - h * 1.9 + (o.angry ? side * -h * .5 : 0)} L${x + w * 1.1} ${y - h * 2.2 - (o.angry ? side * -h * .5 : 0)}" stroke="${OL}" stroke-width="${(1.6 * s).toFixed(2)}" stroke-linecap="round"/>`;
+  if (m === 'scar' && n === 0) out += `<path d="M${x - w * .3} ${y - h * 2.4} L${x + w * .5} ${y + h * 2.2}" stroke="#c84a5a" stroke-width="${(1 * s).toFixed(2)}" stroke-linecap="round"/><path d="M${x - w * .2} ${y - h * 1.2} l${w * .4} -${h * .2} M${x + w * .1} ${y + h * .9} l${w * .4} -${h * .2}" stroke="#c84a5a" stroke-width="${(.6 * s).toFixed(2)}"/>`;
+  if (m === 'lash') out += `<path d="M${x + side * w} ${y - h * .4} l${side * w * .45} -${h * .6} M${x + side * w * .6} ${y - h * 1} l${side * w * .3} -${h * .7}" stroke="${OL}" stroke-width="${(.8 * s).toFixed(2)}" stroke-linecap="round"/>`;
+  if (m === 'tear') out += `<circle cx="${x + side * w * .7}" cy="${y + h * 1.9}" r="${(.9 * s).toFixed(2)}" fill="${E.mc}"/>`;
+  if (m === 'trail') out += `<path d="M${x + w} ${y - h * .3} q${w * 1.4} -${h * .4} ${w * 2.6} ${h * .6}" stroke="${c}" stroke-width="${(1.1 * s).toFixed(2)}" fill="none" opacity=".75" stroke-linecap="round"/>`;
+  if (m === 'gem' && n === 0) out += `<path d="M${x + w * 1.6} ${y - h * 3} l${1.6 * s} ${2 * s} -${1.6 * s} ${2 * s} -${1.6 * s} -${2 * s}Z" fill="${E.mc}" ${O(.6)}/>`;
+  return out;
+};
+// effetti dell'elemento attorno alla creatura (dietro e davanti)
+function elemFX(el, P, r, g) {
+  const R = (a, b) => a + r() * (b - a), out = { back: '', front: '' };
+  switch (el) {
+    case 'fire': out.back = Array.from({ length: 6 }, () => { const x = R(30, 170), h = R(30, 70); return `<path d="M${f1(x - 10)} 128 Q${f1(x - 16)} ${f1(128 - h * .6)} ${f1(x)} ${f1(128 - h)} Q${f1(x + 4)} ${f1(128 - h * .5)} ${f1(x + 12)} ${f1(128 - h * .7)} Q${f1(x + 16)} ${f1(128 - h * .3)} ${f1(x + 10)} 128Z" fill="url(#${g}fx)" opacity=".55"/>`; }).join('');
+      out.front = Array.from({ length: 10 }, () => `<circle cx="${f1(R(10, 190))}" cy="${f1(R(10, 120))}" r="${f1(R(.6, 1.8))}" fill="${pick(r, ['#ffd23f', '#ff8a2a', '#fff'])}" opacity=".85"/>`).join(''); break;
+    case 'ice': out.back = Array.from({ length: 5 }, () => { const x = R(20, 180), h = R(18, 44), w = R(6, 12); return `<path d="M${f1(x - w)} 130 L${f1(x)} ${f1(130 - h)} L${f1(x + w)} 130Z" fill="#dff6ff" opacity=".7" ${O(1)}/><path d="M${f1(x)} ${f1(130 - h + 4)} L${f1(x - w * .3)} 126" stroke="#fff" stroke-width="1"/>`; }).join('');
+      out.front = Array.from({ length: 4 }, () => { const x = R(14, 186), y = R(10, 70), k = R(3, 6); return `<path d="M${f1(x - k)} ${f1(y)}h${f1(k * 2)}M${f1(x)} ${f1(y - k)}v${f1(k * 2)}M${f1(x - k * .7)} ${f1(y - k * .7)}l${f1(k * 1.4)} ${f1(k * 1.4)}M${f1(x + k * .7)} ${f1(y - k * .7)}l-${f1(k * 1.4)} ${f1(k * 1.4)}" stroke="#fff" stroke-width="1.1" opacity=".9"/>`; }).join(''); break;
+    case 'shadow': out.back = Array.from({ length: 5 }, () => { const x = R(20, 180), y = R(60, 120); return `<path d="M${f1(x)} ${f1(y)} q${f1(R(-20, 20))} -${f1(R(20, 40))} ${f1(R(-10, 10))} -${f1(R(40, 70))}" stroke="#0a0614" stroke-width="${f1(R(8, 16))}" fill="none" opacity=".45" stroke-linecap="round"/>`; }).join('') + `<ellipse cx="100" cy="122" rx="70" ry="12" fill="${P.acc}" opacity=".18"/>`; break;
+    case 'gold': out.back = `<g opacity=".5">${Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return `<path d="M100 70 L${f1(100 + Math.cos(a) * 120)} ${f1(70 + Math.sin(a) * 120)} L${f1(100 + Math.cos(a + .1) * 120)} ${f1(70 + Math.sin(a + .1) * 120)}Z" fill="#fff2b0"/>`; }).join('')}</g>`;
+      out.front = Array.from({ length: 3 }, () => { const x = r() < .5 ? R(8, 36) : R(164, 192), y = R(12, 120); return `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="6" ry="2.4" fill="none" stroke="url(#${g}go)" stroke-width="1.6"/>`; }).join(''); break;
+    case 'metal': out.front = Array.from({ length: 3 }, () => { const x = R(16, 184), y = R(14, 60), k = R(4, 8); return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(R(0, 60))})">${Array.from({ length: 8 }, (_, i) => `<rect x="${f1(-k * .2)}" y="${f1(-k * 1.25)}" width="${f1(k * .4)}" height="${f1(k * .5)}" fill="url(#${g}me)" transform="rotate(${i * 45})" ${O(.5)}/>`).join('')}<circle r="${f1(k)}" fill="url(#${g}me)" ${O(.8)}/><circle r="${f1(k * .4)}" fill="${P.bg1}"/></g>`; }).join(''); break;
+    case 'jade': out.back = Array.from({ length: 4 }, (_, i) => { const x = i < 2 ? R(0, 40) : R(160, 200); return `<path d="M${f1(x)} 140 Q${f1(x + R(-20, 20))} 90 ${f1(x + R(-10, 10))} ${f1(R(30, 60))}" stroke="#2a7a3a" stroke-width="3.4" fill="none" ${O(0)}/>` + Array.from({ length: 3 }, (_, k) => `<path d="M${f1(x + R(-8, 8))} ${f1(110 - k * 22)} q6 -7 12 0 q-6 7 -12 0Z" fill="${P.acc}" ${O(.6)}/>`).join(''); }).join(''); break;
+    case 'crystal': out.back = Array.from({ length: 4 }, () => { const x = R(14, 186), h = R(20, 46), w = R(5, 9), a = R(-20, 20); return `<g transform="rotate(${f1(a)} ${f1(x)} 130)"><path d="M${f1(x - w)} 130 L${f1(x - w)} ${f1(130 - h * .7)} L${f1(x)} ${f1(130 - h)} L${f1(x + w)} ${f1(130 - h * .7)} L${f1(x + w)} 130Z" fill="${P.acc}" opacity=".75" ${O(1)}/><path d="M${f1(x)} ${f1(130 - h)} V128" stroke="#fff" stroke-width="1" opacity=".8"/></g>`; }).join('');
+      out.front = Array.from({ length: 5 }, () => sparkle(f1(R(10, 190)), f1(R(10, 110)), R(2, 4))).join(''); break;
+    case 'storm': out.front = Array.from({ length: 2 }, () => { let x = R(20, 180), y = 0, d = `M${f1(x)} 0`; for (let i = 0; i < 5; i++) { x += R(-12, 12); y += R(10, 18); d += ` L${f1(x)} ${f1(y)}`; } return `<path d="${d}" stroke="#fff36b" stroke-width="2.6" fill="none" opacity=".9"/><path d="${d}" stroke="#fff" stroke-width="1" fill="none"/>`; }).join('');
+      out.back = `<path d="M0 0 H200 V40 H0Z" fill="#1a1a3a" opacity=".35"/>`; break;
+    case 'blood': out.back = `<circle cx="${pick(r, [36, 164])}" cy="28" r="16" fill="#c0102a" opacity=".8"/><circle cx="${pick(r, [36, 164])}" cy="28" r="22" fill="#ff2a4a" opacity=".2"/>`; break;
+    case 'deep': out.back = `<g opacity=".35">${Array.from({ length: 5 }, (_, i) => `<path d="M${f1(R(-20, 60))} ${f1(i * 30)} q50 10 100 0 t100 0" stroke="#bfefff" stroke-width="1.4" fill="none"/>`).join('')}</g>`;
+      out.front = Array.from({ length: 8 }, () => `<circle cx="${f1(R(10, 190))}" cy="${f1(R(10, 120))}" r="${f1(R(1.2, 3.4))}" fill="none" stroke="#dff6ff" stroke-width="1" opacity=".8"/>`).join(''); break;
+    case 'cosmic': { const pts = Array.from({ length: 5 }, () => [R(14, 186), R(8, 56)]); out.back = `<path d="M${pts.map(pt).join(' L')}" stroke="#c8b0ff" stroke-width=".8" fill="none" opacity=".7"/>` + pts.map(p => sparkle(f1(p[0]), f1(p[1]), 2.6, '#fffbe0')).join('') + `<circle cx="${f1(R(30, 170))}" cy="${f1(R(10, 30))}" r="${f1(R(6, 12))}" fill="${P.acc}" opacity=".5"/>`; break; }
+    case 'ancient': out.back = `<g opacity=".7"><ellipse cx="100" cy="124" rx="64" ry="11" fill="none" stroke="${P.acc}" stroke-width="2"/><ellipse cx="100" cy="124" rx="52" ry="8" fill="none" stroke="${P.acc}" stroke-width="1" stroke-dasharray="2 5"/>${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `<path d="M${f1(100 + Math.cos(a) * 58)} ${f1(124 + Math.sin(a) * 9.5)} l2 -3 2 3" stroke="${P.acc}" stroke-width="1" fill="none"/>`; }).join('')}</g>`
+      + `<path d="M${f1(R(10, 40))} 128 v-30 h8 v30 M${f1(R(160, 182))} 128 v-22 h8 v22" fill="#8a8070" ${O(1)} opacity=".8"/>`; break;
+    case 'royal': out.front = `<g transform="translate(${pick(r, [22, 178])} 20)"><path d="M-10 6 l2 -10 4 6 4 -9 4 9 4 -6 2 10Z" fill="url(#${g}go)" ${O(1)}/></g>`; out.back = `<path d="M${pick(r, [12, 170])} 10 v60 l9 -8 9 8 v-60Z" fill="${P.dark}" opacity=".7" ${O(1)}/>`; break;
+    case 'poison': out.back = `<path d="M0 120 Q50 108 100 120 T200 118 V140 H0Z" fill="#6ad13a" opacity=".35"/>`; out.front = Array.from({ length: 6 }, () => `<circle cx="${f1(R(10, 190))}" cy="${f1(R(70, 130))}" r="${f1(R(1.5, 4))}" fill="#b6ff3a" opacity=".55" ${O(.5)}/>`).join(''); break;
+    case 'wind': out.front = Array.from({ length: 3 }, () => { const y = R(20, 110), x = R(-20, 80); return `<path d="M${f1(x)} ${f1(y)} q30 -14 60 0 t50 -6 q10 -2 8 -10" stroke="#fff" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>`; }).join(''); break;
+  }
+  return out;
+}
+// scene lontane: paesaggio sullo sfondo e meteo
+function farScene(def, P, r) {
+  const R = (a, b) => a + r() * (b - a), n = def.name.toLowerCase();
+  const kinds = ['', 'mountains', 'ruins', 'castle', 'islands', 'spires', 'planet', 'tree', 'falls', 'city'];
+  const k = n.includes('tempio') || n.includes('sacerd') ? 'ruins' : n.includes('re ') || n.includes('regin') ? 'castle' : pick(r, kinds);
+  const c = P.bg1, o = .55;
+  let s = '';
+  if (k === 'mountains') s = `<path d="M0 100 L${f1(R(20, 40))} ${f1(R(50, 70))} L${f1(R(60, 80))} 92 L${f1(R(100, 120))} ${f1(R(40, 60))} L${f1(R(140, 160))} 90 L${f1(R(170, 190))} ${f1(R(55, 75))} L200 96 V140 H0Z" fill="${c}" opacity=".45"/>`;
+  if (k === 'ruins') s = Array.from({ length: 4 }, (_, i) => { const x = 14 + i * 50 + R(-6, 6), h = R(26, 50); return `<path d="M${f1(x)} 104 v-${f1(h)} h9 v${f1(h * .6)} l3 -4 v${f1(h * .4 + 4)}Z" fill="${c}" opacity="${o}"/>`; }).join('');
+  if (k === 'castle') { const x = R(20, 150); s = `<path d="M${f1(x)} 100 v-34 h6 v-6 h4 v6 h6 v-14 l6 -8 6 8 v14 h6 v-6 h4 v6 h6 v34Z" fill="${c}" opacity="${o}"/>`; }
+  if (k === 'islands') s = Array.from({ length: 3 }, () => { const x = R(10, 190), y = R(18, 50), w = R(10, 22); return `<path d="M${f1(x - w)} ${f1(y)} h${f1(w * 2)} l-${f1(w * .6)} ${f1(w * .7)} h-${f1(w * .8)}Z" fill="${c}" opacity="${o}"/><path d="M${f1(x - w * .6)} ${f1(y)} q${f1(w * .3)} -6 ${f1(w * .6)} 0" fill="${P.main}" opacity=".5"/>`; }).join('');
+  if (k === 'spires') s = Array.from({ length: 5 }, () => { const x = R(0, 200), h = R(30, 70); return `<path d="M${f1(x - 5)} 104 L${f1(x)} ${f1(104 - h)} L${f1(x + 5)} 104Z" fill="${c}" opacity="${o}"/>`; }).join('');
+  if (k === 'planet') { const x = R(24, 176), y = R(16, 34), rr = R(10, 18); s = `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" fill="${P.light}" opacity=".45"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rr * 1.7)}" ry="${f1(rr * .35)}" fill="none" stroke="${P.light}" stroke-width="1.4" opacity=".5" transform="rotate(-16 ${f1(x)} ${f1(y)})"/>`; }
+  if (k === 'tree') { const x = R(14, 186); s = `<path d="M${f1(x - 3)} 104 V60 h6 V104Z" fill="${c}" opacity="${o}"/><ellipse cx="${f1(x)}" cy="54" rx="22" ry="16" fill="${c}" opacity="${o}"/>`; }
+  if (k === 'falls') { const x = R(20, 170); s = `<path d="M${f1(x)} 30 h14 V104 h-14Z" fill="#dff6ff" opacity=".3"/><path d="M${f1(x - 10)} 30 h34 v-8 h-34Z" fill="${c}" opacity="${o}"/>`; }
+  if (k === 'city') s = Array.from({ length: 7 }, (_, i) => { const x = i * 30 + R(0, 10), h = R(16, 40); return `<rect x="${f1(x)}" y="${f1(104 - h)}" width="${f1(R(10, 20))}" height="${f1(h)}" fill="${c}" opacity="${o}"/>`; }).join('');
+  // meteo
+  const wk = pick(r, ['', '', '', 'rain', 'snow', 'aurora', 'fog', 'petals', 'fireflies']);
+  let w = '';
+  if (wk === 'rain') w = Array.from({ length: 22 }, () => { const x = R(0, 210), y = R(0, 130); return `<path d="M${f1(x)} ${f1(y)} l-3 9" stroke="#bfe6ff" stroke-width=".8" opacity=".45"/>`; }).join('');
+  if (wk === 'snow') w = Array.from({ length: 20 }, () => `<circle cx="${f1(R(0, 200))}" cy="${f1(R(0, 130))}" r="${f1(R(.6, 1.6))}" fill="#fff" opacity=".8"/>`).join('');
+  if (wk === 'aurora') w = `<path d="M0 30 Q50 10 100 28 T200 20 V44 Q150 30 100 46 T0 50Z" fill="#7affd0" opacity=".22"/><path d="M0 40 Q60 22 110 40 T200 34" stroke="#c47bff" stroke-width="4" fill="none" opacity=".22"/>`;
+  if (wk === 'fog') w = Array.from({ length: 3 }, (_, i) => `<ellipse cx="${f1(R(20, 180))}" cy="${f1(96 + i * 10)}" rx="${f1(R(50, 90))}" ry="7" fill="#fff" opacity=".14"/>`).join('');
+  if (wk === 'petals') w = Array.from({ length: 10 }, () => { const x = R(0, 200), y = R(0, 120); return `<path d="M${f1(x)} ${f1(y)} q2 -3 4 0 q-2 3 -4 0Z" fill="#ffc0dc" opacity=".85" transform="rotate(${f1(R(0, 180))} ${f1(x)} ${f1(y)})"/>`; }).join('');
+  if (wk === 'fireflies') w = Array.from({ length: 10 }, () => { const x = R(0, 200), y = R(20, 120); return `<circle cx="${f1(x)}" cy="${f1(y)}" r="3" fill="#fff6a0" opacity=".25"/><circle cx="${f1(x)}" cy="${f1(y)}" r="1" fill="#fffbe0"/>`; }).join('');
+  return { far: s, weather: w };
+}
+// stile B «ricco»: luce da una direzione, ombra morbida, bagliori, texture e grana
+function richLayer(P, r, g, creature) {
+  const lx = r() < .5 ? 0 : 1, gid = g + 'rl';
+  return `<defs><linearGradient id="${gid}a" x1="${lx}" y1="0" x2="${1 - lx}" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+    <radialGradient id="${gid}b" cx="${lx ? .82 : .18}" cy=".12" r=".55"><stop offset="0" stop-color="${P.light}" stop-opacity=".55"/><stop offset="1" stop-color="${P.light}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${gid}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.dark}" stop-opacity="0"/><stop offset="1" stop-color="${hueC(P.dark, -30, 1.2, -.1)}" stop-opacity=".65"/></linearGradient>
+    <pattern id="${gid}h" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0 V4" stroke="#000" stroke-width=".7" opacity=".22"/></pattern>
+    <pattern id="${gid}n" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="2" r=".4" fill="#fff" opacity=".18"/><circle cx="5" cy="5" r=".35" fill="#000" opacity=".2"/></pattern></defs>
+    <rect width="200" height="140" fill="url(#${gid}a)" style="mix-blend-mode:soft-light"/>
+    <rect width="200" height="140" fill="url(#${gid}a)" style="mix-blend-mode:overlay" opacity=".55"/>
+    <rect y="80" width="200" height="60" fill="url(#${gid}c)" style="mix-blend-mode:multiply"/>
+    <rect width="200" height="140" fill="url(#${gid}b)" style="mix-blend-mode:screen"/>
+    ${creature ? `<path d="M${lx ? 0 : 120} 140 L${lx ? 80 : 200} 140 L${lx ? 0 : 200} 60Z" fill="url(#${gid}h)"/>` : ''}
+    <rect width="200" height="140" fill="url(#${gid}n)"/>`;
+}
+// la sfocatura dello sfondo (profondità) nello stile B
+const RICH_BLUR = g => `<filter id="${g}bl" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1"/></filter><filter id="${g}gw" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter>
+  <linearGradient id="${g}st" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ffcf8a"/><stop offset=".5" stop-color="#808080"/><stop offset="1" stop-color="#3a5aff"/></linearGradient>`;
+// stile attivo: 'A' pulito (predefinito), 'B' ricco
+let ART_STYLE = (typeof window !== 'undefined' && window.ART_STYLE) || 'A';
+function setArtStyle(s) { if (s === ART_STYLE) return; ART_STYLE = s; for (const k in ART_CACHE) delete ART_CACHE[k]; }
+
 function cardArtBase(def) {
   if (ART_CACHE[def.id]) return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
-  const P = PAL[def.color], r = seeded(def.id), g = '__G__';
+  const P = cardPal(def), r = seeded(def.id), g = '__G__', B = ART_STYLE === 'B';
   let [kind, opt] = artSpec2(def);
+  // occhi e segni sul viso propri della carta
+  { const re = seeded(def.id + 'eye'), fam = { dragonSerpent: 'dragon', wyvern: 'dragon', hydra: 'dragon', babyDragon: 'dragon', turtle: 'beast', ape: 'beast', birdPerch: 'bird', birdSoar: 'bird', owl: 'bird', wraith: 'ghost', wisp: 'ghost', maskSpirit: 'ghost', ghostCat: 'ghost', spider: 'insect', mantis: 'insect', larva: 'insect', antSoldier: 'insect', flytrap: 'plant', treant: 'plant', tank: 'machine', drone: 'machine', sub: 'machine', crystalGolem: 'golem', snowGolem: 'golem', colossus: 'golem', ray: 'sea', whale: 'sea', jelly: 'sea', shark: 'sea', school: 'sea' }[kind] || kind;
+    EYE_ST = { n: 0, type: pick(re, EYE_TYPES[fam] || EYE_TYPES.beast), mark: pick(re, FACE_MARKS), mc: pick(re, [P.acc, '#ff4a6a', '#fff', P.eye, '#5af0ff']), col2: re() < .12 ? pick(re, EYE_HUES) : null, lid: re() < .5 ? P.dark : OL }; }
   const X = def.rarity === 'X' || def.rarity === 'K' ? (XSPEC[def.id] || {}) : def.rarity === 'Z' ? { aura: 'stars' } : null;
   if (X) opt = Object.assign({}, opt, X.pose ? { pose: X.pose } : {});
   const twin = /gemell|gemin|gemello|gemelle/i.test(def.name) && !['sigil', 'place', 'item'].includes(kind);
@@ -1416,8 +1586,14 @@ function cardArtBase(def) {
   // inquadratura: figura intera, primo piano, dal basso o di lato
   const cam = X ? 'full' : pick(rc, ['full', 'full', 'close', 'low', 'side']);
   const camT = cam === 'close' ? 'translate(100 118) scale(1.28) translate(-100 -92)' : cam === 'low' ? 'translate(0 8) translate(100 124) scale(1.12) translate(-100 -124)' : cam === 'side' ? `translate(${rc() < .5 ? -22 : 22} 0)` : '';
-  const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { hue: Math.round((r() - .5) * 30), sat: (1.05 + r() * .4).toFixed(2), bri: (.92 + r() * .16).toFixed(2), sc: (X ? 1.04 : .92 + r() * .12).toFixed(2), flip: r() < .5 ? -1 : 1 };
-  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${vary.sc * vary.flip} ${vary.sc}) translate(-100 -124)" style="filter:hue-rotate(${vary.hue}deg) saturate(${vary.sat}) brightness(${vary.bri})">${body0}</g></g>` : body0;
+  EYE_ST = null;
+  // v24.3: colori già propri della carta (niente filtri CSS, più leggero); proporzioni diverse in larghezza e altezza
+  const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { sc: X ? 1.04 : .92 + r() * .12, sx: .92 + seeded(def.id + 'prop')() * .16, sy: .92 + seeded(def.id + 'prop2')() * .16, flip: r() < .5 ? -1 : 1 };
+  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${(vary.sc * vary.sx * vary.flip).toFixed(3)} ${(vary.sc * vary.sy).toFixed(3)}) translate(-100 -124)">${body0}</g></g>` : body0;
+  const COL_EL = { red: ['fire', 'blood', 'storm', 'fire'], purple: ['shadow', 'cosmic', 'poison', 'shadow'], green: ['jade', 'poison', 'wind', 'jade'], white: ['ice', 'metal', 'crystal', 'wind'], yellow: ['gold', 'storm', 'crystal', 'gold'], blue: ['deep', 'ice', 'storm', 'deep'] };
+  let els = elemsOf(def); if (!els.length) { const re2 = seeded(def.id + 'ce'); if (re2() < .55) els = [pick(re2, COL_EL[def.color] || ['wind'])]; }
+  const efx = els.map((e, i) => elemFX(e, P, seeded(def.id + 'el' + i), g)), eb = efx.map(x => x.back).join(''), ef = efx.map(x => x.front).join('');
+  const fs = farScene(def, P, seeded(def.id + 'far'));
   const deco = nameDeco(def, P, seeded(def.id + 'deco'), g);
   const crown = X && X.crown ? `<g transform="translate(0 -4)">${''}</g>` : '';
   const xfx = X ? xAura(X.aura, P, g, r) : '';
@@ -1431,10 +1607,18 @@ function cardArtBase(def) {
   const bd = creature && !X ? backdrop(action ? pick(rbd, ['speed', 'burst', 'speed']) : pick(rbd, BACKDROPS), P, rbd, g) : '';
   const rp = seeded(def.id + 'pt'), pk = pick(rp, PARTS[def.color] || ['mote']), parts = particles(pk, P, rp, 6 + Math.floor(rp() * 9));
   let main = body;
-  if (kind === 'sigil') main = magicScene(opt.act, P, seeded(def.id + 'mg'), g) + `<g transform="translate(6 6) scale(.3)" opacity=".95">${DRAW.sigil(r, P, g, opt)}</g>`;
+  if (kind === 'sigil') { const mv = Math.floor(seeded(def.id + 'mv')() * 4), rc2 = seeded(def.id + 'mc');
+    const circle = `<g opacity=".55"><circle cx="100" cy="74" r="${f1(44 + rc2() * 14)}" fill="none" stroke="${P.acc}" stroke-width="1.6" stroke-dasharray="${pick(rc2, ['2 4', '6 3', '1 3', '10 4'])}"/><circle cx="100" cy="74" r="${f1(30 + rc2() * 8)}" fill="none" stroke="${P.light}" stroke-width="1"/>${Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 + rc2(); return `<circle cx="${f1(100 + Math.cos(a) * 50)}" cy="${f1(74 + Math.sin(a) * 50)}" r="2.4" fill="${P.acc}"/>`; }).join('')}</g>`;
+    const T = ['', 'translate(200 0) scale(-1 1)', 'translate(100 74) scale(1.16) rotate(-6) translate(-100 -74)', 'translate(100 74) scale(.9) rotate(5) translate(-100 -74)'][mv];
+    main = (mv >= 2 ? circle : '') + `<g transform="${T}">${magicScene(opt.act, P, seeded(def.id + 'mg'), g)}</g>` + `<g transform="translate(6 6) scale(.3)" opacity=".95">${DRAW.sigil(r, P, g, opt)}</g>`; }
   else if (kind === 'place') main = nexusSky(P, seeded(def.id + 'sky')) + body;
-  else if (kind === 'item') main = braveStage(P, seeded(def.id + 'st'), g) + `<g transform="translate(100 66) scale(.82) translate(-100 -70)">${body}</g>`;
-  ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${background(def, P, r, g, { speed: action, noScene: !!biome })}${biome || (kind === 'sigil' ? '' : sceneLayer(def, P, seeded(def.id + 'sl'), g))}${tint}${bd}${xfx}${deco.back}${main}${deco.front}${parts}${crown}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
+  else if (kind === 'item') { const sv = Math.floor(seeded(def.id + 'sv')() * 4);
+    main = sv === 0 ? braveStage(P, seeded(def.id + 'st'), g) + `<g transform="translate(100 66) scale(.82) translate(-100 -70)">${body}</g>`
+      : sv === 1 ? `<g transform="translate(100 74) rotate(${f1(-14 + seeded(def.id + 'sr')() * 28)}) scale(.78) translate(-100 -70)">${body}</g><path d="M40 136 Q52 104 82 108 Q100 96 120 108 Q150 102 162 136Z" fill="#6a6058" ${O(1.6)}/><path d="M70 116 l8 -6 M120 114 l10 4 M98 108 l2 -6" stroke="#4a4038" stroke-width="1.6"/>`
+      : sv === 2 ? `<path d="M100 8 L148 40 L148 104 L100 134 L52 104 L52 40Z" fill="${P.light}" opacity=".18" ${O(1.4)}/><path d="M100 8 L100 134 M52 40 L148 104 M148 40 L52 104" stroke="#fff" stroke-width=".8" opacity=".35"/><g transform="translate(100 70) scale(.68) translate(-100 -70)">${body}</g>`
+      : `<g opacity=".8">${[-1, 1].map(d => `<path d="M${100 + d * 70} 140 Q${100 + d * 50} 100 ${100 + d * 26} 96 Q${100 + d * 14} 94 ${100 + d * 12} 104" stroke="${P.light}" stroke-width="9" fill="none" ${O(0)} stroke-linecap="round" opacity=".55"/>`).join('')}</g><circle cx="100" cy="74" r="50" fill="url(#${g}gl)"/><g transform="translate(100 66) scale(.8) translate(-100 -70)">${body}</g>`; }
+  const bgLayers = `${background(def, P, r, g, { speed: action, noScene: !!biome })}${kind === 'sigil' ? '' : fs.far}${biome || (kind === 'sigil' ? '' : sceneLayer(def, P, seeded(def.id + 'sl'), g))}${tint}`;
+  ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${B ? `<defs>${RICH_BLUR(g)}</defs><g filter="url(#${g}bl)">${bgLayers}</g>` : bgLayers}${fs.weather}${bd}${xfx}${eb}${deco.back}${B ? `<g filter="url(#${g}gw)" opacity=".6">${main}</g>` : ''}${main}${deco.front}${ef}${parts}${crown}${B ? richLayer(P, seeded(def.id + 'rich'), g, creature) + `<rect width="200" height="140" fill="url(#${g}st)" opacity=".28" style="mix-blend-mode:overlay"/>` : ''}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
   return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
 }
 

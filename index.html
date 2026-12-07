@@ -15,7 +15,7 @@
 <title>Arena degli Spiriti</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=24.2">
+<link rel="stylesheet" href="css/style.css?v=24.3">
 </head>
 <body>
 <!-- HOME -->
@@ -66,6 +66,7 @@
     <label class="row mute" style="font-size:14px">Effetti sonori <input type="range" id="volFx" min="0" max="100" step="5" style="width:90px"></label>
     <label class="row mute" style="font-size:14px">Musica <input type="range" id="volMus" min="0" max="100" step="5" style="width:90px"></label>
     <label class="row mute" style="font-size:14px"><input type="checkbox" id="bigText"> Testo grande</label>
+    <label class="row mute" style="font-size:14px">Illustrazioni <select id="artStyleSel" class="fsort" style="min-height:30px"><option value="A">Stile pulito</option><option value="B">Stile ricco</option></select></label>
     <label class="row mute" style="font-size:14px" title="Il gioco studia il tuo modo di giocare per migliorare bot e consigli (Profilo → Il tuo stile)"><input type="checkbox" id="styOnHome"> Studia il mio stile</label>
     <label class="row mute" style="font-size:14px">Frecce delle azioni <select id="actfx"><option value="1">Normali</option><option value="1.7">Lente</option><option value="0">Spente</option></select></label></div>
   <details class="rules">
@@ -203,11 +204,11 @@
 <div id="fx" aria-hidden="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
-<script src="js/engine.js?v=24.2"></script>
-<script src="js/cards.js?v=24.2"></script>
-<script src="js/art.js?v=24.2"></script>
-<script src="js/story.js?v=24.2"></script>
-<script src="js/app.js?v=24.2"></script>
+<script src="js/engine.js?v=24.3"></script>
+<script src="js/cards.js?v=24.3"></script>
+<script src="js/art.js?v=24.3"></script>
+<script src="js/story.js?v=24.3"></script>
+<script src="js/app.js?v=24.3"></script>
 <script>
 // app installabile: funziona offline, avvisa quando c'è una versione nuova
 if ('serviceWorker' in navigator) {

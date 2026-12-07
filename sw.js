@@ -1,5 +1,5 @@
-// Arena degli Spiriti — versione 24.3
-const CACHE = 'arena-24.3', FILES = ["./", "index.html", "manifest.webmanifest", "css/style.css?v=24.3", "js/engine.js?v=24.3", "js/cards.js?v=24.3", "js/art.js?v=24.3", "js/story.js?v=24.3", "js/app.js?v=24.3", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+// Arena degli Spiriti — versione 24.4
+const CACHE = 'arena-24.4', FILES = ["./", "index.html", "manifest.webmanifest", "css/style.css?v=24.4", "js/engine.js?v=24.4", "js/cards.js?v=24.4", "js/art.js?v=24.4", "js/story.js?v=24.4", "js/app.js?v=24.4", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('arena-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });

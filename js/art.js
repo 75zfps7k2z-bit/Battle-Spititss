@@ -56,7 +56,7 @@ const shadow = (w = 50, x = 100) => `<ellipse cx="${x}" cy="125" rx="${w}" ry="6
 // occhio anime: mandorla con iride, pupilla e due riflessi
 function eye(x, y, s, col, o = {}) {
   const w = 5.5 * s, h = (o.round ? 5.5 : 3.6) * s, ang = o.angry ? -14 : 0;
-  return `<g transform="rotate(${ang} ${x} ${y})"><path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" fill="#fff" ${O(1.2)}/>
+  return `<g transform="rotate(${ang} ${x} ${y})"><path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" class="keep" fill="#fff" ${O(1.2)}/>
     <ellipse cx="${x + w * .15}" cy="${y - h * .2}" rx="${w * .55}" ry="${h * .95}" fill="${col}"/><ellipse cx="${x + w * .15}" cy="${y - h * .1}" rx="${o.slit ? w * .12 : w * .28}" ry="${h * .7}" fill="${OL}"/>
     <circle cx="${x + w * .35}" cy="${y - h * .55}" r="${w * .2}" fill="#fff"/><circle cx="${x - w * .05}" cy="${y + h * .25}" r="${w * .1}" fill="#fff" opacity=".8"/></g>`;
 }
@@ -706,7 +706,7 @@ const rotP = (p, deg, c = [0, 0]) => { const a = deg * Math.PI / 180, x = p[0] -
 function tube(pts, w, col, hl, smooth) {
   const d = smooth && pts.length === 3 ? `M${pt(pts[0])} Q${pt(pts[1])} ${pt(pts[2])}` : 'M' + pts.map(pt).join(' L');
   const k = `fill="none" stroke-linecap="round" stroke-linejoin="round"`;
-  return `<path d="${d}" stroke="${OL}" stroke-width="${f1(w + 2.7)}" ${k}/><path d="${d}" stroke="${col}" stroke-width="${f1(w)}" ${k}/>` + (hl ? `<path d="${d}" stroke="${hl}" stroke-width="${f1(w * .28)}" ${k} opacity=".55" transform="translate(${f1(-w * .18)} ${f1(-w * .18)})"/>` : '');
+  return `<path class="tol" d="${d}" stroke="${OL}" stroke-width="${f1(w + 2.7)}" ${k}/><path d="${d}" stroke="${col}" stroke-width="${f1(w)}" ${k}/>` + (hl ? `<path d="${d}" stroke="${hl}" stroke-width="${f1(w * .28)}" ${k} opacity=".55" transform="translate(${f1(-w * .18)} ${f1(-w * .18)})"/>` : '');
 }
 const mid = (a, b, bx = 0, by = 0) => [(a[0] + b[0]) / 2 + bx, (a[1] + b[1]) / 2 + by];
 
@@ -1472,9 +1472,9 @@ eye = function (x, y, s, col, o = {}) {
   const E = EYE_ST; if (!E) return eyeBase(x, y, s, col, o);
   const n = E.n++, c = n % 2 && E.col2 ? E.col2 : col, w = 5.5 * s, h = (o.round ? 5.5 : 3.6) * s, ang = o.angry ? -14 : 0, t = o.slit && E.type !== 'glow' ? 'slit' : E.type;
   let out;
-  if (t === 'glow') out = `<ellipse cx="${x}" cy="${y}" rx="${w * 1.5}" ry="${h * 1.3}" fill="${c}" opacity=".3"/><path d="M${x - w} ${y} Q${x} ${y - h * 1.4} ${x + w} ${y - h * .3} Q${x} ${y + h} ${x - w} ${y}Z" fill="${c}" ${O(1.1)}/><path d="M${x - w * .5} ${y - h * .25} Q${x} ${y - h * .8} ${x + w * .5} ${y - h * .4}" stroke="#fff" stroke-width="${(.7 * s).toFixed(2)}" fill="none" opacity=".9"/>`;
-  else if (t === 'slit') out = `<path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" fill="${c}" ${O(1.2)}/><ellipse cx="${x + w * .1}" cy="${y - h * .2}" rx="${w * .13}" ry="${h * 1.05}" fill="${OL}"/><circle cx="${x + w * .45}" cy="${y - h * .6}" r="${w * .17}" fill="#fff"/>`;
-  else if (t === 'sharp') out = `<path d="M${x - w * 1.1} ${y + h * .2} Q${x} ${y - h} ${x + w * 1.1} ${y - h * .5} Q${x} ${y + h * .6} ${x - w * 1.1} ${y + h * .2}Z" fill="#fff" ${O(1.2)}/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .62}" fill="${c}"/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .28}" fill="${OL}"/><circle cx="${x + w * .35}" cy="${y - h * .4}" r="${w * .13}" fill="#fff"/>`;
+  if (t === 'glow') out = `<ellipse cx="${x}" cy="${y}" rx="${w * 1.5}" ry="${h * 1.3}" fill="${c}" opacity=".3"/><path d="M${x - w} ${y} Q${x} ${y - h * 1.4} ${x + w} ${y - h * .3} Q${x} ${y + h} ${x - w} ${y}Z" class="keep" fill="${c}" ${O(1.1)}/><path d="M${x - w * .5} ${y - h * .25} Q${x} ${y - h * .8} ${x + w * .5} ${y - h * .4}" stroke="#fff" stroke-width="${(.7 * s).toFixed(2)}" fill="none" opacity=".9"/>`;
+  else if (t === 'slit') out = `<path d="M${x - w} ${y} Q${x} ${y - h * 1.5} ${x + w} ${y - h * .3} Q${x} ${y + h * 1.2} ${x - w} ${y}Z" class="keep" fill="${c}" ${O(1.2)}/><ellipse cx="${x + w * .1}" cy="${y - h * .2}" rx="${w * .13}" ry="${h * 1.05}" fill="${OL}"/><circle cx="${x + w * .45}" cy="${y - h * .6}" r="${w * .17}" fill="#fff"/>`;
+  else if (t === 'sharp') out = `<path d="M${x - w * 1.1} ${y + h * .2} Q${x} ${y - h} ${x + w * 1.1} ${y - h * .5} Q${x} ${y + h * .6} ${x - w * 1.1} ${y + h * .2}Z" class="keep" fill="#fff" ${O(1.2)}/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .62}" fill="${c}"/><circle cx="${x + w * .15}" cy="${y - h * .15}" r="${h * .28}" fill="${OL}"/><circle cx="${x + w * .35}" cy="${y - h * .4}" r="${w * .13}" fill="#fff"/>`;
   else if (t === 'ring') out = eyeBase(x, y, s, c, o) + `<ellipse cx="${x + w * .15}" cy="${y - h * .2}" rx="${w * .42}" ry="${h * .75}" fill="none" stroke="#fff" stroke-width="${(.45 * s).toFixed(2)}" opacity=".7" transform="rotate(${ang} ${x} ${y})"/>`;
   else if (t === 'cute') out = eyeBase(x, y, s * 1.12, c, Object.assign({}, o, { round: true, angry: false })) + `<circle cx="${x - w * .25}" cy="${y - h * .05}" r="${w * .18}" fill="#fff"/>`;
   else if (t === 'star') out = eyeBase(x, y, s, c, o) + `<g transform="translate(${x + w * .15} ${y - h * .15}) rotate(${ang})">${sparkle(0, 0, h * .55, '#fff')}</g>`;
@@ -1589,7 +1589,9 @@ function cardArtBase(def) {
   EYE_ST = null;
   // v24.3: colori già propri della carta (niente filtri CSS, più leggero); proporzioni diverse in larghezza e altezza
   const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { sc: X ? 1.04 : .92 + r() * .12, sx: .92 + seeded(def.id + 'prop')() * .16, sy: .92 + seeded(def.id + 'prop2')() * .16, flip: r() < .5 ? -1 : 1 };
-  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${(vary.sc * vary.sx * vary.flip).toFixed(3)} ${(vary.sc * vary.sy).toFixed(3)}) translate(-100 -124)">${body0}</g></g>` : body0;
+  // v24.4: corpo tutto unito — un solo contorno esterno (sagoma scura dietro) e niente linee tra le parti
+  const uni = vary ? `<defs><filter id="${g}ol" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 0 1 1"/></feComponentTransfer><feMorphology in="a" operator="dilate" radius="1.5" result="d"/><feFlood flood-color="${OL}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g class="uni" filter="url(#${g}ol)">${body0}</g>` : body0;
+  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${(vary.sc * vary.sx * vary.flip).toFixed(3)} ${(vary.sc * vary.sy).toFixed(3)}) translate(-100 -124)">${uni}</g></g>` : body0;
   const COL_EL = { red: ['fire', 'blood', 'storm', 'fire'], purple: ['shadow', 'cosmic', 'poison', 'shadow'], green: ['jade', 'poison', 'wind', 'jade'], white: ['ice', 'metal', 'crystal', 'wind'], yellow: ['gold', 'storm', 'crystal', 'gold'], blue: ['deep', 'ice', 'storm', 'deep'] };
   let els = elemsOf(def); if (!els.length) { const re2 = seeded(def.id + 'ce'); if (re2() < .55) els = [pick(re2, COL_EL[def.color] || ['wind'])]; }
   const efx = els.map((e, i) => elemFX(e, P, seeded(def.id + 'el' + i), g)), eb = efx.map(x => x.back).join(''), ef = efx.map(x => x.front).join('');

@@ -803,3 +803,42 @@ body.bigtext .pinfo,body.bigtext #log,body.bigtext .mute{font-size:15px}
 body.bigtext .mc .lvl,body.bigtext .mc .nm{font-size:12.5px}
 .setgrid{align-items:start}.setc{align-content:start}
 body[data-field]:not([data-field=std]) #game.on .zones,body[data-field]:not([data-field=std]) #game.on .fld,body[data-field]:not([data-field=std]) #game.on .xz,body[data-field]:not([data-field=std]) #game.on .mid,body[data-field]:not([data-field=std]) #game.on .handw{background-color:#0b0f26cc;backdrop-filter:blur(2px)}
+
+/* ===== v23.7: cornice e impaginazione delle carte, effetti per rarità, animazioni leggere in campo ===== */
+.fc.v2{border:3px solid transparent;background:linear-gradient(180deg,#141b40,#0b0f27) padding-box,linear-gradient(155deg,color-mix(in srgb,var(--c) 90%,#fff) 0%,color-mix(in srgb,var(--c) 55%,#000) 45%,color-mix(in srgb,var(--c2) 85%,#fff) 100%) border-box;box-shadow:0 6px 18px #0009,inset 0 0 0 1px #ffffff14}
+.fc.v2 .top{background:linear-gradient(90deg,var(--c) 0%,color-mix(in srgb,var(--c2) 60%,#0d1230) 75%,#0d1230);box-shadow:inset 0 1px 0 #ffffff55,inset 0 -2px 0 #0006}
+.fc.v2 .top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#ffffff30,#0000 55%);pointer-events:none}
+.fc.v2 .nm{text-shadow:0 1px 0 #000,0 0 6px #0008;letter-spacing:.01em}
+.fc.v2 .cost{background:radial-gradient(circle at 35% 30%,#fff 0 8%,color-mix(in srgb,var(--c) 75%,#fff) 20%,var(--c) 55%,color-mix(in srgb,var(--c) 50%,#000) 100%);border:2px solid #fff;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
+.fc.v2 .art{border:2px solid color-mix(in srgb,var(--c) 60%,#fff6);border-top:0;box-shadow:inset 0 0 0 1px #0008,0 3px 8px #0007}
+.fc.v2 .ty{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,#0d1230),#0d123000);border-radius:0 0 6px 6px}
+.fc.v2 .lvr{position:relative}
+.fc.v2 .lvl b{display:inline-block;padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--c) 55%,#000);box-shadow:inset 0 1px 0 #fff4}
+/* Rara: bordo argentato */
+.fc.v2.rR{background:linear-gradient(180deg,#141b40,#0b0f27) padding-box,linear-gradient(155deg,#f4f8ff,color-mix(in srgb,var(--c) 70%,#888) 35%,#dfe6f2 60%,color-mix(in srgb,var(--c2) 70%,#888)) border-box}
+/* X-Rara: riflesso olografico che scorre sull'illustrazione */
+.fc.v2.rX{background:linear-gradient(180deg,#141b40,#0b0f27) padding-box,linear-gradient(155deg,#fff6c0,#f2c14e 30%,#a8700e 55%,#ffe27a 80%,#f2c14e) border-box}
+.fc.v2.rX .art,.fc.v2.rK .art,.fc.v2.rZ .art{position:relative}
+.fc.v2.rX .art::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;opacity:.55;background:linear-gradient(115deg,#0000 20%,#ff5a7a55 32%,#ffd34d55 40%,#5af0a055 48%,#5ab4ff55 56%,#c47bff55 64%,#0000 76%);background-size:300% 100%;animation:holo 5s linear infinite}
+/* Chiave: bagliore dorato che pulsa */
+.fc.v2.rK{animation:keyglow 3s ease-in-out infinite}
+.fc.v2.rK .art::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff6c055,#0000 60%);animation:keypulse 3s ease-in-out infinite}
+/* Zodiaco: stelle che brillano */
+.fc.v2.rZ .art::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1.5px 1.5px at 20% 25%,#fff,#0000),radial-gradient(1.5px 1.5px at 75% 18%,#fff,#0000),radial-gradient(2px 2px at 60% 70%,#fff,#0000),radial-gradient(1.5px 1.5px at 35% 60%,#fff,#0000);animation:twinkle 2.4s ease-in-out infinite alternate}
+@keyframes holo{from{background-position:150% 0}to{background-position:-150% 0}}
+@keyframes keyglow{0%,100%{box-shadow:0 0 0 2px #fff8,0 0 18px #f2c14e77}50%{box-shadow:0 0 0 2px #fff,0 0 32px #f2c14ecc}}
+@keyframes keypulse{0%,100%{opacity:.4}50%{opacity:1}}
+@keyframes twinkle{from{opacity:.25}to{opacity:1}}
+/* carte in campo: piccoli movimenti per colore */
+.mc.onf .art{position:relative}
+.mc.onf .art::after{content:"";position:absolute;inset:0;pointer-events:none}
+.mc.onf.c-red .art::after{background:radial-gradient(1.5px 1.5px at 20% 100%,#ffd23f,#0000),radial-gradient(1.5px 1.5px at 55% 100%,#ff8a2a,#0000),radial-gradient(2px 2px at 80% 100%,#fff3a0,#0000);background-size:100% 60%;background-repeat:repeat-y;animation:embers 2.6s linear infinite;mix-blend-mode:screen}
+.mc.onf.c-blue .art::after{background:linear-gradient(100deg,#0000 30%,#9ad8ff40 45%,#0000 60%);background-size:250% 100%;animation:holo 4s ease-in-out infinite;mix-blend-mode:screen}
+.mc.onf.c-green .art::after{background:radial-gradient(circle at 30% 40%,#efffb040,#0000 30%),radial-gradient(circle at 70% 60%,#c6f58a33,#0000 30%);animation:drift 5s ease-in-out infinite alternate}
+.mc.onf.c-white .art::after{background:linear-gradient(180deg,#0000 45%,#bfefff55 50%,#0000 55%);background-size:100% 300%;animation:scan 3.5s linear infinite}
+.mc.onf.c-yellow .art::after{background:radial-gradient(circle at 50% 30%,#fff6c055,#0000 55%);animation:keypulse 2.8s ease-in-out infinite}
+.mc.onf.c-purple .art::after{background:radial-gradient(ellipse at 50% 100%,#b47bff44,#0000 60%);animation:keypulse 3.4s ease-in-out infinite}
+.mc.onf.ex .art::after{animation-play-state:paused;opacity:.3}
+@keyframes embers{from{background-position:0 0}to{background-position:0 -60%}}
+@keyframes drift{from{transform:translate(-4%,2%)}to{transform:translate(4%,-2%)}}
+@keyframes scan{from{background-position:0 100%}to{background-position:0 -100%}}

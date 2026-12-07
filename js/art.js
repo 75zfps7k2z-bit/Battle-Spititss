@@ -8,7 +8,8 @@ const PAL = {
   blue:   { bg1: '#03122e', bg2: '#1a62c0', main: '#2f86ec', dark: '#0f3a80', light: '#9ad8ff', eye: '#ffd84a', acc: '#5af0ff', fx: '#7fd8ff' },
 };
 const OL = '#150b22'; // colore del contorno
-const O = (w = 2) => `stroke="${OL}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+// v23.7: contorni più marcati, come nei disegni dell'anime
+const O = (w = 2) => `stroke="${OL}" stroke-width="${(w * 1.35).toFixed(2)}" stroke-linejoin="round" stroke-linecap="round"`;
 function seeded(str) {
   let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   // rimescola bene il seme: stringhe simili danno numeri molto diversi già dal primo valore
@@ -38,12 +39,14 @@ function background(def, P, r, g, o = {}) {
   // raggi e linee di velocità
   const rays = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2 + r(); return `<path d="M100 74 L${100 + Math.cos(a) * 160} ${74 + Math.sin(a) * 160} L${100 + Math.cos(a + .09) * 160} ${74 + Math.sin(a + .09) * 160}Z" fill="${P.light}" opacity="${.05 + r() * .06}"/>`; }).join('');
   s += rays;
+  if (!o.noScene) {
   if (c === 'red') s += `<path d="M0 140 L0 104 L26 84 L40 96 L62 70 L80 92 L100 80 L124 100 L150 74 L172 92 L200 82 V140Z" fill="${P.bg1}" opacity=".85"/><path d="M62 70 L70 80 L56 82Z M150 74 L158 86 L144 84Z" fill="${P.fx}" opacity=".8"/>` + Array.from({ length: 18 }, () => `<circle cx="${r() * 200}" cy="${r() * 120}" r="${.6 + r() * 1.8}" fill="${pick(r, [P.acc, P.fx, '#fff'])}" opacity="${.5 + r() * .5}"/>`).join('');
   if (c === 'purple') s += `<circle cx="${148 + r() * 30}" cy="30" r="20" fill="#f4eaff"/><circle cx="${158 + r() * 30}" cy="25" r="18" fill="${P.bg1}"/>` + Array.from({ length: 4 }, (_, i) => `<path d="M${-20 + i * 60} ${100 + r() * 20} q30 -14 60 0 t60 0" stroke="${P.light}" stroke-width="10" fill="none" opacity=".12"/>`).join('') + Array.from({ length: 16 }, () => `<circle cx="${r() * 200}" cy="${r() * 80}" r="${.5 + r() * 1.2}" fill="#fff" opacity="${.4 + r() * .6}"/>`).join('');
   if (c === 'green') s += `<path d="M0 140 Q10 60 26 140Z M178 140 Q186 50 200 140Z" fill="${P.dark}"/><path d="M0 120 Q100 100 200 122 V140 H0Z" fill="${P.dark}" opacity=".8"/>` + Array.from({ length: 14 }, () => { const x = r() * 200, y = r() * 110, a = r() * 180; return `<path d="M${x} ${y} q5 -6 10 0 q-5 6 -10 0Z" transform="rotate(${a} ${x} ${y})" fill="${pick(r, [P.light, P.acc, P.main])}" opacity=".7"/>`; }).join('');
   if (c === 'white') s += `<path d="M0 140 L0 112 L34 80 L52 100 L84 66 L112 102 L140 78 L168 100 L200 86 V140Z" fill="#f4f9ff" opacity=".85"/><path d="M84 66 L92 80 L80 86Z M34 80 L40 92 L30 92Z" fill="${P.dark}" opacity=".6"/>` + Array.from({ length: 18 }, () => { const x = r() * 200, y = r() * 110, k = 1 + r() * 2; return `<path d="M${x - k} ${y}h${k * 2}M${x} ${y - k}v${k * 2}" stroke="#fff" stroke-width=".9" opacity=".8"/>`; }).join('');
   if (c === 'yellow') s += `<circle cx="100" cy="60" r="44" fill="#fff8d0" opacity=".35"/>` + Array.from({ length: 5 }, (_, i) => `<ellipse cx="${20 + i * 42 + r() * 10}" cy="${112 + r() * 10}" rx="${26 + r() * 10}" ry="10" fill="#fffbe6" opacity=".75"/>`).join('') + Array.from({ length: 14 }, () => `<path d="M${r() * 200} ${r() * 100} l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5Z" fill="#fff" opacity="${.5 + r() * .5}"/>`).join('');
   if (c === 'blue') s += `<path d="M0 108 Q25 98 50 108 T100 108 T150 108 T200 108 V140 H0Z" fill="${P.dark}"/><path d="M0 118 Q25 110 50 118 T100 118 T150 118 T200 118" stroke="${P.light}" stroke-width="2" fill="none" opacity=".6"/>` + Array.from({ length: 14 }, () => `<circle cx="${r() * 200}" cy="${r() * 105}" r="${1 + r() * 3}" fill="none" stroke="${P.light}" stroke-width=".8" opacity=".55"/>`).join('');
+  }
   if (o.speed) s += Array.from({ length: 10 }, () => { const y = 10 + r() * 120, x = r() * 60; return `<path d="M${x} ${y}h${30 + r() * 50}" stroke="#fff" stroke-width="${.6 + r()}" opacity=".35"/>`; }).join('');
   if (def.colors && def.colors[1]) { const Q = PAL[def.colors[1]]; s += `<path d="M130 0 L200 0 L200 140 L70 140Z" fill="${Q.bg2}" opacity=".45"/><path d="M130 0 L70 140" stroke="${Q.light}" stroke-width="2" opacity=".6"/>`; }
   s += `<ellipse cx="100" cy="72" rx="86" ry="64" fill="url(#${g}gl)"/>`;
@@ -580,6 +583,117 @@ function markings(def, P, r, kind) {
   if (t === 3) return `<path d="M94 82 l6 -6 6 6 -6 6Z M98 94 h6" stroke="${col}" stroke-width="1.6" fill="none" opacity=".85"/>`;
   return `<path d="M82 88 Q100 80 118 88" stroke="${col}" stroke-width="3" fill="none" opacity=".7"/>`;
 }
+
+// =====================================================================
+// v23.7 · grafica più ricca e varia: paesaggi, luci, particelle, sfondi-simbolo, magie illustrate
+// =====================================================================
+// paesaggi: 4 per colore (il primo è quello classico di background()); scelti dalla carta
+const BIOME = {
+  red: [null,
+    (P, r) => `<path d="M0 140 V70 Q30 60 44 74 L60 58 L78 76 Q100 50 124 72 L146 52 L170 74 Q186 64 200 70 V140Z" fill="#5a1408"/><path d="M0 140 V96 L30 88 L54 100 L90 84 L124 98 L160 86 L200 96 V140Z" fill="#2a0804"/>` + Array.from({ length: 5 }, (_, i) => `<path d="M${20 + i * 42} 140 Q${26 + i * 42} 112 ${18 + i * 42} 98" stroke="${P.fx}" stroke-width="3" fill="none" opacity=".75"/>`).join(''),
+    (P, r) => `<circle cx="${40 + r() * 120}" cy="36" r="26" fill="#ffcf6a" opacity=".85"/><path d="M0 140 V84 L18 84 V60 L30 60 V84 L52 84 V70 L66 56 L80 70 V84 H110 V50 L124 40 L138 50 V84 H160 V66 L176 66 V84 H200 V140Z" fill="#2a0a06"/>${Array.from({ length: 10 }, () => `<rect x="${r() * 196}" y="${88 + r() * 40}" width="3" height="4" fill="${P.acc}" opacity=".8"/>`).join('')}`,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#ff7a2a" opacity=".18"/><path d="M0 118 Q50 96 100 112 T200 104 V140 H0Z" fill="#c8501a"/><path d="M0 128 Q60 112 120 124 T200 118 V140 H0Z" fill="#7a2a0a"/>${Array.from({ length: 4 }, (_, i) => `<path d="M${30 + i * 48} 112 l6 -30 4 30" fill="#4a1a08"/>`).join('')}`],
+  purple: [null,
+    (P, r) => `<circle cx="${50 + r() * 100}" cy="34" r="24" fill="#e8dcff" opacity=".9"/><path d="M0 140 V90 L14 90 V64 L22 54 L30 64 V90 H60 V72 L70 60 L80 72 V90 H130 V58 L142 44 L154 58 V90 H200 V140Z" fill="#0c0418"/>${Array.from({ length: 6 }, () => `<rect x="${10 + r() * 180}" y="${64 + r() * 20}" width="3" height="5" fill="${P.eye}" opacity=".9"/>`).join('')}`,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#000" opacity=".25"/>${Array.from({ length: 4 }, (_, i) => `<ellipse cx="100" cy="70" rx="${90 - i * 18}" ry="${50 - i * 10}" fill="none" stroke="${P.fx}" stroke-width="${2 + i}" opacity="${.15 + i * .08}" transform="rotate(${i * 18 + r() * 10} 100 70)"/>`).join('')}<circle cx="100" cy="70" r="16" fill="#000" opacity=".6"/>`,
+    (P, r) => `<path d="M0 120 Q50 110 100 122 T200 118 V140 H0Z" fill="#1a2a1a"/>${Array.from({ length: 7 }, (_, i) => `<path d="M${8 + i * 30} 140 Q${4 + i * 30} 100 ${16 + i * 30} 76 Q${22 + i * 30} 104 ${18 + i * 30} 140" fill="#0c140c"/>`).join('')}${Array.from({ length: 8 }, () => `<circle cx="${r() * 200}" cy="${60 + r() * 60}" r="2" fill="#9cff6a" opacity=".8"/>`).join('')}`],
+  green: [null,
+    (P, r) => `<path d="M0 140 V92 Q40 70 80 90 Q120 64 160 86 Q180 78 200 84 V140Z" fill="#1a4a22"/><path d="M0 140 V112 Q60 100 110 114 T200 108 V140Z" fill="#0e2e14"/><path d="M60 140 Q90 120 100 100 Q112 120 150 140Z" fill="#5ac8ff" opacity=".55"/>`,
+    (P, r) => Array.from({ length: 5 }, (_, i) => { const x = 14 + i * 44, h = 30 + r() * 40; return `<path d="M${x} 140 V${140 - h}" stroke="#e8dcc0" stroke-width="${6 + r() * 4}"/><path d="M${x - 22} ${144 - h} Q${x} ${110 - h} ${x + 22} ${144 - h}Z" fill="${pick(r, ['#e04a7a', '#ffb35c', '#7affc8', '#c07aff'])}" opacity=".85"/>`; }).join(''),
+    (P, r) => `<path d="M0 140 V60 L30 30 L56 70 L90 24 L124 72 L160 36 L200 64 V140Z" fill="#2a5a3a" opacity=".85"/><path d="M90 24 L100 40 L80 44Z M30 30 L38 44 L22 44Z" fill="#fff" opacity=".9"/><path d="M0 140 V104 Q100 90 200 106 V140Z" fill="#3a8a3a"/>`],
+  white: [null,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#cfe8ff" opacity=".12"/>${Array.from({ length: 6 }, (_, i) => `<path d="M${10 + i * 34} 140 L${22 + i * 34} ${60 + r() * 30} L${34 + i * 34} 140Z" fill="#bfefff" opacity=".7" stroke="#fff" stroke-width="1"/>`).join('')}`,
+    (P, r) => `<path d="M0 140 V100 H200 V140Z" fill="#3a4a64"/>${Array.from({ length: 5 }, (_, i) => `<path d="M${i * 44} 100 V${50 + r() * 30} h30 V100" fill="#5a6a88" stroke="#9ab" stroke-width="1"/><rect x="${i * 44 + 8}" y="${62 + r() * 20}" width="12" height="3" fill="${P.acc}"/>`).join('')}<path d="M0 30 H200" stroke="${P.acc}" stroke-width="1" opacity=".5"/>`,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#0a1430" opacity=".5"/>${Array.from({ length: 30 }, () => `<circle cx="${r() * 200}" cy="${r() * 90}" r="${.5 + r()}" fill="#fff"/>`).join('')}<path d="M0 30 Q50 10 100 30 T200 24" stroke="#7affc8" stroke-width="10" fill="none" opacity=".3"/><path d="M0 140 V110 Q100 96 200 112 V140Z" fill="#eaf6ff"/>`],
+  yellow: [null,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#fff0c0" opacity=".2"/>${Array.from({ length: 6 }, (_, i) => `<ellipse cx="${10 + i * 38}" cy="${100 + (i % 2) * 14}" rx="34" ry="14" fill="#fffbe6"/>`).join('')}${Array.from({ length: 5 }, (_, i) => `<path d="M${30 + i * 36} 0 L${20 + i * 36} 140" stroke="#fff6c0" stroke-width="10" opacity=".18"/>`).join('')}`,
+    (P, r) => `<path d="M0 140 V96 Q50 84 100 96 T200 92 V140Z" fill="#e8b84a"/><path d="M60 96 L100 40 L140 96Z" fill="#c8901a" stroke="${OL}" stroke-width="1"/><path d="M100 40 L120 96 L140 96Z" fill="#a8700e"/><path d="M0 140 V114 Q100 104 200 116 V140Z" fill="#c8901a"/>`,
+    (P, r) => `<circle cx="100" cy="108" r="40" fill="#fff3a0" opacity=".9"/><path d="M0 110 H200 V140 H0Z" fill="#2a62a0"/>${Array.from({ length: 8 }, (_, i) => `<path d="M${i * 26} ${116 + (i % 2) * 6} h18" stroke="#ffe08a" stroke-width="2" opacity=".8"/>`).join('')}`],
+  blue: [null,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#00061a" opacity=".45"/>${Array.from({ length: 4 }, (_, i) => `<path d="M${40 + i * 40} 0 L${20 + i * 40} 140 L${50 + i * 40} 140 L${56 + i * 40} 0Z" fill="#7fd8ff" opacity=".08"/>`).join('')}${Array.from({ length: 12 }, () => `<circle cx="${r() * 200}" cy="${r() * 140}" r="${1 + r() * 2}" fill="${P.acc}" opacity=".7"/>`).join('')}`,
+    (P, r) => `<path d="M0 0 H200 V70 H0Z" fill="#7fc8ff" opacity=".3"/><path d="M0 70 Q25 62 50 70 T100 70 T150 70 T200 70 V140 H0Z" fill="#1a62c0"/><path d="M0 84 Q25 76 50 84 T100 84 T150 84 T200 84" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/><path d="M150 70 l10 -16 10 16Z" fill="#fff" opacity=".9"/>`,
+    (P, r) => `<path d="M0 0 H200 V140 H0Z" fill="#bfefff" opacity=".12"/><path d="M0 140 V96 L30 80 L50 100 L84 76 L120 98 L150 78 L200 96 V140Z" fill="#dff6ff" opacity=".8"/><path d="M0 140 V118 Q100 108 200 120 V140Z" fill="#2a7ae0"/>`],
+};
+// ora del giorno: tinta sopra lo sfondo
+const TINT = [null, ['#ff8a3a', .18], ['#1a2a6a', .3], ['#ff7ac8', .13], ['#ffffff', .08]];
+// particelle davanti alla scena, legate al colore
+const PARTS = {
+  red: ['ember', 'spark', 'ash'], purple: ['wisp', 'ash', 'spark'], green: ['leaf', 'petal', 'spore'],
+  white: ['snow', 'spark', 'gear'], yellow: ['mote', 'feather', 'petal'], blue: ['bubble', 'mote', 'snow'],
+};
+function particles(kind, P, r, n) {
+  return Array.from({ length: n }, () => { const x = r() * 200, y = r() * 135, k = .6 + r() * 1.4, a = Math.round(r() * 360), o = (.45 + r() * .5).toFixed(2);
+    switch (kind) {
+      case 'ember': return `<circle cx="${x}" cy="${y}" r="${k * 1.6}" fill="${pick(r, [P.fx, P.acc, '#fff3a0'])}" opacity="${o}"/>`;
+      case 'spark': return sparkle(x, y, 2 + k * 2, pick(r, ['#fff', P.acc]));
+      case 'ash': return `<rect x="${x}" y="${y}" width="${k * 2}" height="${k}" fill="#2a1a1a" opacity="${o}" transform="rotate(${a} ${x} ${y})"/>`;
+      case 'wisp': return `<path d="M${x} ${y} q4 -8 0 -14" stroke="${P.fx}" stroke-width="${k * 1.5}" fill="none" opacity="${o}" stroke-linecap="round"/>`;
+      case 'leaf': return `<path d="M${x} ${y} q5 -6 10 0 q-5 6 -10 0Z" fill="${pick(r, [P.light, P.acc, P.main])}" transform="rotate(${a} ${x} ${y})" opacity="${o}"/>`;
+      case 'petal': return `<ellipse cx="${x}" cy="${y}" rx="${2.2 * k}" ry="${1.2 * k}" fill="${pick(r, ['#ffd2f0', '#fff', '#ffb3d0'])}" transform="rotate(${a} ${x} ${y})" opacity="${o}"/>`;
+      case 'spore': return `<circle cx="${x}" cy="${y}" r="${k}" fill="#efffb0" opacity="${o}"/>`;
+      case 'snow': return `<circle cx="${x}" cy="${y}" r="${k * 1.3}" fill="#fff" opacity="${o}"/>`;
+      case 'gear': return `<circle cx="${x}" cy="${y}" r="${k * 2.4}" fill="none" stroke="${P.light}" stroke-width="${k}" stroke-dasharray="1.5 1.5" opacity="${o}"/>`;
+      case 'mote': return `<circle cx="${x}" cy="${y}" r="${k * 1.2}" fill="#fff8c0" opacity="${o}"/>`;
+      case 'feather': return `<path d="M${x} ${y} q3 -8 0 -14 q-3 6 0 14Z" fill="#fff" transform="rotate(${a} ${x} ${y})" opacity="${o}"/>`;
+      case 'bubble': return `<circle cx="${x}" cy="${y}" r="${k * 2}" fill="none" stroke="#dff6ff" stroke-width=".9" opacity="${o}"/>`;
+    }
+  }).join('');
+}
+// simbolo grande dietro alla creatura: rende ogni carta riconoscibile a colpo d'occhio
+function backdrop(k, P, r, g) {
+  const c = `cx="100" cy="66"`;
+  switch (k) {
+    case 'sun': return `<circle ${c} r="46" fill="${P.light}" opacity=".35"/>` + Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return `<path d="M${100 + Math.cos(a) * 48} ${66 + Math.sin(a) * 48} L${100 + Math.cos(a + .1) * 64} ${66 + Math.sin(a + .1) * 64} L${100 + Math.cos(a - .1) * 64} ${66 + Math.sin(a - .1) * 64}Z" fill="${P.light}" opacity=".3"/>`; }).join('');
+    case 'moon': return `<circle ${c} r="44" fill="#fff" opacity=".22"/><circle cx="116" cy="56" r="40" fill="${P.bg1}" opacity=".35"/>`;
+    case 'rune': return `<circle ${c} r="50" fill="none" stroke="${P.acc}" stroke-width="2.5" opacity=".45"/><circle ${c} r="40" fill="none" stroke="${P.acc}" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/><polygon points="${Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 - Math.PI / 2; return `${100 + Math.cos(a) * 40},${66 + Math.sin(a) * 40}`; }).join(' ')}" fill="none" stroke="${P.acc}" stroke-width="1.5" opacity=".45"/>`;
+    case 'burst': return `<polygon points="${Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, rr = i % 2 ? 30 : 70 + r() * 14; return `${100 + Math.cos(a) * rr},${66 + Math.sin(a) * rr * .8}`; }).join(' ')}" fill="${P.fx}" opacity=".32"/>`;
+    case 'crystal': return Array.from({ length: 5 }, (_, i) => { const x = 54 + i * 23, h = 40 + (i === 2 ? 30 : r() * 20); return `<path d="M${x} 112 L${x + 8} ${112 - h} L${x + 16} 112Z" fill="${P.light}" opacity=".3" stroke="#fff" stroke-width=".8" stroke-opacity=".4"/>`; }).join('');
+    case 'vortex': return Array.from({ length: 4 }, (_, i) => `<path d="M${100 - 16 - i * 12} 66 a${16 + i * 12} ${12 + i * 9} 0 1 1 ${32 + i * 24} 0" stroke="${P.fx}" stroke-width="${3 - i * .5}" fill="none" opacity="${.45 - i * .08}"/>`).join('');
+    case 'banner': return `<path d="M70 0 V96 L100 82 L130 96 V0Z" fill="${P.dark}" opacity=".55"/><path d="M76 0 V86 L100 74 L124 86 V0" fill="none" stroke="${P.acc}" stroke-width="2" opacity=".5"/>`;
+    case 'speed': return Array.from({ length: 22 }, () => { const a = r() * Math.PI * 2, r1 = 40 + r() * 20; return `<path d="M${100 + Math.cos(a) * r1} ${70 + Math.sin(a) * r1} L${100 + Math.cos(a) * 140} ${70 + Math.sin(a) * 140}" stroke="#fff" stroke-width="${.6 + r() * 1.4}" opacity=".35"/>`; }).join('');
+    default: return '';
+  }
+}
+const BACKDROPS = ['', 'sun', 'moon', 'rune', 'burst', 'crystal', 'vortex', 'banner', 'speed'];
+// sagoma scura generica (il bersaglio degli incantesimi)
+const silhouette = (x, y, s = 1, c = '#0a0614') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-18 30 Q-22 6 -10 -6 Q-14 -20 -4 -26 Q0 -16 6 -24 Q16 -18 10 -6 Q24 6 18 30Z" fill="${c}" ${O(1.4)}/><circle cx="-4" cy="-8" r="2.4" fill="#ff4a4a"/><circle cx="6" cy="-8" r="2.4" fill="#ff4a4a"/></g>`;
+// magie illustrate: una scena per ogni tipo di effetto
+function magicScene(act, P, r, g) {
+  const fx = `url(#${g}fx)`, go = `url(#${g}go)`;
+  switch (act) {
+    case 'destroy': return silhouette(100, 92, 1.3) + `<path d="M150 0 L104 70" stroke="${P.fx}" stroke-width="14" opacity=".5" stroke-linecap="round"/><path d="M150 0 L104 70" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="102" cy="74" r="20" fill="${fx}"/>` + Array.from({ length: 10 }, () => { const a = r() * Math.PI * 2; return `<path d="M102 74 L${102 + Math.cos(a) * 46} ${74 + Math.sin(a) * 40}" stroke="${P.acc}" stroke-width="2.5"/>`; }).join('');
+    case 'destroyAll': return [50, 100, 150].map(x => silhouette(x, 96, .9) + `<circle cx="${x}" cy="80" r="18" fill="${fx}" opacity=".85"/>`).join('') + Array.from({ length: 5 }, (_, i) => `<path d="M${20 + i * 40} 0 L${40 + i * 30} 70" stroke="#fff" stroke-width="3" opacity=".8"/>`).join('');
+    case 'coreShoot': return silhouette(100, 96, 1.2) + Array.from({ length: 4 }, (_, i) => { const x = 70 + i * 20, y = 40 - (i % 2) * 14; return `<path d="M100 84 Q${x} ${y + 30} ${x} ${y}" stroke="${P.fx}" stroke-width="2" fill="none" opacity=".7" stroke-dasharray="3 3"/><circle cx="${x}" cy="${y}" r="7" fill="${go}" ${O(1.2)}/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff"/>`; }).join('');
+    case 'exhaust': return silhouette(100, 92, 1.3, '#16223a') + `<path d="M64 70 Q100 60 136 70 M60 92 Q100 82 140 92 M66 112 Q100 104 134 112" stroke="#cfd8e8" stroke-width="5" fill="none" ${O(0)}/>` + Array.from({ length: 6 }, (_, i) => `<circle cx="${66 + i * 14}" cy="${70 + (i % 2) * 22}" r="3" fill="none" stroke="#fff" stroke-width="1.4"/>`).join('') + `<text x="140" y="44" font-size="16" fill="#fff" opacity=".9">Z z</text>`;
+    case 'bounce': return Array.from({ length: 5 }, (_, i) => `<ellipse cx="100" cy="70" rx="${60 - i * 10}" ry="${40 - i * 7}" fill="none" stroke="${i % 2 ? P.light : P.fx}" stroke-width="3" opacity="${.8 - i * .1}" transform="rotate(${i * 25} 100 70)"/>`).join('') + silhouette(100, 74, .6);
+    case 'boost': case 'grant': return `<path d="M60 130 Q100 0 140 130" fill="${P.fx}" opacity=".25"/>` + silhouette(100, 90, 1.3, P.dark) + Array.from({ length: 5 }, (_, i) => `<path d="M${64 + i * 18} ${120 - (i % 2) * 20} l8 -12 8 12 h-5 v10 h-6 v-10Z" fill="${go}" ${O(1)}/>`).join('');
+    case 'weaken': return silhouette(100, 92, 1.3) + `<path d="M60 60 Q100 100 140 60 M60 80 Q100 120 140 80" stroke="#8a8a9a" stroke-width="6" fill="none" ${O(0)}/>` + Array.from({ length: 4 }, (_, i) => `<path d="M${68 + i * 22} 30 l8 12 8 -12 h-5 v-10 h-6 v10Z" fill="${P.acc}" ${O(1)}/>`).join('');
+    case 'draw': case 'seek': return Array.from({ length: 5 }, (_, i) => { const a = -40 + i * 20; return `<g transform="rotate(${a} 100 120)"><rect x="88" y="30" width="24" height="34" rx="3" fill="#fff" ${O(1.2)}/><rect x="91" y="33" width="18" height="28" rx="2" fill="${P.main}" opacity=".8"/>${sparkle(100, 47, 5, '#fff')}</g>`; }).join('');
+    case 'heal': return `<path d="M80 0 H120 L130 140 H70Z" fill="#fff6c0" opacity=".3"/><path d="M100 104 l-24 -24 a14 14 0 0 1 24 -18 a14 14 0 0 1 24 18Z" fill="#ff7a92" ${O(1.6)}/><path d="M86 70 q3 -8 10 -8" stroke="#fff" stroke-width="2.5" fill="none"/>` + Array.from({ length: 6 }, () => `<path d="M${40 + r() * 120} ${20 + r() * 90} q3 -8 0 -14 q-3 6 0 14Z" fill="#fff" opacity=".85"/>`).join('');
+    case 'mill': return Array.from({ length: 12 }, () => { const x = 30 + r() * 140, y = 10 + r() * 110, a = r() * 80 - 40; return `<rect x="${x}" y="${y}" width="14" height="18" rx="2" fill="#f4f0e6" ${O(1)} transform="rotate(${a} ${x} ${y})"/>`; }).join('') + `<path d="M0 100 Q50 80 100 100 T200 96" stroke="${P.light}" stroke-width="6" fill="none" opacity=".6"/>`;
+    case 'revive': case 'raise': return `<path d="M60 120 h80 l-6 10 h-68Z" fill="#6a6a7a" ${O(1.4)}/><path d="M80 120 V70 Q80 56 100 56 Q120 56 120 70 V120Z" fill="#9a9aa8" ${O(1.6)}/><path d="M100 0 V56" stroke="${P.light}" stroke-width="16" opacity=".25"/><path d="M92 112 Q90 90 100 84 Q110 90 108 112" fill="${P.fx}" opacity=".85" ${O(1)}/>`;
+    case 'barrier': return silhouette(100, 104, 1) + `<path d="M40 122 Q40 30 100 26 Q160 30 160 122Z" fill="#bfefff" opacity=".35" ${O(1.8)}/><path d="M54 110 Q56 46 100 40" stroke="#fff" stroke-width="3" fill="none" opacity=".8"/>` + Array.from({ length: 6 }, (_, i) => `<path d="M${50 + i * 20} 120 l10 -18 10 18Z" fill="none" stroke="#fff" stroke-width=".8" opacity=".5"/>`).join('');
+    case 'change': return silhouette(64, 92, 1) + silhouette(136, 92, 1, P.dark) + `<path d="M70 50 Q100 26 130 50 M130 50 l-10 -2 M130 50 l-2 -10 M130 104 Q100 128 70 104 M70 104 l10 2 M70 104 l2 10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    case 'rally': case 'refresh': return `<circle cx="100" cy="74" r="40" fill="none" stroke="${go}" stroke-width="6"/><path d="M140 74 l-8 -10 M140 74 l8 -10" stroke="${go}" stroke-width="5" stroke-linecap="round"/>` + silhouette(100, 82, .9, P.dark);
+    case 'coreCharge': return Array.from({ length: 6 }, (_, i) => { const x = 50 + i * 20, y = 60 + (i % 2) * 24; return `<circle cx="${x}" cy="${y}" r="10" fill="${go}" ${O(1.4)}/><circle cx="${x - 3}" cy="${y - 3}" r="3" fill="#fff"/>`; }).join('') + `<path d="M100 140 V20" stroke="${P.light}" stroke-width="20" opacity=".15"/>`;
+    case 'smashNexus': return `<path d="M80 124 L84 40 H116 L120 124Z" fill="${P.dark}" ${O(1.6)}/><path d="M100 36 L92 62 L106 70 L96 100 L108 124" stroke="#fff36b" stroke-width="4" fill="none"/><path d="M76 50 l-14 -8 M124 50 l14 -8 M70 80 l-16 2 M130 80 l16 2" stroke="#fff36b" stroke-width="3"/>`;
+    case 'discard': return Array.from({ length: 4 }, (_, i) => `<rect x="${60 + i * 22}" y="${40 + (i % 2) * 18}" width="22" height="30" rx="3" fill="#f4f0e6" ${O(1.2)} transform="rotate(${-20 + i * 14} ${71 + i * 22} ${55})"/>`).join('') + `<path d="M60 110 L140 40" stroke="${P.fx}" stroke-width="6" stroke-linecap="round" opacity=".8"/>`;
+    default: return `<circle cx="100" cy="70" r="30" fill="${fx}" opacity=".7"/>` + silhouette(100, 92, 1);
+  }
+}
+// atmosfera dei Nexus: cielo, nuvole o stelle, raggi di luce
+function nexusSky(P, r) {
+  const v = Math.floor(r() * 4);
+  const sky = [`<path d="M0 0 H200 V90 H0Z" fill="${P.light}" opacity=".12"/>`, `<path d="M0 0 H200 V90 H0Z" fill="#ff9a4a" opacity=".18"/><circle cx="${30 + r() * 140}" cy="70" r="24" fill="#ffd27a" opacity=".6"/>`,
+    Array.from({ length: 28 }, () => `<circle cx="${r() * 200}" cy="${r() * 80}" r="${.4 + r() * .9}" fill="#fff" opacity=".9"/>`).join('') + `<path d="M0 0 H200 V90 H0Z" fill="#05081e" opacity=".35"/>`,
+    Array.from({ length: 4 }, (_, i) => `<ellipse cx="${20 + i * 55 + r() * 10}" cy="${16 + r() * 20}" rx="${22 + r() * 14}" ry="7" fill="#fff" opacity=".5"/>`).join('')][v];
+  const beams = Array.from({ length: 3 }, (_, i) => `<path d="M${40 + i * 50 + r() * 20} 0 L${20 + i * 50} 140 L${50 + i * 50} 140Z" fill="#fff" opacity=".06"/>`).join('');
+  return sky + beams;
+}
+// Brave: l'oggetto su un piedistallo che si carica di energia
+function braveStage(P, r, g) {
+  return `<path d="M60 130 L70 112 H130 L140 130Z" fill="#5a5a6a" ${O(1.4)}/><path d="M70 112 H130 V106 H70Z" fill="url(#${g}go)" ${O(1.2)}/>` + Array.from({ length: 6 }, (_, i) => `<path d="M${100 + Math.cos(i) * 20} 106 Q${100 + Math.cos(i) * 60} ${60 - i * 6} ${100 + Math.cos(i + 1) * 30} ${20 + i * 4}" stroke="${P.fx}" stroke-width="2" fill="none" opacity=".55"/>`).join('');
+}
 const ART_CACHE = {}; let ART_N = 0;
 function cardArtBase(def) {
   if (ART_CACHE[def.id]) return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
@@ -594,7 +708,7 @@ function cardArtBase(def) {
   // inquadratura: figura intera, primo piano, dal basso o di lato
   const cam = X ? 'full' : pick(rc, ['full', 'full', 'close', 'low', 'side']);
   const camT = cam === 'close' ? 'translate(100 118) scale(1.28) translate(-100 -92)' : cam === 'low' ? 'translate(0 8) translate(100 124) scale(1.12) translate(-100 -124)' : cam === 'side' ? `translate(${rc() < .5 ? -22 : 22} 0)` : '';
-  const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { hue: Math.round((r() - .5) * 30), sat: (.9 + r() * .45).toFixed(2), bri: (.92 + r() * .16).toFixed(2), sc: (X ? 1.04 : .92 + r() * .12).toFixed(2), flip: r() < .5 ? -1 : 1 };
+  const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { hue: Math.round((r() - .5) * 30), sat: (1.05 + r() * .4).toFixed(2), bri: (.92 + r() * .16).toFixed(2), sc: (X ? 1.04 : .92 + r() * .12).toFixed(2), flip: r() < .5 ? -1 : 1 };
   const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${vary.sc * vary.flip} ${vary.sc}) translate(-100 -124)" style="filter:hue-rotate(${vary.hue}deg) saturate(${vary.sat}) brightness(${vary.bri})">${body0}</g></g>` : body0;
   const deco = nameDeco(def, P, seeded(def.id + 'deco'), g);
   const crown = X && X.crown ? `<g transform="translate(0 -4)">${''}</g>` : '';
@@ -602,7 +716,17 @@ function cardArtBase(def) {
   const zframe = def.rarity === 'Z' ? `<g opacity=".85">${Array.from({ length: 9 }, () => `<circle cx="${(8 + r() * 184).toFixed(1)}" cy="${(6 + r() * 60).toFixed(1)}" r="${(.6 + r() * 1.2).toFixed(1)}" fill="#fff"/>`).join('')}</g><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="#cfe0ff" stroke-width="2.5"/><rect x="6" y="6" width="188" height="128" rx="5" fill="none" stroke="#8a6aff" stroke-width="1" stroke-dasharray="2 4"/><text x="186" y="24" text-anchor="end" font-size="20" fill="#e8eeff" opacity=".9" style="filter:drop-shadow(0 0 4px #8ab4ff)">${def.glyph || ''}</text>` : '';
   const frame = def.rarity === 'Z' ? zframe : def.rarity === 'K' ? `<defs><linearGradient id="${g}rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset=".25" stop-color="#ffd34d"/><stop offset=".5" stop-color="#5af0a0"/><stop offset=".75" stop-color="#5ab4ff"/><stop offset="1" stop-color="#c47bff"/></linearGradient></defs><rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}rb)" stroke-width="4"/>${sparkle(14, 14, 7)}${sparkle(186, 126, 7)}${sparkle(186, 14, 5)}${sparkle(14, 126, 5)}`
     : X ? `<rect x="3" y="3" width="194" height="134" rx="6" fill="none" stroke="url(#${g}go)" stroke-width="3"/>${sparkle(14, 14, 6)}${sparkle(186, 126, 6)}` : '';
-  ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${background(def, P, r, g, { speed: action })}${sceneLayer(def, P, seeded(def.id + 'sl'), g)}${xfx}${deco.back}${body}${deco.front}${crown}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
+  // v23.7: paesaggio, ora del giorno, simbolo dietro la creatura, particelle; magie, Nexus e Brave illustrati
+  const rb = seeded(def.id + 'bio'), bi = Math.floor(rb() * 4), biome = bi && BIOME[def.color] && BIOME[def.color][bi] ? BIOME[def.color][bi](P, rb) : '';
+  const tod = TINT[Math.floor(seeded(def.id + 'tod')() * TINT.length)], tint = tod ? `<rect width="200" height="140" fill="${tod[0]}" opacity="${tod[1]}"/>` : '';
+  const rbd = seeded(def.id + 'bd'), creature = !['sigil', 'place', 'item'].includes(kind);
+  const bd = creature && !X ? backdrop(action ? pick(rbd, ['speed', 'burst', 'speed']) : pick(rbd, BACKDROPS), P, rbd, g) : '';
+  const rp = seeded(def.id + 'pt'), pk = pick(rp, PARTS[def.color] || ['mote']), parts = particles(pk, P, rp, 6 + Math.floor(rp() * 9));
+  let main = body;
+  if (kind === 'sigil') main = magicScene(opt.act, P, seeded(def.id + 'mg'), g) + `<g transform="translate(6 6) scale(.3)" opacity=".95">${DRAW.sigil(r, P, g, opt)}</g>`;
+  else if (kind === 'place') main = nexusSky(P, seeded(def.id + 'sky')) + body;
+  else if (kind === 'item') main = braveStage(P, seeded(def.id + 'st'), g) + `<g transform="translate(100 66) scale(.82) translate(-100 -70)">${body}</g>`;
+  ART_CACHE[def.id] = `<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrazione di ${def.name.replace(/"/g, '')}">${defs(g, P)}${background(def, P, r, g, { speed: action, noScene: !!biome })}${biome || (kind === 'sigil' ? '' : sceneLayer(def, P, seeded(def.id + 'sl'), g))}${tint}${bd}${xfx}${deco.back}${main}${deco.front}${parts}${crown}<rect width="200" height="140" fill="url(#${g}vg)"/>${frame}</svg>`;
   return ART_CACHE[def.id].replaceAll('__G__', 'g' + (++ART_N));
 }
 

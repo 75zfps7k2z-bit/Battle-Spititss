@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.6';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.7';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -2052,7 +2052,7 @@ function miniCard(c, pid, mode) {
   return miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode);
 }
 function miniInner(c, d, col, col2, cols, cost, body, acts, ok, an, mode) {
-  return `<div class="mc r${d.rarity} ${cols[1] ? 'bi' : ''} ${mode === 'hand' ? 'hand' : ''} ${c.exhausted && mode !== 'hand' ? 'ex' : ''} ${ok ? 'ok' : ''} ${d.rarity === 'X' ? 'X' : ''} ${an.cls}" style="--c:${col};--c2:${col2};${an.style}" data-uid="${c.uid}" data-cid="${d.id}" ${mode === 'pick' ? 'tabindex="0" role="button"' : ''}>
+  return `<div class="mc r${d.rarity} ${mode === 'field' ? 'onf c-' + d.color : ''} ${cols[1] ? 'bi' : ''} ${mode === 'hand' ? 'hand' : ''} ${c.exhausted && mode !== 'hand' ? 'ex' : ''} ${ok ? 'ok' : ''} ${d.rarity === 'X' ? 'X' : ''} ${an.cls}" style="--c:${col};--c2:${col2};${an.style}" data-uid="${c.uid}" data-cid="${d.id}" ${mode === 'pick' ? 'tabindex="0" role="button"' : ''}>
     <div class="top"><div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div><div class="nm">${esc(d.name)}</div>${gemsHTML(d, true)}</div>
     <div class="art">${cardArt(d)}</div>${body}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }

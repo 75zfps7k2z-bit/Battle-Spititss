@@ -863,3 +863,14 @@ body[data-field]:not([data-field=std]) #game.on .zones,body[data-field]:not([dat
 /* v23.9: la collezione non disegna né anima le carte fuori dallo schermo */
 #collGrid > .fc, #edPool > .edc{content-visibility:auto;contain-intrinsic-size:auto 300px}
 .lazysent{grid-column:1/-1;height:2px}
+
+/* v24.1: Il tuo stile */
+.styl .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin:4px 0}
+.stb{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:8px;font-size:13px}
+.stb i{height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.stb u{display:block;height:100%;background:linear-gradient(90deg,#5ab4ff,#ffd34d)}
+.stb b{text-align:right;font-weight:600}
+.stul{margin:4px 0 8px 18px;padding:0;font-size:13.5px}
+.styl .pill .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.stdeck{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13.5px;display:grid;gap:3px}
+.stdeck .cnm,.styl .cnm{cursor:pointer;text-decoration:underline dotted}
+.styl .stgrid{grid-auto-rows:min-content;align-items:center}

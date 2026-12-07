@@ -856,10 +856,11 @@ function aiStyleFor(defs) {
 }
 // livello «casual» (per la storia): IA normale che a volte gioca come quella facile
 const CASUAL_P = (typeof globalThis !== 'undefined' && globalThis.CASUAL_P != null) ? globalThis.CASUAL_P : .4;
-function makeAI(level = 'normal') {
+// mods (v24.1): { add: {c, slack, chump, keep, magic, nexus, swarm, big} } somma allo stile; { set: {...} } lo sostituisce (bot «ombra»)
+function makeAI(level = 'normal', mods) {
   if (String(level).startsWith('casual')) {
     const P = +String(level).split('-')[1] / 100 || CASUAL_P;
-    const e = makeAI('easy'), n = makeAI('normal'), pick = () => Math.random() < P ? e : n;
+    const e = makeAI('easy'), n = makeAI('normal', mods), pick = () => Math.random() < P ? e : n;
     const wrap = k => function (...args) { const t = pick(); return t[k].apply(t, args); };
     return { level, get style() { return n.style; }, mulligan: (...a) => n.mulligan(...a), choose: wrap('choose'), summonCores: wrap('summonCores'), main: wrap('main'), attack: wrap('attack'), flash: wrap('flash') };
   }
@@ -872,6 +873,7 @@ function makeAI(level = 'normal') {
         const p = g.P(pid), all = [...p.deck, ...p.hand, ...p.field, ...p.trash].map(c => c.def);
         const s = aiStyleFor(all), k = level === 'easy' ? 0 : AI_STYLE_SCALE;
         this.style = { name: s.name }; for (const x in s) if (x !== 'name') this.style[x] = s[x] * k;
+        if (mods && level !== 'easy') { if (mods.set) Object.assign(this.style, mods.set, { name: mods.name || this.style.name }); for (const x in mods.add || {}) this.style[x] = (this.style[x] || 0) + mods.add[x]; }
         if (level !== 'easy') g.log(`Strategia di ${p.name}: ${s.name}.`);
       }
       return this.style;

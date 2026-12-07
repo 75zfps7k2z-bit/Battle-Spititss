@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.0';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.1';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -616,7 +616,10 @@ function renderComboDecks() {
   if (story && !save.story.started) { $('deckList').innerHTML = `<div class="item"><span>Inizia la storia per avere una collezione.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
   const avail = story ? id => Math.min(maxCopies(id), save.story.coll[id] || 0) : id => maxCopies(id);
   const list = COMBOS.map(k => { const ids = comboDeck(k.id, avail), r = comboReport(ids), me = r.combos.find(x => x.id === k.id); return { k, ids, sc: r.score, act: me ? me.act : 0 }; });
-  $('deckList').innerHTML = `<p class="mute">Mazzi costruiti attorno a una combo: due ruoli che si aiutano a vicenda, nello stesso colore o tra due colori.${story ? ' Usano solo le carte che possiedi.' : ''}</p>` + list.map((x, i) => `<div class="item"><div style="flex:1;min-width:240px"><h3>${esc(x.k.name)}</h3>
+  // v24.1: con lo studio dello stile attivo, prima le combo adatte a te
+  const S0 = save.style; let fitIds = [];
+  if (S0 && S0.on && S0.tot && S0.tot.g >= 3) { const f = styFeat(sty().tot); list.sort((a, b) => styComboFit(b.k, f) - styComboFit(a.k, f)); fitIds = list.slice(0, 3).map(x => x.k.id); }
+  $('deckList').innerHTML = `<p class="mute">Mazzi costruiti attorno a una combo: due ruoli che si aiutano a vicenda, nello stesso colore o tra due colori.${story ? ' Usano solo le carte che possiedi.' : ''}</p>` + list.map((x, i) => `<div class="item"><div style="flex:1;min-width:240px"><h3>${esc(x.k.name)}${fitIds.includes(x.k.id) ? ' <span class="pill">adatto al tuo stile</span>' : ''}</h3>
     <div class="row mute" style="font-size:14px"><span class="dots6">${x.k.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span>${comboBar(x.sc)}<span>${TAGS[x.k.a].it} + ${TAGS[x.k.b].it}</span>${x.ids.length < 40 ? '<span class="warn">Ti mancano carte</span>' : ''}</div><p class="mute" style="font-size:13px;margin:4px 0 0">${esc(x.k.desc)}</p></div>
     <div class="row"><button data-cv="${i}">Vedi carte</button><button class="main" data-cs="${i}" ${x.ids.length >= 40 ? '' : 'disabled'}>Salva nei miei mazzi</button></div></div>`).join('');
   $('deckList').onclick = e => {
@@ -2248,8 +2251,8 @@ const Human = {
   attack: g => new Promise(r => { attackDone = r; renderGame(); }),
   flash: g => g.P(HUMAN).hand.some(c => g.canPlay(HUMAN, c)) ? new Promise(r => { flashDone = r; renderGame(); }) : Promise.resolve(),
 };
-function botFor(level) {
-  const base = makeAI(level);
+function botFor(level, mods) {
+  const base = makeAI(level, mods);
   const origChoose = base.choose;
   base.choose = async function (...a) { await fxIdle(); await sleep(ms(380)); return origChoose.apply(this, a); };
   return base;
@@ -2264,7 +2267,7 @@ function startGame(cfg) {
     $('preview').innerHTML = '<p class="mute"><span class="hv">Passa sopra una carta per vederla per intero</span><span class="tc">Tocca una carta per vedere tutte le sue specifiche</span></p>';
     let lastTurn = -1;
     pend = {}; pout = {}; pdraw = { 0: 0, 1: 0 }; ptrash = { 0: 0, 1: 0 }; magicPile = { 0: [], 1: [] }; playedIds = []; tutOn = !!cfg.tutorial;
-    G = new Game(CARDS, [cfg.mine, cfg.foe], [Human, botFor(cfg.level)], {
+    G = new Game(CARDS, [cfg.mine, cfg.foe], [Human, botFor(cfg.level, cfg.aiMods)], {
       names: ['Tu', cfg.foeName], rules: cfg.rules,
       onChange: () => { if (id !== gameId) return; scheduleRender(); if (G && G.winner != null) for (const k of ['mainDone', 'attackDone', 'flashDone']) { const r = { mainDone, attackDone, flashDone }[k]; if (r) { if (k === 'mainDone') mainDone = null; if (k === 'attackDone') attackDone = null; if (k === 'flashDone') flashDone = null; setTimeout(r); } } if (G && G.turn !== lastTurn && G.phase === 'start') { lastTurn = G.turn; HOOK.turn.forEach(f => { try { f(G, cfg); } catch (e) { console.error(e); } }); fxq.push(() => banner(G.active === HUMAN ? 'Il tuo turno' : `Turno di ${G.P(1).name}`)); runFx(); } },
       fx: e => { if (id === gameId) onFx(e); },
@@ -2510,6 +2513,7 @@ function initOpts() {
   $('volFx').onchange = () => sfx('enter');
   $('volMus').oninput = () => { save.volMus = +$('volMus').value; persist(); auInit(); auVol(); };
   $('bigText').onchange = () => { save.bigText = $('bigText').checked; persist(); applyLook(); };
+  if ($('styOnHome')) { $('styOnHome').checked = !!(save.style && save.style.on); $('styOnHome').onchange = () => { sty().on = $('styOnHome').checked; persist(); toast($('styOnHome').checked ? 'Studio del tuo stile attivo: lo trovi nel Profilo.' : 'Studio del tuo stile spento.'); }; }
 }
 HOOK.home.push(() => {
   initOpts(); applyLook(); checkSets();
@@ -2582,6 +2586,195 @@ $('saveGo') && ($('saveGo').onclick = async () => {
 });
 
 applyLook();
+
+// ================= v24.1 · studio del modo di giocare =================
+// Registra (solo se attivo) come giochi: attacchi, blocchi, magie, Nexus, evocazioni. Lo usa per: bot che ti contrastano,
+// bot «ombra» che giocano come te, regole imparate dalle tue partite vinte, difficoltà adattiva, mazzi avversari che ti contrastano,
+// consigli di mazzi e analisi dei tuoi mazzi. Nella storia si attiva solo dopo averla completata una volta.
+HOOK.fx = HOOK.fx || [];
+const STY_K = ['g', 'atkOpp', 'atk', 'risky', 'blkOpp', 'blk', 'chump', 'magMain', 'magFlash', 'nexus', 'summons', 'sumCost', 'turns', 'spirits', 'lv'];
+function sty() {
+  const s = save.style = save.style || {};
+  for (const b of ['tot', 'win', 'loss']) { s[b] = s[b] || {}; for (const k of STY_K) s[b][k] = s[b][k] || 0; }
+  s.recent = s.recent || {}; s.decks = s.decks || {}; s.colors = s.colors || {};
+  return s;
+}
+let STYG = null;
+const styOn = () => !!(save.style && save.style.on);
+const storyDoneOnce = () => (save.story.done || []).includes(24);
+const styModeOk = mode => mode === 'free' || mode === 'tower' || (mode === 'story' && storyDoneOnce());
+// caratteristiche (0–1 o medie) di un gruppo di partite
+function styFeat(b) {
+  const r = (a, c, d = 0) => c ? a / c : d, mag = b.magMain + b.magFlash;
+  return { n: b.g, atkRate: r(b.atk, b.atkOpp, .6), risky: r(b.risky, b.atk, .15), blkRate: r(b.blk, b.blkOpp, .5), chump: r(b.chump, b.blk, .2),
+    magShare: r(mag, mag + b.summons, .2), flash: r(b.magFlash, mag, .2), nexusPG: r(b.nexus, b.g, .3), avgCost: r(b.sumCost, b.summons, 3.8), spirits: r(b.spirits, b.turns, 2), lv: r(b.lv, b.turns, 1.5) };
+}
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+// bot «ombra»: stile ricavato dal tuo modo di giocare
+function styImitate(f) {
+  return { c: clampN((.65 - f.atkRate) * 4, -2, 2), slack: clampN(Math.round((f.risky - .15) * 8000), -1000, 4000), chump: clampN((f.chump - .25) * 6, -1, 3),
+    keep: f.flash > .35 ? 1 : 0, magic: clampN(f.magShare * 6, 0, 2), nexus: clampN(f.nexusPG * 1.5, 0, 2), swarm: f.avgCost < 3.4 ? 1.5 : 0, big: f.avgCost > 4.4 ? 1.5 : 0 };
+}
+// bot che ti contrasta
+function styCounter(f) {
+  const a = { c: 0, slack: 0, chump: 0 };
+  if (f.atkRate > .7) { a.c += .7; a.chump += 1; }          // attacchi molto: il bot tiene difensori
+  if (f.atkRate < .4) { a.c -= .5; a.slack += 800; }         // attacchi poco: il bot spinge
+  if (f.blkRate < .35) { a.c -= .5; a.slack += 1500; }       // blocchi poco: il bot attacca di più
+  if (f.blkRate > .7) a.slack -= 800;                        // blocchi tanto: il bot attacca solo se è più forte
+  if (f.flash > .35) a.slack -= 800;                         // usi molte Flash: il bot non attacca al limite
+  return a;
+}
+// regole imparate: cosa fai di diverso nelle partite che vinci
+function styLearned() {
+  const s = sty(); if (s.win.g < 5 || s.loss.g < 5) return { add: {}, rules: [] };
+  const w = styFeat(s.win), l = styFeat(s.loss), add = {}, rules = [];
+  if (w.atkRate - l.atkRate > .08) { add.c = -.5; rules.push('Quando vinci attacchi più spesso: i bot diventano più aggressivi.'); }
+  if (l.atkRate - w.atkRate > .08) { add.c = .5; rules.push('Quando vinci attacchi con più pazienza: i bot tengono più difensori.'); }
+  if (w.risky - l.risky > .08) { add.slack = 800; rules.push('Vinci quando osi attacchi rischiosi: i bot osano di più.'); }
+  if (l.risky - w.risky > .08) { add.slack = -800; rules.push('Vinci quando attacchi solo da più forte: i bot fanno lo stesso.'); }
+  if (w.chump - l.chump > .1) { add.chump = .8; rules.push('Vinci quando sacrifichi spiriti per salvare vite: i bot lo fanno anche loro.'); }
+  if (w.magShare - l.magShare > .06) { add.magic = .6; rules.push('Vinci quando usi più magie: i bot le giocano più volentieri.'); }
+  if (w.nexusPG - l.nexusPG > .4) { add.nexus = .6; rules.push('Vinci quando schieri Nexus: i bot li giocano prima.'); }
+  return { add, rules };
+}
+// difficoltà adattiva: le ultime partite della modalità
+const STY_LAD = ['easy', 'casual-70', 'casual-40', 'normal', 'hard', 'expert'];
+function styShift(mode) {
+  const r = (sty().recent[mode] || []).slice(-8); if (r.length < 4) return 0;
+  const w = r.filter(Boolean).length / r.length;
+  return w >= .9 ? 2 : w >= .7 ? 1 : w <= .1 ? -2 : w <= .3 ? -1 : 0;
+}
+function styLevel(level, k) {
+  if (!k) return level; let i = STY_LAD.indexOf(level);
+  if (i < 0 && String(level).startsWith('casual')) i = +String(level).split('-')[1] >= 55 ? 1 : 2;
+  if (i < 0) i = 3;
+  return STY_LAD[clampN(i + k, 0, STY_LAD.length - 1)];
+}
+const colsOfDeck = ids => { const n = {}; for (const id of ids || []) if (CARDS[id]) for (const c of CARDS[id].colors || [CARDS[id].color]) n[c] = (n[c] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]); };
+// mazzo avversario che ti contrasta: 2 carte (×3) dei suoi colori scelte contro il tuo mazzo e il tuo stile
+function styCounterDeck(foe, mine, f) {
+  const fc = colsOfDeck(foe).slice(0, 2), mc = colsOfDeck(mine).slice(0, 2); if (!fc.length || !mc.length) return { ids: foe, add: [] };
+  const fxs = d => [...(d.effects || []), ...(d.brave ? d.brave.effects || [] : [])], kws = d => [...(d.kw || []), ...(d.brave ? d.brave.kw || [] : [])];
+  const score = d => (fxs(d).some(e => e.if && mc.includes(e.if.foe)) ? 3 : 0) + (kws(d).some(k => k.k === 'armor' && k.colors.some(c => mc.includes(c))) ? 2 : 0)
+    + (f.nexusPG >= .5 && fxs(d).some(e => e.actions.some(a => /Nexus$/.test(a.do))) ? 2 : 0) + (f.magShare > .25 && fxs(d).some(e => e.trigger === 'foeMagic') ? 1.5 : 0)
+    + (f.atkRate > .7 && fxs(d).some(e => e.trigger === 'foeAttack' || e.trigger === 'block') ? 1 : 0) + (f.avgCost < 3.4 && fxs(d).some(e => e.actions.some(a => a.do === 'destroyAll')) ? 1.5 : 0);
+  const cand = Object.keys(CARDS).filter(id => { const d = CARDS[id]; return !['K', 'Z'].includes(d.rarity) && (d.colors || [d.color]).every(c => fc.includes(c)) && !foe.includes(id) && score(d) >= 1.5; })
+    .sort((a, b) => score(CARDS[b]) - score(CARDS[a]) || (CARD_RATING[b] || .5) - (CARD_RATING[a] || .5)).slice(0, 2);
+  if (!cand.length) return { ids: foe, add: [] };
+  const out = [...new Set(foe)].filter(id => !['K', 'X', 'Z'].includes(CARDS[id].rarity)).sort((a, b) => (CARD_RATING[a] || .5) - (CARD_RATING[b] || .5)).slice(0, cand.length);
+  let ids = foe.filter(id => !out.includes(id)); const free = 40 - ids.length;
+  for (let i = 0; i < free; i++) ids.push(cand[i % cand.length]);
+  return { ids, add: cand };
+}
+// inizio partita: contrasto, regole imparate, difficoltà adattiva, mazzo avversario
+HOOK.start.push(cfg => {
+  STYG = null;
+  if (!styOn() || cfg.puzzle || cfg.tutorial || cfg.mode === 'draft') return;
+  STYG = Object.fromEntries(STY_K.map(k => [k, 0])); STYG.g = 1;
+  if (cfg.shadow || !styModeOk(cfg.mode)) return;
+  const s = sty(), f = styFeat(s.tot), notes = [];
+  if (s.tot.g < 3) return;
+  const add = styCounter(f), L = styLearned();
+  for (const k in L.add) add[k] = (add[k] || 0) + L.add[k];
+  const k = styShift(cfg.mode), level = styLevel(cfg.level, k);
+  if (k) notes.push(k > 0 ? 'avversario più forte (vinci spesso)' : 'avversario più morbido (perdi spesso)');
+  const cd = styCounterDeck(cfg.foe, cfg.mine, f);
+  if (cd.add.length) notes.push('nel suo mazzo: ' + cd.add.map(id => '«' + CARDS[id].name + '»').join(', '));
+  setTimeout(() => toast('Il bot ha studiato il tuo stile' + (notes.length ? ': ' + notes.join('; ') : '') + '.'), 600);
+  return { ...cfg, level, foe: cd.ids, aiMods: { add } };
+});
+// registrazione delle mosse
+HOOK.fx.push(e => {
+  if (!STYG || !G) return;
+  if (e.k === 'attack' && e.pid === HUMAN) { const a = G.P(HUMAN).field.find(c => c.uid === e.uid); STYG.atk++;
+    if (a && G.spirits(1 - HUMAN).some(c => !c.exhausted && G.level(c) > 0 && G.bp(c) >= G.bp(a))) STYG.risky++; }
+  if (e.k === 'block' && e.pid === HUMAN) { const b = G.P(HUMAN).field.find(c => c.uid === e.uid), a = G.P(1 - HUMAN).field.find(c => c.uid === e.vs); STYG.blk++; if (a && b && G.bp(b) < G.bp(a)) STYG.chump++; }
+  if (e.k === 'magic' && e.pid === HUMAN) { if (G.active !== HUMAN || G.flashWindow === HUMAN) STYG.magFlash++; else STYG.magMain++; }
+  if (e.k === 'enter' && e.pid === HUMAN) { const c = G.P(HUMAN).field.find(x => x.uid === e.uid); if (c) { if (c.def.type === 'nexus') STYG.nexus++; else { STYG.summons++; STYG.sumCost += c.def.cost; } } }
+});
+{ const at = Human.attack, ch = Human.choose;
+  Human.attack = g => { if (STYG && g === G) { const sp = g.spirits(HUMAN); STYG.atkOpp += sp.filter(c => g.canAttack(HUMAN, c)).length; STYG.turns++; STYG.spirits += sp.length; STYG.lv += sp.length ? sp.reduce((s, c) => s + g.level(c), 0) / sp.length : 0; } return at(g); };
+  Human.choose = (g, pid, prompt, options, optional, ctx = {}) => { if (STYG && ctx.attacker && optional) STYG.blkOpp++; return ch(g, pid, prompt, options, optional, ctx); };
+}
+HOOK.game.push((win, cfg, played) => {
+  if (!STYG || !styOn()) return; const s = sty(), G0 = STYG; STYG = null;
+  if (!G0.atkOpp && !G0.blkOpp && !G0.summons) return;
+  for (const b of ['tot', win ? 'win' : 'loss']) for (const k of STY_K) s[b][k] += G0[k];
+  (s.recent[cfg.mode] = s.recent[cfg.mode] || []).push(win ? 1 : 0); s.recent[cfg.mode] = s.recent[cfg.mode].slice(-10);
+  for (const c of colsOfDeck(cfg.mine).slice(0, 2)) { const x = s.colors[c] = s.colors[c] || [0, 0]; x[0]++; if (win) x[1]++; }
+  if (cfg.mine && !cfg.shadow) { const key = deckKey(cfg.mine), d = s.decks[key] = s.decks[key] || { name: cfg.deckName || 'Mazzo', ids: [...cfg.mine].sort(), g: 0, w: 0, cards: {} };
+    d.g++; if (win) d.w++; if (cfg.deckName) d.name = cfg.deckName;
+    for (const id of new Set(cfg.mine)) { const x = d.cards[id] = d.cards[id] || [0, 0]; if ((played || []).includes(id)) { x[0]++; if (win) x[1]++; } }
+    const keys = Object.keys(s.decks); if (keys.length > 12) { keys.sort((a, b) => s.decks[a].g - s.decks[b].g); delete s.decks[keys[0]]; } }
+  persist();
+});
+// combo adatte al tuo stile
+function styComboFit(k, f) {
+  const like = { atkKill: f.atkRate, pressure: f.atkRate + f.risky, swarm: 1 - f.avgCost / 6, blockRefresh: f.blkRate, heal: f.blkRate * .8, armor: f.blkRate * .8, bounce: f.blkRate * .6,
+    magic: f.magShare * 2.5, flash: f.flash * 2, draw: f.magShare * 2, ramp: f.avgCost / 6 + f.lv / 4, big: f.avgCost / 5, coreRemove: .5, revive: .5, exhaust: f.atkRate * .7, weaken: f.blkRate * .7, mill: .4, reaction: f.flash * 1.5 };
+  return (like[k.a] ?? .5) + (like[k.b] ?? .5);
+}
+function styDesc(f) {
+  const t = [];
+  t.push(f.atkRate > .7 ? 'Attacchi quasi sempre' : f.atkRate < .4 ? 'Attacchi con prudenza' : 'Attacchi con equilibrio');
+  if (f.risky > .3) t.push('osi spesso attacchi contro spiriti più forti');
+  t.push(f.blkRate > .7 ? 'blocchi quasi tutto' : f.blkRate < .35 ? 'blocchi poco e risparmi gli spiriti' : 'blocchi quando conviene');
+  if (f.chump > .35) t.push('sacrifichi spiriti per salvare vite');
+  if (f.magShare > .3) t.push(f.flash > .4 ? 'giochi molte magie, spesso Flash' : 'giochi molte magie');
+  if (f.nexusPG >= .8) t.push('usi molto i Nexus');
+  t.push(f.avgCost < 3.4 ? 'preferisci spiriti economici' : f.avgCost > 4.4 ? 'preferisci spiriti grandi' : 'usi spiriti di costo medio');
+  return t.join(', ') + '.';
+}
+// sezione «Il tuo stile» nel Profilo
+{
+  const base = EXTRA_SCREENS.prof;
+  EXTRA_SCREENS.prof = function () {
+    base(); const s = sty(), f = styFeat(s.tot), box = document.createElement('div'); box.className = 'item col styl';
+    const bar = (lab, v, tip) => `<div class="stb" title="${esc(tip)}"><span>${lab}</span><i><u style="width:${Math.round(clampN(v, 0, 1) * 100)}%"></u></i><b>${Math.round(clampN(v, 0, 1) * 100)}%</b></div>`;
+    let html = `<h3>Il tuo stile</h3><label class="row" style="gap:8px;font-size:14.5px"><input type="checkbox" id="styOn" ${s.on ? 'checked' : ''} style="min-height:auto"> Studia il mio modo di giocare</label>
+      <p class="mute" style="font-size:12.5px;margin:4px 0 8px">Quando è attivo registra le tue mosse e le usa nella Sfida libera, nella Torre e nella storia (solo dopo averla completata una volta): i bot ti contrastano e imparano dalle tue partite vinte, la difficoltà si adatta, gli avversari aggiungono al mazzo carte contro i tuoi colori. Tutto resta su questo dispositivo.</p>`;
+    if (s.tot.g < 3) html += `<p class="mute">${s.on ? `Gioca ancora ${3 - s.tot.g} partit${3 - s.tot.g === 1 ? 'a' : 'e'} per vedere il tuo profilo.` : 'Attivalo e gioca qualche partita per vedere il tuo profilo.'}</p>`;
+    else {
+      const L = styLearned(), wr = s.tot.g ? Math.round(100 * s.win.g / s.tot.g) : 0;
+      const fit = COMBOS.map(k => [k, styComboFit(k, f) + (s.colors[k.colors[0]] ? s.colors[k.colors[0]][1] / Math.max(1, s.colors[k.colors[0]][0]) * .3 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const cols = Object.entries(s.colors).sort((a, b) => b[1][0] - a[1][0]).map(([c, [g, w]]) => `<span class="pill" style="--c:${COLORS[c].hex}"><i class="sw" style="background:${COLORS[c].hex}"></i>${COLORS[c].it} ${Math.round(100 * w / g)}% (${g})</span>`).join(' ');
+      html += `<p style="margin:4px 0 8px">${s.tot.g} partite studiate · ${wr}% vinte. ${esc(styDesc(f))}</p>
+        <div class="stgrid">${bar('Attacchi', f.atkRate, 'Spiriti che mandi all\'attacco tra quelli che potrebbero')}${bar('Attacchi rischiosi', f.risky, 'Attacchi quando l\'avversario ha un difensore pronto almeno forte come il tuo spirito')}${bar('Blocchi', f.blkRate, 'Attacchi che blocchi tra quelli che potresti bloccare')}${bar('Sacrifici', f.chump, 'Blocchi con uno spirito più debole dell\'attaccante')}${bar('Magie', f.magShare * 2, 'Quanto delle tue giocate sono magie')}${bar('Magie Flash', f.flash, 'Magie usate nel turno avversario o in battaglia')}</div>
+        <div class="row" style="margin:8px 0;flex-wrap:wrap;gap:6px">${cols}</div>
+        ${L.rules.length ? `<b style="font-size:14px">Regole imparate per i bot</b><ul class="stul">${L.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : `<p class="mute" style="font-size:13px">Regole per i bot: servono almeno 5 vittorie e 5 sconfitte studiate.</p>`}
+        <b style="font-size:14px">Combo adatte a te</b><ul class="stul">${fit.map(([k]) => `<li><b>${esc(k.name)}</b> <span class="mute">${esc(TAGS[k.a].it)} + ${esc(TAGS[k.b].it)}</span></li>`).join('')}</ul>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button id="styCombo">Vedi i mazzi combo</button><button class="main" id="styShadow" ${Object.keys(s.decks).length ? '' : 'disabled'}>Sfida la tua ombra</button><button id="styReset">Azzera lo studio</button></div>`;
+      // analisi dei mazzi più usati
+      const decks = Object.entries(s.decks).filter(([, d]) => d.g >= 2).sort((a, b) => b[1].g - a[1].g).slice(0, 3);
+      if (decks.length) html += `<b style="font-size:14px;margin-top:10px;display:block">I tuoi mazzi</b>` + decks.map(([key, d]) => {
+        const rows = Object.entries(d.cards).filter(([id, x]) => CARDS[id] && x[0] >= 2).map(([id, x]) => [id, x[1] / x[0], x[0]]);
+        const good = [...rows].sort((a, b) => b[1] - a[1]).slice(0, 3), bad = [...rows].filter(r => r[1] < d.w / d.g).sort((a, b) => a[1] - b[1]).slice(0, 3);
+        const never = [...new Set(d.ids)].filter(id => CARDS[id] && !(d.cards[id] && d.cards[id][0])).slice(0, 3);
+        const sug = typeof comboSuggest === 'function' ? comboSuggest(d.ids, id => (save.story.coll[id] || 0) || 3, 3) : [];
+        const nm = id => `<span class="cnm" data-cid="${id}">${esc(CARDS[id].name)}</span>`;
+        return `<div class="stdeck"><div><b>${esc(d.name)}</b> <span class="mute">${d.g} partite · ${Math.round(100 * d.w / d.g)}% vinte</span></div>
+          ${good.length ? `<div>Rendono di più: ${good.map(([id, w]) => `${nm(id)} <span class="mute">${Math.round(w * 100)}%</span>`).join(', ')}</div>` : ''}
+          ${bad.length ? `<div>Rendono meno: ${bad.map(([id, w]) => `${nm(id)} <span class="mute">${Math.round(w * 100)}%</span>`).join(', ')}</div>` : ''}
+          ${never.length ? `<div>Mai giocate: ${never.map(nm).join(', ')}</div>` : ''}
+          ${sug.length ? `<div>Da provare al loro posto: ${sug.map(x => `${nm(x.id)} <span class="mute">(${esc(x.why)})</span>`).join(', ')}</div>` : ''}</div>`;
+      }).join('');
+    }
+    box.innerHTML = html;
+    const first = $('profBody').firstElementChild; if (first) first.after(box); else $('profBody').appendChild(box);
+    $('styOn').onchange = () => { sty().on = $('styOn').checked; persist(); toast($('styOn').checked ? 'Studio del tuo stile attivo.' : 'Studio del tuo stile spento.'); EXTRA_SCREENS.prof(); };
+    const rs = $('styReset'); if (rs) rs.onclick = async () => { if (await confirmBox('Azzerare tutto quello che il gioco ha imparato sul tuo stile?', 'Azzera')) { const on = sty().on; save.style = { on }; persist(); EXTRA_SCREENS.prof(); } };
+    const cb = $('styCombo'); if (cb) cb.onclick = () => { deckView = 'combo'; show('decks', { tab: save.story.started ? 'story' : 'free' }); };
+    const sh = $('styShadow'); if (sh) sh.onclick = () => styShadow();
+    box.onclick = e => { const n = e.target.closest('[data-cid]'); if (n) zoom(CARDS[n.dataset.cid]); };
+  };
+}
+// partita contro la tua ombra: il tuo mazzo più giocato, guidato da un bot che gioca come te
+function styShadow() {
+  const s = sty(), fav = Object.values(s.decks).sort((a, b) => b.g - a.g)[0]; if (!fav) return;
+  const st = save.story, mineD = st.started && st.decks[st.active] && !validate(st.decks[st.active].ids, 'story').length ? st.decks[st.active] : (save.free.decks || []).find(d => !validate(d.ids, 'free').length) || fav;
+  startGame({ mine: mineD.ids, foe: [...fav.ids], foeName: 'La tua ombra', level: 'normal', mode: 'free', shadow: true, deckName: mineD.name, aiMods: { set: styImitate(styFeat(s.tot)), name: 'Il tuo stile' } }).then(() => show('prof'));
+}
 
 // avvio
 show('home');

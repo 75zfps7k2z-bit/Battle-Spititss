@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.1';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.2';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -353,13 +353,13 @@ const ABIL = [
   ['seek', 'Cerca nel mazzo', d => hasActA(d, 'seek')], ['mass', 'Colpisce tutti', d => hasActA(d, 'destroyAll') || (d.effects || []).some(e => e.actions.some(x => x.target === 'all'))],
   ['lv1', 'Abilità al LV1', d => d.tier === 1], ['lv2', 'Abilità al LV2', d => d.tier === 2], ['lv3', 'Abilità al LV3 o Soul', d => d.tier === 3],
 ];
-const setOf = id => +id.slice(1) > 102 ? 'D' : +id.slice(1) > 99 ? 'Z' : +id.slice(1) === 78 || +id.slice(1) === 80 ? 'T' : +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
+const setOf = id => +id.slice(1) > 110 ? 'E' : +id.slice(1) > 102 ? 'D' : +id.slice(1) > 99 ? 'Z' : +id.slice(1) === 78 || +id.slice(1) === 80 ? 'T' : +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
 const FGROUPS = [
   ['color', 'Colore', COLS.map(c => [c, COLORS[c].it])],
   ['type', 'Tipo', Object.entries(TYPE_IT)],
   ['cost', 'Costo', [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => [String(c), c === 8 ? '8+' : String(c)])],
   ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave'], ['Z', 'Zodiaco']]],
-  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['T', 'Assalto'], ['M', 'Arcani'], ['Z', 'Zodiaco'], ['F', 'Famiglie e Alleanze'], ['D', 'Contrasti'], ['K', 'Chiave']]],
+  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['T', 'Assalto'], ['M', 'Arcani'], ['Z', 'Zodiaco'], ['F', 'Famiglie e Alleanze'], ['D', 'Contrasti'], ['E', 'Avanguardia'], ['K', 'Chiave']]],
   ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
 ];
 // filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
@@ -390,6 +390,7 @@ function filterUI(root, state, onChange, extra = '') {
         <div class="fseg" role="group" aria-label="Tipo">${Object.entries(TYPE_IT).map(([v, t]) => chip('type', v, t)).join('')}</div>
         <button class="fmore ${state.open ? 'on' : ''}" data-fmore="1">Altri filtri${hiddenN() ? ` <b>${hiddenN()}</b>` : ''} ${state.open ? '▴' : '▾'}</button>
         ${anyOn() ? '<button class="chip clear" data-fclear="1">Azzera</button>' : ''}
+        <select class="fsort" data-fsort="1" aria-label="Ordina">${CSORTS.map(([v, t]) => `<option value="${v}" ${(state.sort || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         ${extra}<span class="mute fcount"></span>
       </div>
       ${!state.open && tags ? `<div class="ftags">${tags}</div>` : ''}
@@ -403,6 +404,7 @@ function filterUI(root, state, onChange, extra = '') {
         <div class="fsec wide fpfoot"><button class="main" data-fmore="1">Fatto</button></div>
       </div>` : ''}`;
     const q = root.querySelector('[data-k=q]'); q.oninput = () => { state.q = q.value; onChange(); const c = root.querySelector('[data-fclear]'); if (!c && q.value) draw(), root.querySelector('[data-k=q]').focus(); };
+    const so = root.querySelector('[data-fsort]'); if (so) so.onchange = () => { state.sort = so.value; save.cardSort = so.value; persist(); onChange(); };
     const fs = root.querySelector('[data-ffamsel]'); if (fs) fs.onchange = () => { state.fam = fs.value || ''; draw(); onChange(); };
     for (const el of root.querySelectorAll('input[type=checkbox][data-k]')) { el.checked = !!state[el.dataset.k]; el.onchange = () => { state[el.dataset.k] = el.checked; onChange(); }; }
   };
@@ -416,8 +418,24 @@ function filterUI(root, state, onChange, extra = '') {
   };
   draw();
 }
+// v24.2: ordinamento delle carte (collezione, editor, negozio, laboratorio)
+const CSORTS = [['', 'Ordine: predefinito'], ['cost-asc', 'Costo: dal più basso'], ['cost-desc', 'Costo: dal più alto'], ['bp-desc', 'BP: dal più alto'], ['name', 'Nome'], ['rarity', 'Rarità'], ['color', 'Colore']];
+function sortCards(ids, m) {
+  if (!m) return ids;
+  const bp = id => { const l = CARDS[id].levels; return l && l[0] && l[0].bp != null ? l[0].bp : (CARDS[id].brave ? CARDS[id].brave.bp : 0); };
+  const ci = id => ['red', 'purple', 'green', 'white', 'yellow', 'blue'].indexOf(CARDS[id].color), ri = id => 'KZXRC'.indexOf(CARDS[id].rarity);
+  const nm = (a, b) => CARDS[a].name.localeCompare(CARDS[b].name, 'it');
+  const f = { 'cost-asc': (a, b) => CARDS[a].cost - CARDS[b].cost || ci(a) - ci(b) || nm(a, b), 'cost-desc': (a, b) => CARDS[b].cost - CARDS[a].cost || ci(a) - ci(b) || nm(a, b),
+    'bp-desc': (a, b) => bp(b) - bp(a) || nm(a, b), name: nm, rarity: (a, b) => ri(a) - ri(b) || ci(a) - ci(b) || nm(a, b), color: (a, b) => ci(a) - ci(b) || CARDS[a].cost - CARDS[b].cost || nm(a, b) }[m];
+  return f ? [...ids].sort(f) : ids;
+}
 function applyFilter(ids, f) {
+  if (f.sort === undefined) f.sort = save.cardSort || '';
+  return sortCards(applyFilter0(ids, f), f.sort);
+}
+function applyFilter0(ids, f) {
   const q = (f.q || '').toLowerCase(), has = k => f[k] instanceof Set && f[k].size;
+  if (f.rel && f.relSet) ids = ids.filter(id => f.relSet.has(id));
   return ids.filter(id => {
     const d = CARDS[id];
     if (has('color') && !colorsOf(d).some(c => f.color.has(c))) return false;
@@ -677,12 +695,18 @@ function openEditor(tab, idx) {
   ED = { tab, idx, ids: idx >= 0 ? [...list[idx].ids] : [], name: idx >= 0 ? list[idx].name : (tab === 'story' ? 'Mazzo della storia' : 'Nuovo mazzo') };
   $('edTitle').textContent = idx >= 0 ? 'Modifica mazzo' : 'Nuovo mazzo';
   $('edName').value = ED.name;
-  filterUI($('edF'), edF, drawEditor);
+  ED.last = null;
+  filterUI($('edF'), edF, drawEditor, `<label class="row mute" style="font-size:14px" title="Mostra solo le carte che si combinano con quelle già nel mazzo"><input type="checkbox" data-k="rel" style="min-height:auto"> Correlate</label>`);
   show('editor'); drawEditor();
 }
 function drawEditor() {
   const cnt = {}; ED.ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+  // v24.2: carte correlate al mazzo (filtro «Correlate») e alla carta appena aggiunta (striscia)
+  const dcols = (() => { const n = {}; for (const id of ED.ids) for (const c of CARDS[id].colors || [CARDS[id].color]) n[c] = (n[c] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 2); })();
+  if (edF.rel) { const sc = {}; for (const id of new Set(ED.ids)) for (const x of relatedOf(id, dcols, 20)) sc[x.id] = (sc[x.id] || 0) + x.sc; edF.relSet = new Set(Object.keys(sc)); }
   let pool0 = applyFilter(ALL_IDS, edF);
+  if (edF.rel && !edF.sort) { const sc = {}; for (const id of new Set(ED.ids)) for (const x of relatedOf(id, dcols, 20)) sc[x.id] = (sc[x.id] || 0) + x.sc; pool0 = [...pool0].sort((a, b) => (sc[b] || 0) - (sc[a] || 0)); }
+  drawRel(cnt, dcols);
   if (ED.tab === 'story') pool0 = pool0.filter(id => save.story.coll[id]);
   const ET = ED.type || 'all', TYS = ['spirit', 'magic', 'brave', 'nexus'];
   const tyN = t => pool0.filter(id => CARDS[id].type === t).length, inN = t => ED.ids.filter(id => CARDS[id].type === t).length;
@@ -719,8 +743,19 @@ $('edCombo') && ($('edCombo').onclick = e => { const b = e.target.closest('butto
 function edAdd(id) {
   const n = ED.ids.filter(x => x === id).length;
   const max = ED.tab === 'story' ? Math.min(maxCopies(id), save.story.coll[id] || 0) : maxCopies(id);
-  if (n < max && ED.ids.length < 60) { ED.ids.push(id); drawEditor(); }
+  if (n < max && ED.ids.length < 60) { ED.ids.push(id); ED.last = id; drawEditor(); }
 }
+// striscia delle carte correlate all'ultima carta aggiunta
+function drawRel(cnt, dcols) {
+  const box = $('edRel'); if (!box) return;
+  const id = ED.last; if (!id || !cnt[id]) { box.innerHTML = ''; box.hidden = true; return; }
+  const avail = x => ED.tab === 'story' ? Math.min(maxCopies(x), save.story.coll[x] || 0) : maxCopies(x);
+  const list = relatedOf(id, dcols, 14).filter(x => avail(x.id) > (cnt[x.id] || 0)).slice(0, 8);
+  box.hidden = !list.length;
+  box.innerHTML = list.length ? `<div class="relh"><b>Correlate a «${esc(CARDS[id].name)}»</b><button class="relx" data-relx="1" aria-label="Chiudi">✕</button></div><div class="relrow">${list.map(x => { const d = CARDS[x.id];
+    return `<div class="relc" style="--c:${COLORS[d.color].hex}"><span class="cost">${d.cost}</span><span class="n" data-cid="${x.id}">${esc(d.name)}</span><small>${esc(x.why)}</small><button data-add="${x.id}" aria-label="Aggiungi ${esc(d.name)}">+</button></div>`; }).join('')}</div>` : '';
+}
+$('edRel') && ($('edRel').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.relx) { ED.last = null; drawRel({}, []); return; } if (b && b.dataset.add) { edAdd(b.dataset.add); return; } const n = e.target.closest('[data-cid]'); if (n) zoom(CARDS[n.dataset.cid]); });
 const TYPE_PL = { spirit: 'Spiriti', magic: 'Magie', brave: 'Brave', nexus: 'Nexus' };
 $('edTabs').onclick = e => { const b = e.target.closest('[data-ty]'); if (b) { ED.type = b.dataset.ty; drawEditor(); } };
 $('edPool').onclick = e => { const b = e.target.closest('button');
@@ -2327,7 +2362,7 @@ function gainXP(n) {
 }
 
 // ---------------- premi dei set completati ----------------
-const SET_NAMES = { D: 'Contrasti', A: 'Base', B: 'Espansione', C: 'Scontro', N: 'Nexus', L: 'Lampo', T: 'Assalto', M: 'Arcani', F: 'Famiglie e Alleanze', Z: 'Zodiaco' };
+const SET_NAMES = { E: 'Avanguardia', D: 'Contrasti', A: 'Base', B: 'Espansione', C: 'Scontro', N: 'Nexus', L: 'Lampo', T: 'Assalto', M: 'Arcani', F: 'Famiglie e Alleanze', Z: 'Zodiaco' };
 function setProgress() {
   const coll = save.story.coll || {}, out = {};
   for (const id of ALL_IDS) { const s = setOf(id); if (!SET_NAMES[s] || CARDS[id].rarity === 'K') continue; (out[s] = out[s] || { n: 0, have: 0, ids: [] }); out[s].n++; out[s].ids.push(id); if (coll[id]) out[s].have++; }

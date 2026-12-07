@@ -1282,6 +1282,9 @@ function artSpec2(def) {
     if (has('squalo')) opt.pet = 'shark';
   }
   // forme dedicate per nome
+  if (has('granchiett')) return ['sea', { kind: 'crab' }];
+  if (has('passero')) return ['birdPerch', { cute: true }];
+  if (has('scoiattol')) return ['beast', { species: 'fox', pose: 'sit' }];
   if (has('ragno')) return ['spider', { web: has('tessitore', 'tombe'), armor: has('corazzat') }];
   if (has('mantide')) return ['mantis', { crown: has('imperatrice'), pose: rv() < .6 ? 'action' : 'stand' }];
   if (has('bruco', 'larva')) return ['larva', {}];

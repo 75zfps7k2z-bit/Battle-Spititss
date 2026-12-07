@@ -832,6 +832,77 @@ S2('r79', 'Corona del Primo Portatore', 'X', 'Arma', 3, 'purple', L3([1, 2000], 
 // ritocchi delle nuove carte gialle (più deboli delle altre nelle simulazioni)
 for (const [id, k] of Object.entries({ y91: 1, y92: 1, y94: 1, y96: 1, y98: 1, y93: 2, y95: 2, y97: 2, y99: 2 })) for (const l of CARDS[id].levels) l.bp += k * 1000;
 
+// ===== Set «Contrasti» (v23.9, 103–110): rimozione dei Nexus, effetti contro un colore, reazioni all'avversario, condizioni e combo tra colori =====
+// e.if = condizione: { foe: colore } l'avversario ha una carta di quel colore · { ally: colore } hai un altro spirito di quel colore
+// { my: n } hai almeno n spiriti · { life: n } hai n vite o meno · { hand: n } hai n carte o meno in mano
+// trigger di reazione: foeSummon, foeMagic, foeAttack (di base 1 volta per turno, perTurn per cambiarlo)
+const IFC = (cond, e) => Object.assign(e, { if: cond });
+const smashNx = { do: 'smashNexus' }, bounceNx = { do: 'bounceNexus' }, sealNx = { do: 'sealNexus' };
+const BRV = (minCost, bp, effects, kw) => ({ brave: { minCost, bp, effects, ...(kw ? { kw } : {}) } });
+// ROSSO — attacco: distrugge quando attacca; forte contro verde e bianco; combo con il bianco
+S('r103', 'Drago Bruciaboschi', 'C', 'Drago', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'green' }, E('attack', [destroy(4000)]))]);
+S('r104', 'Lupo Spezzascudi', 'C', 'Bestia', 2, L3([1, 2000], [2, 4000], [4, 5000]), [IFC({ foe: 'white' }, E('attack', [exhaust(1)]))]);
+S('r105', 'Viverna Demolitrice', 'R', 'Drago', 4, L3([1, 4000], [3, 6000], [5, 9000]), [E('summon', [smashNx]), E('attack', [destroy(3000)], { level: 2 })]);
+S('r106', 'Martello di Brace', 'R', 'Arma', 3, L3([1, 2000], [3, 4000], [5, 5000]), [], BRV(3, 2000, [E('attack', [smashNx])]));
+S('r107', 'Guerriera della Carica', 'R', 'Guerriero', 4, L3([1, 4000], [3, 6000], [5, 8000]), [E('attack', [destroy(4000)]), IFC({ ally: 'white' }, E('attack', [refresh], { level: 2 }))]);
+S('r108', 'Drago della Rivalsa', 'C', 'Drago', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ life: 3 }, E('attack', [boostSelf(3000), destroy(2000)]))]);
+S('r109', 'Drago Sentinella Rubra', 'R', 'Drago', 5, L3([1, 5000], [3, 7000], [5, 10000]), [E('foeSummon', [destroy(3000)], { level: 2 }), E('attack', [boostSelf(2000)])]);
+M('r110', 'Pioggia di Meteore', 'R', 4, [E('main', [destroy(4000)]), IFC({ foe: 'white' }, E('main', [destroy(3000)]))]);
+// VIOLA — rimozione: toglie core; forte contro giallo e verde; combo con il blu
+S('p103', 'Spettro Spegnisole', 'C', 'Spettro', 2, L3([1, 2000], [2, 3000], [4, 5000]), [IFC({ foe: 'yellow' }, E('summon', [shoot(1)]))]);
+S('p104', 'Demone Divoraradici', 'C', 'Demone', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'green' }, E('attack', [shoot(2)]))]);
+M('p105', 'Sigillo del Crepuscolo', 'C', 2, [E('main', [sealNx, draw(1)])]);
+S('p106', 'Mietitore Vendicativo', 'R', 'Non morto', 4, L3([1, 4000], [3, 6000], [5, 8000]), [E('foeMagic', [shoot(1)]), E('destroyed', [revive(3)], { level: 2 })]);
+S('p107', 'Strega dei Patti', 'R', 'Spettro', 4, L3([1, 3000], [3, 5000], [5, 8000]), [E('summon', [revive(4)]), IFC({ ally: 'blue' }, E('summon', [draw(1), mill(1)]))]);
+S('p108', "Lich dell'Ultima Ora", 'R', 'Non morto', 5, L3([1, 5000], [3, 7000], [5, 10000]), [IFC({ life: 3 }, E('turnStart', [raise(3)], { level: 2 })), E('attack', [shoot(1)])]);
+S('p109', 'Ombra Famelica', 'C', 'Spettro', 3, L3([1, 3000], [3, 4000], [5, 6000]), [E('foeSummon', [shoot(1)], { level: 2 })]);
+S('p110', 'Lama dei Lamenti', 'C', 'Arma', 2, L3([1, 1000], [2, 3000], [4, 4000]), [], BRV(2, 2000, [IFC({ my: 3 }, E('attack', [shoot(1)]))]));
+// VERDE — core extra; forte contro blu e viola; combo con il giallo
+S('g103', 'Cervo Assorbiacque', 'C', 'Bestia', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'blue' }, E('attack', [exhaust(1)]))]);
+S('g104', 'Treant Purificatore', 'C', 'Pianta', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'purple' }, E('summon', [charge(2)]))]);
+S('g105', 'Rinoceronte Sfondamura', 'R', 'Bestia', 5, L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [smashNx]), E('attack', [exhaust(1)], { level: 2 })]);
+S('g106', 'Corno della Foresta', 'R', 'Arma', 3, L3([1, 2000], [3, 4000], [5, 5000]), [], BRV(3, 3000, [IFC({ ally: 'yellow' }, E('attack', [charge(1), draw(1)]))]));
+S('g107', 'Mantide Sentinella', 'C', 'Insetto', 2, L3([1, 2000], [2, 3000], [4, 5000]), [E('foeMagic', [charge(1)])]);
+S('g108', 'Fata del Raccolto Abbondante', 'R', 'Fata', 4, L3([1, 3000], [3, 6000], [5, 8000]), [IFC({ my: 3 }, E('turnStart', [charge(1)])), IFC({ hand: 1 }, E('summon', [draw(2)]))]);
+S('g109', 'Orso Guardaboschi', 'C', 'Bestia', 4, L3([1, 4000], [3, 6000], [5, 8000]), [E('foeSummon', [exhaust(1)], { level: 2 })]);
+M('g110', 'Radici Soffocanti', 'C', 2, [E('flash', [exhaust(1)]), IFC({ foe: 'blue' }, E('flash', [exhaust(1)]))]);
+// BIANCO — difesa: si ripristina dopo il blocco; forte contro rosso e viola; combo con il rosso
+S('w103', 'Paladino Paraflamme', 'C', 'Guerriero', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'red' }, E('block', [boostSelf(3000), refresh]))]);
+S('w104', 'Golem Antimalia', 'C', 'Golem', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'purple' }, E('block', [refresh]))], KW(armor(['purple'])));
+M('w105', 'Campana del Silenzio', 'C', 2, [E('flash', [sealNx, boost(2000)])]);
+S('w106', 'Bastione Riflettente', 'R', 'Golem', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('block', [refresh]), IFC({ ally: 'red' }, E('block', [destroy(3000)], { level: 2 }))]);
+S('w107', 'Angelo della Tregua', 'R', 'Angelo', 4, L3([1, 4000], [3, 6000], [5, 8000]), [E('foeAttack', [boost(2000)], { perTurn: 2 }), E('block', [heal(1)], { level: 2 })]);
+S('w108', 'Sentinella Ultima', 'C', 'Macchina', 2, L3([1, 2000], [2, 4000], [4, 5000]), [IFC({ life: 3 }, E('block', [boostSelf(3000), refresh]))]);
+S('w109', 'Valchiria Scudiera', 'C', 'Angelo', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ ally: 'red' }, E('block', [rally()]))]);
+S('w110', 'Scudo di Luce Pura', 'C', 'Arma', 2, L3([1, 1000], [2, 3000], [4, 4000]), [], BRV(2, 2000, [E('block', [refresh])]));
+// GIALLO — magie, pesca e cure; forte contro viola e blu; combo con verde e rosso
+S('y103', "Sacerdotessa dell'Alba", 'C', 'Angelo', 2, L3([1, 2000], [2, 3000], [4, 5000]), [IFC({ foe: 'purple' }, E('summon', [heal(1)]))]);
+S('y104', 'Fenice Abbagliante', 'C', 'Uccello sacro', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'blue' }, E('attack', [boostSelf(3000), draw(1)]))]);
+M('y105', 'Luce che Dissolve', 'C', 3, [E('main', [smashNx]), IFC({ life: 3 }, E('main', [heal(1)]))]);
+S('y106', 'Profetessa della Biblioteca', 'R', 'Fata', 4, L3([1, 3000], [3, 6000], [5, 8000]), [E('foeMagic', [draw(1)]), IFC({ ally: 'green' }, E('summon', [charge(1)]))]);
+S('y107', 'Arcangelo dei Riflessi', 'R', 'Angelo', 5, L3([1, 5000], [3, 7000], [5, 10000]), [E('foeSummon', [draw(1)]), IFC({ my: 3 }, E('attack', [destroy(4000)], { level: 2 }))]);
+S('y108', 'Pulcino Coraggioso', 'C', 'Uccello sacro', 2, L3([1, 2000], [2, 3000], [4, 5000]), [IFC({ hand: 1 }, E('attack', [draw(1)]))]);
+S('y109', 'Paladina Solare', 'C', 'Angelo', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ ally: 'red' }, E('summon', [grant('double')]))]);
+S('y110', 'Aureola del Giudizio', 'R', 'Arma', 3, L3([1, 2000], [3, 4000], [5, 5000]), [], BRV(3, 2000, [E('attack', [sealNx, draw(1)])]));
+// BLU — pesca, macina e indebolisce; rimanda in mano i Nexus; forte contro rosso e bianco; combo con il viola
+S('b103', 'Leviatano Spegnifuoco', 'C', 'Abissale', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'red' }, E('attack', [weaken(3000)]))]);
+S('b104', 'Kraken Scardinatore', 'C', 'Abissale', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ foe: 'white' }, E('attack', [bounce(3)]))]);
+M('b105', 'Maremoto sui Bastioni', 'C', 3, [E('main', [bounceNx, draw(1)])]);
+S('b106', 'Squalo Divoranexus', 'R', 'Abissale', 4, L3([1, 4000], [3, 6000], [5, 9000]), [E('summon', [bounceNx]), E('attack', [mill(2)], { level: 2 })]);
+S('b107', 'Sirena del Contrattacco', 'R', 'Fata', 4, L3([1, 4000], [3, 6000], [5, 8000]), [E('foeAttack', [weaken(2000)]), IFC({ ally: 'purple' }, E('summon', [draw(1)]))]);
+S('b108', 'Pesce Abissale Lumen', 'C', 'Abissale', 2, L3([1, 2000], [2, 3000], [4, 5000]), [IFC({ hand: 1 }, E('summon', [draw(1)]))]);
+S('b109', 'Capitano delle Correnti', 'C', 'Pirata', 3, L3([1, 3000], [3, 5000], [5, 7000]), [IFC({ my: 3 }, E('attack', [mill(2), draw(1)]))]);
+S('b110', 'Ancora degli Abissi', 'C', 'Arma', 3, L3([1, 2000], [3, 4000], [5, 5000]), [], BRV(3, 2000, [E('attack', [bounceNx])]));
+// ritocchi: le carte più deboli senza abilità ricevono un effetto occasionale (contro un colore o con una condizione)
+{
+  const COUNTER = { red: ['green', 'white'], purple: ['yellow', 'green'], green: ['blue', 'purple'], white: ['red', 'purple'], yellow: ['purple', 'blue'], blue: ['red', 'white'] };
+  const ROLE = { red: c => E('attack', [destroy(3000)], { if: c }), purple: c => E('attack', [shoot(1)], { if: c }), green: c => E('summon', [charge(1)], { if: c }),
+    white: c => E('block', [refresh], { if: c }), yellow: c => E('summon', [draw(1)], { if: c }), blue: c => E('attack', [weaken(2000)], { if: c }) };
+  const weak = ['r01', 'r04', 'p22', 'g04', 'g22', 'w04', 'w22', 'y04', 'y22', 'b04', 'b22', 'r22'];
+  weak.forEach((id, i) => { const d = CARDS[id]; if (!d || d.type !== 'spirit' || (d.effects || []).length) return;
+    const c = i % 2 ? { foe: COUNTER[d.color][i % 4 < 2 ? 0 : 1] } : { my: 3 }; d.effects = [ROLE[d.color](c)]; d.retouched = 'v23.9'; });
+}
+
 // ===== Bilanciamento per rarità: X-Rare e chiave più forti, comuni e rare un po' più modeste =====
 // I parametri sono stati scelti confrontando più varianti con le simulazioni (vedi note nel documento del progetto).
 const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 500, blue: 1000, white: -1000, yellow: 1000, green: -500 }, colorCost: {}, colorBPC: { red: 3500, blue: -2000, white: 3000, yellow: -500, purple: -1000, green: 1500 }, allCost: 1, cheapCost: 0 },
@@ -1135,4 +1206,111 @@ for (const d of Object.values(CARDS)) {
   if (n >= 2) d.symbols = { [c1]: Math.ceil(n / 2), [c2]: Math.floor(n / 2) };
   else if (n === 1) d.hybridGem = [c1, c2];
 }
-if (typeof module !== 'undefined') module.exports = { mixedPlan, CARDS, COLOR_KEYS, cardsOfColor, buildFrom, presetDeck, mixedDeck, MT_TUNED, recommendedDeck, bestRecipe, DECK_WR, starterDeck, themeDeck, THEMES, rivalDeckOf, CARD_RATING, COMPETITIVE, competitiveDeck, bestDeck };
+
+// ===== Combo (v23.9): ruoli delle carte, combo per colore e per coppia di colori, punteggio di sinergia e mazzi a tema =====
+const fxOf = d => [...(d.effects || []), ...(d.brave ? d.brave.effects || [] : [])];
+const actOn = (d, trigs, acts) => fxOf(d).some(e => (!trigs || trigs.includes(e.trigger)) && e.actions.some(a => acts.includes(a.do)));
+const kwOf = d => [...(d.kw || []), ...(d.brave ? d.brave.kw || [] : [])].map(k => k.k);
+const TAGS = {
+  atkKill: { it: 'distrugge quando attacca', f: d => actOn(d, ['attack', 'allyAttack'], ['destroy', 'destroyAll']) },
+  blockRefresh: { it: 'si ripristina dopo il blocco', f: d => actOn(d, ['block', 'allyBlock'], ['refresh', 'rally']) || kwOf(d).includes('armor') && actOn(d, ['block'], ['boost']) },
+  rally: { it: 'ripristina i tuoi spiriti', f: d => actOn(d, null, ['rally']) || actOn(d, ['attack'], ['refresh']) || kwOf(d).includes('assault') },
+  pressure: { it: 'Scontro o Doppio colpo', f: d => kwOf(d).some(k => k === 'clash' || k === 'double') || fxOf(d).some(e => e.actions.some(a => a.do === 'grant')) },
+  ramp: { it: 'core extra', f: d => actOn(d, null, ['coreCharge']) },
+  big: { it: 'spirito grande', f: d => d.type === 'spirit' && baseCost(d) >= 5 },
+  magic: { it: 'magia', f: d => d.type === 'magic' },
+  flash: { it: 'magia Flash', f: d => d.type === 'magic' && fxOf(d).some(e => e.trigger === 'flash') },
+  draw: { it: 'pesca', f: d => actOn(d, null, ['draw', 'seek']) },
+  coreRemove: { it: 'toglie core', f: d => actOn(d, null, ['coreShoot']) },
+  revive: { it: 'riprende dal Cimitero', f: d => actOn(d, null, ['revive', 'raise']) },
+  exhaust: { it: 'esaurisce', f: d => actOn(d, null, ['exhaust']) },
+  weaken: { it: 'indebolisce', f: d => actOn(d, null, ['weaken']) },
+  bounce: { it: 'rimanda in mano', f: d => actOn(d, null, ['bounce']) },
+  mill: { it: 'macina', f: d => actOn(d, null, ['mill']) },
+  heal: { it: 'cura o barriera', f: d => actOn(d, null, ['heal', 'barrier']) },
+  armor: { it: 'Armatura', f: d => kwOf(d).includes('armor') },
+  nexusBreak: { it: 'rimuove i Nexus', f: d => actOn(d, null, ['smashNexus', 'bounceNexus', 'sealNexus']) },
+  reaction: { it: 'reagisce all\'avversario', f: d => fxOf(d).some(e => /^foe/.test(e.trigger)) },
+  swarm: { it: 'spirito economico', f: d => d.type === 'spirit' && baseCost(d) <= 2 },
+};
+const tagsOf = d => Object.keys(TAGS).filter(k => TAGS[k].f(d));
+// a, b = ruoli; n = copie per lato perché la combo sia piena
+const COMBOS = [
+  { id: 'c-red', name: 'Furia dei Draghi', colors: ['red'], a: 'atkKill', b: 'pressure', desc: 'Scontro e Doppio colpo costringono a bloccare; gli spiriti che distruggono quando attaccano ripuliscono il campo.' },
+  { id: 'c-purple', name: 'Mietitura', colors: ['purple'], a: 'coreRemove', b: 'revive', desc: 'Togli core agli spiriti nemici finché crollano, e riprendi dal Cimitero i tuoi caduti.' },
+  { id: 'c-green', name: 'Foresta in Piena', colors: ['green'], a: 'ramp', b: 'big', desc: 'I core extra arrivano presto: gli spiriti grandi entrano in campo turni prima del previsto.' },
+  { id: 'c-white', name: 'Muraglia Eterna', colors: ['white'], a: 'blockRefresh', b: 'bounce', desc: 'Difensori che si ripristinano dopo ogni blocco e spiriti nemici rimandati in mano.' },
+  { id: 'c-yellow', name: 'Biblioteca Solare', colors: ['yellow'], a: 'draw', b: 'magic', desc: 'Pesca molto e trasforma le carte in magie al momento giusto.' },
+  { id: 'c-blue', name: 'Marea Nera', colors: ['blue'], a: 'mill', b: 'weaken', desc: 'Indebolisci gli spiriti nemici in battaglia e svuota il mazzo avversario.' },
+  { id: 'c-red-white', name: 'Muro e Fiamma', colors: ['white', 'red'], a: 'blockRefresh', b: 'atkKill', link: true, desc: 'Il bianco blocca e si ripristina (fase difensiva), il rosso distrugge quando attacca (fase offensiva). Le carte «se hai un altro spirito rosso/bianco» li legano.' },
+  { id: 'c-red-purple', name: 'Crepuscolo Ardente', colors: ['purple', 'red'], a: 'coreRemove', b: 'atkKill', desc: 'Il viola abbassa il livello degli spiriti nemici, il rosso finisce quelli rimasti deboli.' },
+  { id: 'c-red-green', name: 'Carica Selvaggia', colors: ['green', 'red'], a: 'ramp', b: 'pressure', desc: 'I core del verde alzano subito il livello degli attaccanti rossi con Scontro.' },
+  { id: 'c-red-yellow', name: 'Lama Doppia', colors: ['yellow', 'red'], a: 'pressure', b: 'atkKill', link: true, desc: 'Il giallo dà Doppio colpo e potenziamenti, il rosso apre la strada distruggendo i bloccanti.' },
+  { id: 'c-red-blue', name: 'Tempesta di Vapore', colors: ['blue', 'red'], a: 'weaken', b: 'atkKill', desc: 'Il blu toglie BP, così gli effetti di distruzione rossi colpiscono anche gli spiriti grandi.' },
+  { id: 'c-purple-green', name: 'Palude Velenosa', colors: ['green', 'purple'], a: 'exhaust', b: 'coreRemove', desc: 'Il verde esaurisce i difensori, il viola toglie core: l\'avversario resta senza blocchi.' },
+  { id: 'c-purple-white', name: 'Fortezza Maledetta', colors: ['white', 'purple'], a: 'blockRefresh', b: 'revive', desc: 'Il bianco regge gli attacchi, il viola riporta in campo ciò che cade.' },
+  { id: 'c-purple-yellow', name: 'Eclissi', colors: ['yellow', 'purple'], a: 'draw', b: 'revive', desc: 'Pesca e ripresa dal Cimitero: non finisci mai le carte.' },
+  { id: 'c-purple-blue', name: 'Patto degli Abissi', colors: ['blue', 'purple'], a: 'draw', b: 'coreRemove', link: true, desc: 'Il blu pesca e macina, il viola toglie core; le carte «se hai un altro spirito blu/viola» pescano di più.' },
+  { id: 'c-green-white', name: 'Corazze Viventi', colors: ['green', 'white'], a: 'ramp', b: 'blockRefresh', desc: 'Core extra per alzare il livello dei difensori bianchi, che bloccano e si ripristinano.' },
+  { id: 'c-green-yellow', name: 'Raccolto Solare', colors: ['green', 'yellow'], a: 'ramp', b: 'magic', link: true, desc: 'Il verde produce core, il giallo li spende in magie potenti (e i suoi Brave danno core se hai il verde).' },
+  { id: 'c-green-blue', name: 'Maree e Radici', colors: ['green', 'blue'], a: 'exhaust', b: 'weaken', desc: 'Esaurisci i difensori e indebolisci gli attaccanti: l\'avversario non trova più scambi favorevoli.' },
+  { id: 'c-white-yellow', name: 'Santuario', colors: ['white', 'yellow'], a: 'heal', b: 'blockRefresh', desc: 'Cure e barriere proteggono le vite mentre i difensori bianchi tengono il campo.' },
+  { id: 'c-white-blue', name: 'Ghiacciaio', colors: ['white', 'blue'], a: 'bounce', b: 'blockRefresh', desc: 'Rimanda in mano gli attaccanti e blocca tutto il resto.' },
+  { id: 'c-yellow-blue', name: 'Flash e Riflessi', colors: ['yellow', 'blue'], a: 'flash', b: 'reaction', desc: 'Magie Flash e carte che reagiscono alle mosse avversarie: si gioca nel turno dell\'altro.' },
+];
+const COMBO_N = 10;
+const colsOfIds = ids => { const n = {}; for (const id of ids) for (const c of CARDS[id].colors || [CARDS[id].color]) n[c] = (n[c] || 0) + 1; return n; };
+// rapporto di un mazzo: combo attive (0–1), carte che le compongono, punteggio di sinergia 0–100
+function comboReport(ids) {
+  const cc = colsOfIds(ids), main = Object.keys(cc).sort((a, b) => cc[b] - cc[a]).slice(0, 2), tg = {};
+  for (const id of ids) for (const t of tagsOf(CARDS[id])) (tg[t] = tg[t] || []).push(id);
+  const n = t => (tg[t] || []).length;
+  const list = COMBOS.filter(k => k.colors.every(c => cc[c] >= 6)).map(k => {
+    let a = n(k.a), b = n(k.b);
+    // le carte «se hai un altro spirito di colore X» contano come mezza combo in più
+    const links = ids.filter(id => fxOf(CARDS[id]).some(e => e.if && e.if.ally && k.colors.includes(e.if.ally) && k.colors.includes(CARDS[id].color) && CARDS[id].color !== e.if.ally)).length;
+    const act = Math.min(1, a / COMBO_N) * .5 + Math.min(1, b / COMBO_N) * .5 + Math.min(.2, links * .04);
+    return { ...k, na: a, nb: b, links, act: Math.min(1, act) };
+  }).sort((x, y) => y.act - x.act || y.colors.length - x.colors.length);
+  const two = ids.length ? (cc[main[0]] || 0) + (main[1] ? cc[main[1]] : 0) : 0;
+  const consist = ids.length ? Math.min(1, two / ids.length) : 0;
+  const curve = ids.length ? 1 - Math.min(1, Math.abs(ids.filter(id => CARDS[id].type === 'spirit' && baseCost(CARDS[id]) <= 3).length / ids.length - .45) * 2) : 0;
+  const s1 = list[0] ? list[0].act : 0, top = list.slice(0, 2);
+  const conc = ids.length ? ids.filter(id => top.some(k => TAGS[k.a].f(CARDS[id]) || TAGS[k.b].f(CARDS[id]))).length / ids.length : 0;
+  const links = Math.min(1, (list[0] ? list[0].links : 0) / 6);
+  const raw = s1 * .35 + conc * .3 + consist * .15 + curve * .1 + links * .1;
+  const score = Math.max(0, Math.min(100, Math.round((raw - .45) / .5 * 100)));
+  return { combos: list, score, tags: tg, main };
+}
+// carte consigliate per completare le combo del mazzo (rispettando le copie disponibili)
+function comboSuggest(ids, avail, max = 8) {
+  const R = comboReport(ids), cnt = {}; ids.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
+  const want = R.combos.filter(k => k.act < 1).slice(0, 2), out = [];
+  const cs = R.main.length ? R.main : Object.keys(colsOfIds(ids));
+  const ok = id => { const d = CARDS[id]; return d.rarity !== 'K' && (d.colors || [d.color]).every(c => cs.includes(c)) && (cnt[id] || 0) < Math.min(maxCopiesOf(id), avail(id)); };
+  for (const k of want) for (const side of [k.na <= k.nb ? k.a : k.b, k.na <= k.nb ? k.b : k.a]) {
+    const cands = Object.keys(CARDS).filter(id => ok(id) && TAGS[side].f(CARDS[id]) && !out.some(o => o.id === id)).sort((a, b) => rate(b) - (CARDS[b].rarity === 'X' ? .06 : 0) - rate(a) + (CARDS[a].rarity === 'X' ? .06 : 0)).slice(0, 3);
+    for (const id of cands) out.push({ id, why: `${k.name}: ${TAGS[side].it}` });
+  }
+  // carte di collegamento tra i due colori
+  if (cs.length === 2) for (const id of Object.keys(CARDS).filter(id => ok(id) && fxOf(CARDS[id]).some(e => e.if && e.if.ally && cs.includes(e.if.ally) && e.if.ally !== CARDS[id].color)))
+    if (!out.some(o => o.id === id)) out.push({ id, why: 'collega i due colori' });
+  return out.slice(0, max);
+}
+const maxCopiesOf = id => CARDS[id].rarity === 'Z' ? 1 : 3;
+// mazzo costruito attorno a una combo
+function comboDeck(id, avail) {
+  const k = COMBOS.find(x => x.id === id), pool = poolOf(k.colors);
+  const bonus = d => (TAGS[k.a].f(d) ? .14 : 0) + (TAGS[k.b].f(d) ? .14 : 0) + (fxOf(d).some(e => e.if && e.if.ally && k.colors.includes(e.if.ally)) ? .1 : 0) - (k.colors.length === 2 && !TAGS[k.a].f(d) && !TAGS[k.b].f(d) ? .03 : 0);
+  let ids = bestDeck(pool, { avail, quota: { low: 3, mid: 4, high: 2, magic: 2, brave: 1, x: 1, nexus: 1 }, bonus });
+  // almeno 13 carte per colore nelle combo a due colori
+  if (k.colors.length === 2) for (const c of k.colors) for (let g = 0; g < 6 && ids.filter(i => (CARDS[i].colors || [CARDS[i].color]).includes(c)).length < 13; g++) {
+    const sc = i => rate(i) + bonus(CARDS[i]);
+    const out = [...new Set(ids)].filter(i => !(CARDS[i].colors || [CARDS[i].color]).includes(c) && CARDS[i].type !== 'nexus').sort((x, y) => sc(x) - sc(y))[0];
+    const inn = pool.filter(i => (CARDS[i].colors || [CARDS[i].color]).includes(c) && !ids.includes(i) && avail(i) > 0 && CARDS[i].type !== 'nexus').sort((x, y) => sc(y) - sc(x))[0];
+    if (!out || !inn) break; const m = ids.filter(i => i === out).length; ids = ids.filter(i => i !== out); for (let q = 0; q < Math.min(m, avail(inn), 3); q++) ids.push(inn);
+  }
+  return ids;
+}
+
+if (typeof module !== 'undefined') module.exports = { mixedPlan, CARDS, COLOR_KEYS, cardsOfColor, buildFrom, presetDeck, mixedDeck, MT_TUNED, recommendedDeck, bestRecipe, DECK_WR, starterDeck, themeDeck, THEMES, rivalDeckOf, CARD_RATING, COMPETITIVE, competitiveDeck, bestDeck, COMBOS, comboReport, comboSuggest, comboDeck, TAGS, tagsOf };

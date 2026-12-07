@@ -27,7 +27,21 @@ const TRIGGER_IT = {
   main: 'Principale', flash: 'Flash', turnStart: 'Inizio del tuo turno', destroyed: 'Quando distrutto',
   allyAttack: 'Quando un tuo spirito attacca', allyBlock: 'Quando un tuo spirito blocca', lifeLost: 'Quando perdi vite',
   allyDestroyed: 'Quando un tuo spirito viene distrutto',
+  foeSummon: "Quando l'avversario evoca uno spirito", foeMagic: "Quando l'avversario usa una magia", foeAttack: 'Quando uno spirito nemico attacca',
 };
+// v23.9: condizioni degli effetti (e.if): colore dell'avversario, tuoi alleati di un colore, numero di spiriti, vite, carte in mano
+function condText(c) {
+  if (!c) return '';
+  const t = [];
+  const F = { red: 'rossa', purple: 'viola', green: 'verde', white: 'bianca', yellow: 'gialla', blue: 'blu' }, M = { red: 'rosso', purple: 'viola', green: 'verde', white: 'bianco', yellow: 'giallo', blue: 'blu' };
+  if (c.foe) t.push(`se l'avversario ha in campo una carta ${F[c.foe]}`);
+  if (c.ally) t.push(`se hai un altro spirito ${M[c.ally]}`);
+  if (c.my) t.push(`se hai ${c.my} o più spiriti`);
+  if (c.life) t.push(`se hai ${c.life} vite o meno`);
+  if (c.hand != null) t.push(c.hand === 0 ? 'se non hai carte in mano' : `se hai ${c.hand} cart${c.hand === 1 ? 'a' : 'e'} o meno in mano`);
+  if (c.foeNexus) t.push("se l'avversario ha un Nexus");
+  return t.length ? `[${t.join(' e ').replace(/^se /, 'Se ')}] ` : '';
+}
 // filtro sugli spiriti per gli effetti dei Nexus: { family, color, minCost, maxCost }
 function whoText(w, trig) {
   if (!w) return TRIGGER_IT[trig];
@@ -72,6 +86,8 @@ function actionText(a) {
     case 'raise': return `Evoca gratis dal Cimitero 1 spirito di costo ≤ ${a.maxCost} (con 1◆).`;
     case 'barrier': return a.n > 1 ? `Barriera: i prossimi ${a.n} attacchi non bloccati non ti tolgono vite.` : 'Barriera: il prossimo attacco non bloccato non ti toglie vite.';
     case 'smashNexus': return 'Distruggi il Nexus nemico.';
+    case 'bounceNexus': return 'Rimanda in mano il Nexus nemico.';
+    case 'sealNexus': return 'Sigilla il Nexus nemico: i suoi effetti non funzionano fino alla fine del prossimo turno avversario.';
     case 'rally': return `Ripristina 1 tuo spirito${a.maxCost ? ` di costo ≤ ${a.maxCost}` : ''}.`;
     case 'discard': return a.n > 1 ? `Poi scarta ${a.n} carte.` : 'Poi scarta 1 carta.';
     case 'seek': return `Guarda le prime ${a.n} carte del mazzo e prendi ${a.what === 'magic' ? '1 magia' : a.what === 'nexus' ? '1 Nexus' : '1 spirito o Brave'}.`;
@@ -96,8 +112,8 @@ function actionText(a) {
 function effectText(e) {
   const lv = e.level ? `[LV${e.level}] ` : '';
   const soul = (e.soul ? '[Soul Core] ' : '') + (e.ifFam ? `[Con un altro ${e.ifFam}] ` : '');
-  const per = e.perTurn ? ` (${e.perTurn}/turno)` : '';
-  return `${lv}${soul}[${whoText(e.who, e.trigger)}] ` + e.actions.map(a => actionText(e.trigger === 'block' && a.do === 'refresh' ? { ...a, _blk: 1 } : a)).join(' ') + per;
+  const per = e.perTurn || /^foe/.test(e.trigger) ? ` (${e.perTurn || 1}/turno)` : '';
+  return `${lv}${soul}${condText(e.if)}[${whoText(e.who, e.trigger)}] ` + e.actions.map(a => actionText(e.trigger === 'block' && a.do === 'refresh' ? { ...a, _blk: 1 } : a)).join(' ') + per;
 }
 function cardTexts(def) {
   const out = (def.kw || []).map(kwText);
@@ -179,6 +195,7 @@ class Game {
   // --- calcoli ---
   level(c) {
     const lv = c.def.levels; if (!lv) return 0;
+    if (c.sealUntil != null && c.sealUntil >= this.turn) return 0;
     let l = 0; for (let i = 0; i < lv.length; i++) if (c.cores >= lv[i].core) l = i + 1;
     return l;
   }
@@ -192,6 +209,34 @@ class Game {
     const owner = this.ownerOf(c); if (!owner) return 0;
     const n = owner.field.filter(x => x !== c && x.def.type !== 'nexus' && x.def.family === k.family).length;
     return Math.min(k.max || 3, n) * k.bp;
+  }
+  condOk(e, pid, src) {
+    const c = e.if; if (!c) return true;
+    const p = this.P(pid), op = this.P(1 - pid);
+    if (c.foe && !op.field.some(x => colorsOf(x.def).includes(c.foe))) return false;
+    if (c.ally && !p.field.some(x => x !== src && x.def.type !== 'nexus' && colorsOf(x.def).includes(c.ally))) return false;
+    if (c.my && this.spirits(pid).length < c.my) return false;
+    if (c.life && p.life > c.life) return false;
+    if (c.hand != null && p.hand.length > c.hand) return false;
+    if (c.foeNexus && !op.field.some(x => x.def.type === 'nexus')) return false;
+    return true;
+  }
+  // reazioni: le carte in campo di pid rispondono a un'azione dell'avversario (al massimo perTurn volte, di base 1, per turno)
+  async react(pid, trig) {
+    const p = this.P(pid);
+    for (const c of [...p.field]) {
+      if (!p.field.includes(c) || this.winner != null) continue;
+      const list = [...(c.def.effects || []), ...(c.brave ? c.brave.def.brave.effects || [] : [])];
+      if (!list.some(e => e.trigger === trig)) continue;
+      const lv = this.level(c);
+      for (const e of list) {
+        if (e.trigger !== trig || lv < (e.level || 1) || (e.soul && p.soul !== c) || !this.condOk(e, pid, c)) continue;
+        c.reactUsed = c.reactUsed && c.reactUsed.t === this.turn ? c.reactUsed : { t: this.turn, n: {} };
+        const k = trig + list.indexOf(e); if ((c.reactUsed.n[k] || 0) >= (e.perTurn || 1)) continue; c.reactUsed.n[k] = (c.reactUsed.n[k] || 0) + 1;
+        this.log(`Reazione di «${c.def.name}».`);
+        await this.resolve(e, c, pid); if (this.winner != null) return;
+      }
+    }
   }
   famCount(pid, family, except) { return this.P(pid).field.filter(x => x !== except && x.def.type !== 'nexus' && x.def.family === family).length; }
   auraBP(c) {
@@ -262,7 +307,7 @@ class Game {
       if (nx.def.type !== 'nexus' || !p.field.includes(nx)) continue;
       const lv = this.level(nx);
       for (const e of nx.def.effects || []) {
-        if (e.trigger !== trig || lv < (e.level || 1) || !this.fitsWho(e.who, ally)) continue;
+        if (e.trigger !== trig || lv < (e.level || 1) || !this.fitsWho(e.who, ally) || !this.condOk(e, pid, nx)) continue;
         if (e.perTurn) { nx.used = nx.used && nx.used.t === this.turn ? nx.used : { t: this.turn, n: {} }; const k = nx.def.effects.indexOf(e); if ((nx.used.n[k] || 0) >= e.perTurn) continue; nx.used.n[k] = (nx.used.n[k] || 0) + 1; }
         this.log(`Si attiva il Nexus «${nx.def.name}».`);
         const prev = this.ally; this.ally = ally;
@@ -328,7 +373,8 @@ class Game {
       this.log(`${p.name} usa la magia «${d.name}»${flash ? ' (Flash)' : ''}.`);
       p.trash.push(card);
       this.fx({ k: 'magic', pid, uid: card.uid, id: d.id });
-      for (const e of d.effects || []) if (e.trigger === (flash ? 'flash' : 'main')) await this.resolve(e, card, pid);
+      for (const e of d.effects || []) if (e.trigger === (flash ? 'flash' : 'main') && this.condOk(e, pid, card)) { await this.resolve(e, card, pid); if (this.winner != null) break; }
+      if (this.winner == null) { this.check(); await this.flush(); await this.react(this.opp(pid), 'foeMagic'); }
     } else if (d.type === 'brave' && mode === 'brave') {
       const targets = this.braveTargets(pid, card);
       const i = await this.ctrl[pid].choose(this, pid, `Unisci «${d.name}» a quale spirito?`, targets, false);
@@ -366,6 +412,7 @@ class Game {
       }
       this.log(`${p.name} ${d.type === 'nexus' ? 'schiera il Nexus' : 'evoca'} «${d.name}».`);
       await this.triggers(card, 'summon', pid);
+      if (d.type !== 'nexus' && this.winner == null) { this.check(); await this.flush(); await this.react(this.opp(pid), 'foeSummon'); }
     }
     this.check(); await this.flush(); await this.pause(pid); return true;
   }
@@ -430,6 +477,7 @@ class Game {
     this.log(`${p.name} attacca con «${att.def.name}» (BP ${fmtBP(this.bp(att))}).`);
     await this.triggers(att, 'attack', pid);
     if (p.field.includes(att) && this.winner == null) await this.nexusTrig(pid, 'allyAttack', att);
+    if (p.field.includes(att) && this.winner == null) { this.check(); await this.flush(); this.ally = null; await this.react(o, 'foeAttack'); this.check(); }
     // Assalto: paga 1 core dalla Riserva e lo spirito si ripristina (una volta per turno)
     if (p.field.includes(att) && this.winner == null && this.hasKw(att, 'assault') && att.assaultTurn !== this.turn && p.reserve - (p.soul === 'reserve' ? 1 : 0) >= 1) {
       att.assaultTurn = this.turn; this.pay(p, 1); att.exhausted = false;
@@ -498,7 +546,7 @@ class Game {
     const list = [...(c.def.effects || [])];
     if (c.brave) list.push(...(c.brave.def.brave.effects || []));
     const owner = this.ownerOf(c);
-    for (let e of list) if (e.trigger === trig && lv >= (e.level || 1) && (!e.soul || (owner && owner.soul === c)) && (!e.ifFam || (owner && this.famCount(owner.id, e.ifFam, c) > 0))) {
+    for (let e of list) if (e.trigger === trig && lv >= (e.level || 1) && (!e.soul || (owner && owner.soul === c)) && (!e.ifFam || (owner && this.famCount(owner.id, e.ifFam, c) > 0)) && this.condOk(e, owner ? owner.id : pid, c)) {
       // «quando blocca: si ripristina»: il ripristino (e il suo limite per turno) scatta solo se lo spirito sopravvive al blocco
       if (defer) { const self = e.actions.filter(a => a.do === 'refresh' && a.target !== 'ally');
         if (self.length) { defer.push({ ...e, actions: self }); const rest = e.actions.filter(a => !self.includes(a)); if (!rest.length) continue; e = { ...e, actions: rest }; } }
@@ -607,6 +655,16 @@ class Game {
           if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'destroy', txt: 'Distrutto' }); this.log(`Effetto di «${src.def.name}»: distrugge il Nexus «${t.def.name}».`); this.destroy(o, t); }
           break;
         }
+        case 'bounceNexus': {
+          const t = this.targetable(op.field.filter(c => c.def.type === 'nexus'), src)[0];
+          if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'bounce', txt: 'In mano' }); this.leaveField(o, t); t.sealUntil = null; op.hand.push(t); this.log(`Effetto di «${src.def.name}»: il Nexus «${t.def.name}» torna in mano.`); }
+          break;
+        }
+        case 'sealNexus': {
+          const t = this.targetable(op.field.filter(c => c.def.type === 'nexus'), src)[0];
+          if (t) { t.sealUntil = this.turn + (this.active === pid ? 1 : 2); this.fx({ k: 'hit', pid, src: src.uid, tpid: o, tgt: t.uid, kind: 'exhaust', txt: 'Sigillato' }); this.log(`Effetto di «${src.def.name}»: il Nexus «${t.def.name}» è sigillato.`); }
+          break;
+        }
         case 'rally': {
           const t = await this.pick(pid, actionText(a), this.spirits(pid).filter(c => c.exhausted && (!a.maxCost || c.def.cost <= a.maxCost)));
           if (t) { this.fx({ k: 'hit', pid, src: src.uid, tpid: pid, tgt: t.uid, kind: 'refresh', txt: 'Ripristinato' }); t.exhausted = false; this.log(`«${t.def.name}» si ripristina.`); }
@@ -646,7 +704,7 @@ class Game {
   }
   leaveField(pid, c) {
     const p = this.P(pid);
-    p.field.splice(p.field.indexOf(c), 1);
+    p.field.splice(p.field.indexOf(c), 1); c.sealUntil = null;
     if (c.cores) this.fx({ k: 'cores', pid, from: c.uid, to: 'reserve', n: c.cores });
     p.reserve += c.cores; if (p.soul === c) p.soul = 'reserve'; c.cores = 0; c.exhausted = false; c.boost = 0; c.tempKw = [];
     if (c.brave) { p.trash.push(c.brave); c.brave = null; }
@@ -861,7 +919,7 @@ function makeAI(level = 'normal') {
             const sp = c2 => c2.def.type === 'spirit' || c2.def.type === 'brave';
             const extra = a => a.do === 'seek' || a.do === 'discard' || (a.do === 'revive' && p.trash.some(t => sp(t) && t.def.cost <= a.maxCost)) ||
               (a.do === 'raise' && g.spirits(pid).length < MAX_SPIRITS && p.trash.some(t => t.def.type === 'spirit' && t.def.cost <= a.maxCost)) ||
-              (a.do === 'smashNexus' && g.P(o).field.some(t => t.def.type === 'nexus')) || (a.do === 'destroyAll' && g.spirits(o).some(t => g.bp(t) <= a.maxBP)) ||
+              (['smashNexus', 'bounceNexus', 'sealNexus'].includes(a.do) && g.P(o).field.some(t => t.def.type === 'nexus' && g.level(t) > 0)) || (a.do === 'destroyAll' && g.spirits(o).some(t => g.bp(t) <= a.maxBP)) ||
               (a.do === 'rally' && g.spirits(pid).some(t => t.exhausted)) || (a.do === 'barrier' && false);
             const useful = eff.actions.some(a => !['discard'].includes(a.do)) && eff.actions.every(a => extra(a) || ['draw', 'coreCharge', 'mill', 'heal'].includes(a.do) || (a.do === 'grant' && g.spirits(pid).some(x => !x.exhausted)) ||
               (a.do === 'destroy' ? g.spirits(o).some(t => a.maxBP != null ? g.bp(t) <= a.maxBP : t.def.cost <= a.maxCost) :

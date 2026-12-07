@@ -15,7 +15,7 @@
 <title>Arena degli Spiriti</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=23.8">
+<link rel="stylesheet" href="css/style.css?v=23.9">
 </head>
 <body>
 <!-- HOME -->
@@ -23,6 +23,7 @@
   <div class="topbar">
     <h1 id="gameTitle" class="logo">Arena <span>degli Spiriti</span></h1>
     <div class="res">
+      <button class="rchip lvchip" id="resLv" data-go="prof" title="Livello del giocatore: tocca per aprire il Profilo">Lv <b>1</b><i class="lvbar"><u></u></i></button>
       <span class="rchip" id="resCr" title="Cristalli">◆ <b>0</b></span>
       <button class="rchip" id="resPk" title="Pacchetti da aprire">✦ <b>0</b></button>
       <span class="rchip" id="resCol" title="Carte diverse nella collezione della storia">▦ <b>0</b></span>
@@ -165,7 +166,7 @@
 <!-- MAZZI -->
 <section class="screen" id="decks">
   <div class="bar"><h2>Mazzi</h2><div class="row"><button id="tabFree">Sfida libera</button><button id="tabStory">Storia</button><button class="main" id="newDeck">Nuovo mazzo</button><button data-go="home" class="ghost">Menu</button></div></div>
-  <div class="row" style="margin-bottom:12px"><button class="chip" data-dv="mine" id="dv-mine">I miei mazzi</button><button class="chip" data-dv="rec" id="dv-rec">Mazzi consigliati</button><button class="chip" data-dv="ready" id="dv-ready">Mazzi pronti (75)</button><span style="flex:1"></span><label class="sortlab">Ordina <select class="deckSort" id="deckSort"></select></label></div>
+  <div class="row" style="margin-bottom:12px"><button class="chip" data-dv="mine" id="dv-mine">I miei mazzi</button><button class="chip" data-dv="rec" id="dv-rec">Mazzi consigliati</button><button class="chip" data-dv="combo" id="dv-combo">Mazzi combo</button><button class="chip" data-dv="ready" id="dv-ready">Mazzi pronti (75)</button><span style="flex:1"></span><label class="sortlab">Ordina <select class="deckSort" id="deckSort"></select></label></div>
   <div class="list" id="deckList"></div>
 </section>
 
@@ -174,7 +175,7 @@
   <div class="bar"><h2 id="edTitle">Modifica mazzo</h2><div class="row"><button id="edCancel" class="ghost">Annulla</button><button id="edSave" class="main">Salva mazzo</button></div></div>
   <div class="ed">
     <div><div class="filters" id="edF"></div><div class="edtabs" id="edTabs"></div><p class="tip-touch">Tocca una carta o «+» per aggiungerla, «−» per toglierla · tienila premuta per vederne le specifiche</p><div class="pool" id="edPool"></div></div>
-    <aside class="deckbox"><label class="f">Nome<input id="edName" maxlength="40"></label><div id="edInfo"></div><div class="curve" id="edCurve"></div><ul class="dl" id="edList"></ul></aside>
+    <aside class="deckbox"><label class="f">Nome<input id="edName" maxlength="40"></label><div id="edInfo"></div><div id="edCombo" class="edcombo"></div><div class="curve" id="edCurve"></div><ul class="dl" id="edList"></ul></aside>
   </div>
 </section>
 
@@ -201,11 +202,11 @@
 <div id="fx" aria-hidden="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
-<script src="js/engine.js?v=23.8"></script>
-<script src="js/cards.js?v=23.8"></script>
-<script src="js/art.js?v=23.8"></script>
-<script src="js/story.js?v=23.8"></script>
-<script src="js/app.js?v=23.8"></script>
+<script src="js/engine.js?v=23.9"></script>
+<script src="js/cards.js?v=23.9"></script>
+<script src="js/art.js?v=23.9"></script>
+<script src="js/story.js?v=23.9"></script>
+<script src="js/app.js?v=23.9"></script>
 <script>
 // app installabile: funziona offline, avvisa quando c'è una versione nuova
 if ('serviceWorker' in navigator) {

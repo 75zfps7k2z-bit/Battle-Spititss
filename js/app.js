@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.8';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.9';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -311,6 +311,7 @@ function renderHome() {
   const st = save.story, done = st.done || [], next = CHAPTERS.find(c => !done.includes(c.id));
   // barra delle risorse
   $('resCr').querySelector('b').textContent = (st.crystals || 0).toLocaleString('it-IT');
+  { const pp = prof(); $('resLv').querySelector('b').textContent = pp.lv; $('resLv').querySelector('u').style.width = Math.round(100 * pp.xp / XP_NEED(pp.lv)) + '%'; $('resLv').title = `Livello ${pp.lv} · ${pp.xp}/${XP_NEED(pp.lv)} punti esperienza · tocca per aprire il Profilo`; }
   $('resPk').querySelector('b').textContent = st.packs.length; $('resPk').classList.toggle('hot', st.packs.length > 0); $('resPk').disabled = !st.packs.length;
   $('resCol').querySelector('b').textContent = `${Object.keys(st.coll).filter(id => st.coll[id] > 0).length}/${Object.keys(CARDS).length}`;
   // riquadro della storia
@@ -352,13 +353,13 @@ const ABIL = [
   ['seek', 'Cerca nel mazzo', d => hasActA(d, 'seek')], ['mass', 'Colpisce tutti', d => hasActA(d, 'destroyAll') || (d.effects || []).some(e => e.actions.some(x => x.target === 'all'))],
   ['lv1', 'Abilità al LV1', d => d.tier === 1], ['lv2', 'Abilità al LV2', d => d.tier === 2], ['lv3', 'Abilità al LV3 o Soul', d => d.tier === 3],
 ];
-const setOf = id => +id.slice(1) > 99 ? 'Z' : +id.slice(1) === 78 || +id.slice(1) === 80 ? 'T' : +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
+const setOf = id => +id.slice(1) > 102 ? 'D' : +id.slice(1) > 99 ? 'Z' : +id.slice(1) === 78 || +id.slice(1) === 80 ? 'T' : +id.slice(1) > 90 ? 'F' : +id.slice(1) > 84 ? 'M' : +id.slice(1) > 80 ? 'K' : +id.slice(1) >= 75 && +id.slice(1) <= 77 ? 'L' : +id.slice(1) > 70 ? 'N' : +id.slice(1) > 50 ? 'C' : +id.slice(1) > 20 ? 'B' : 'A';
 const FGROUPS = [
   ['color', 'Colore', COLS.map(c => [c, COLORS[c].it])],
   ['type', 'Tipo', Object.entries(TYPE_IT)],
   ['cost', 'Costo', [0, 1, 2, 3, 4, 5, 6, 7, 8].map(c => [String(c), c === 8 ? '8+' : String(c)])],
   ['rarity', 'Rarità', [['C', 'Comune'], ['R', 'Rara'], ['X', 'X-Rara'], ['K', 'Chiave'], ['Z', 'Zodiaco']]],
-  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['T', 'Assalto'], ['M', 'Arcani'], ['Z', 'Zodiaco'], ['F', 'Famiglie e Alleanze'], ['K', 'Chiave']]],
+  ['set', 'Set', [['A', 'Base'], ['B', 'Espansione'], ['C', 'Scontro'], ['N', 'Nexus'], ['L', 'Lampo'], ['T', 'Assalto'], ['M', 'Arcani'], ['Z', 'Zodiaco'], ['F', 'Famiglie e Alleanze'], ['D', 'Contrasti'], ['K', 'Chiave']]],
   ['abil', 'Abilità', ABIL.map(x => [x[0], x[1]])],
 ];
 // filtri a selezione multipla: dentro un gruppo vale «o», tra gruppi vale «e»
@@ -441,7 +442,26 @@ function drawColl() {
   if (collF.owned) ids = ids.filter(id => coll[id]);
   const owned = Object.keys(coll).filter(id => coll[id]).length;
   $('collInfo').textContent = `${ids.length} carte mostrate su ${ALL_IDS.length}.` + (st ? ` Nella storia ne possiedi ${owned} diverse.` : '');
-  $('collGrid').innerHTML = ids.map(id => fullCard(CARDS[id], st ? { count: coll[id] || 0, dim: !coll[id] && collF.owned === false && false } : {})).join('') || '<p class="mute">Nessuna carta con questi filtri.</p>';
+  lazyGrid($('collGrid'), ids, id => fullCard(CARDS[id], st ? { count: coll[id] || 0 } : {}), '<p class="mute">Nessuna carta con questi filtri.</p>');
+}
+// v23.9: griglie lunghe a blocchi (prima 600+ carte con illustrazioni insieme facevano scattare l'iPad):
+// il primo blocco subito, gli altri quando ci si avvicina al fondo
+function lazyGrid(el, items, render, empty = '', first = 30, step = 30) {
+  if (el._lazyObs) { el._lazyObs.disconnect(); el._lazyObs = null; }
+  if (!items.length) { el.innerHTML = empty; el._lazyKey = null; return; }
+  const key = items.length + ':' + items[0] + ':' + items[items.length - 1];
+  let n = Math.min(Math.max(first, el._lazyKey === key ? el._lazyN || 0 : 0), items.length);
+  el._lazyKey = key; el._lazyN = n;
+  el.innerHTML = items.slice(0, n).map(render).join('');
+  if (n >= items.length || typeof IntersectionObserver === 'undefined') { if (n < items.length) el.insertAdjacentHTML('beforeend', items.slice(n).map(render).join('')); return; }
+  const sent = document.createElement('div'); sent.className = 'lazysent'; el.appendChild(sent);
+  const obs = new IntersectionObserver(ents => {
+    if (!ents.some(x => x.isIntersecting)) return;
+    const m = Math.min(items.length, n + step), html = items.slice(n, m).map(render).join(''); n = m; el._lazyN = n;
+    sent.insertAdjacentHTML('beforebegin', html);
+    if (n >= items.length) { obs.disconnect(); sent.remove(); el._lazyObs = null; }
+  }, { rootMargin: '900px 0px' });
+  obs.observe(sent); el._lazyObs = obs;
 }
 $('collGrid').onclick = e => { const c = e.target.closest('[data-cid]'); if (c) zoom(CARDS[c.dataset.cid]); };
 
@@ -534,10 +554,11 @@ function renderDecksInner(tab) {
   if (tab) deckTab = tab;
   $('tabFree').className = deckTab === 'free' ? 'main' : '';
   $('tabStory').className = deckTab === 'story' ? 'main' : '';
-  for (const v of ['mine', 'rec', 'ready']) $('dv-' + v).className = 'chip ' + (deckView === v ? 'on' : '');
+  for (const v of ['mine', 'rec', 'combo', 'ready']) $('dv-' + v).className = 'chip ' + (deckView === v ? 'on' : '');
   $('dv-ready').style.display = deckTab === 'free' ? '' : 'none';
   if (deckView === 'ready' && deckTab !== 'free') deckView = 'mine';
   if (deckView === 'rec') return renderRecommended();
+  if (deckView === 'combo') return renderComboDecks();
   if (deckView === 'ready') return renderReady();
   $('deckList').onclick = deckListMine;
   const list = deckStore(deckTab);
@@ -586,6 +607,22 @@ function renderRecommended() {
     const saveIt = () => { deckStore(deckTab).push({ name: `Consigliato ${r.name}`, ids: [...r.ids].sort() }); persist(); deckView = 'mine'; renderDecks(); };
     if (b.dataset.recs) saveIt();
     else viewDeck({ name: `Consigliato ${r.name}`, colors: r.cs, ids: r.ids, desc: `Forza ${r.strength}. ` + r.cs.map(c => COLOR_ID[c]).join('; ') + '.' }, { copy: r.ids.length >= 40 ? 'Salva nei miei mazzi' : null, onCopy: saveIt, note: r.ids.length < 40 ? 'Ti mancano carte per arrivare a 40.' : '' });
+  };
+}
+// v23.9: mazzi costruiti attorno a una combo (con le carte che possiedi nella storia)
+function comboBar(sc) { return `<span class="synb" title="Sinergia: quanto le carte del mazzo lavorano insieme"><i style="width:${sc}%"></i><b>Sinergia ${sc}</b></span>`; }
+function renderComboDecks() {
+  const story = deckTab === 'story';
+  if (story && !save.story.started) { $('deckList').innerHTML = `<div class="item"><span>Inizia la storia per avere una collezione.</span><button class="main" data-go="story">Vai alla storia</button></div>`; return; }
+  const avail = story ? id => Math.min(maxCopies(id), save.story.coll[id] || 0) : id => maxCopies(id);
+  const list = COMBOS.map(k => { const ids = comboDeck(k.id, avail), r = comboReport(ids), me = r.combos.find(x => x.id === k.id); return { k, ids, sc: r.score, act: me ? me.act : 0 }; });
+  $('deckList').innerHTML = `<p class="mute">Mazzi costruiti attorno a una combo: due ruoli che si aiutano a vicenda, nello stesso colore o tra due colori.${story ? ' Usano solo le carte che possiedi.' : ''}</p>` + list.map((x, i) => `<div class="item"><div style="flex:1;min-width:240px"><h3>${esc(x.k.name)}</h3>
+    <div class="row mute" style="font-size:14px"><span class="dots6">${x.k.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span>${comboBar(x.sc)}<span>${TAGS[x.k.a].it} + ${TAGS[x.k.b].it}</span>${x.ids.length < 40 ? '<span class="warn">Ti mancano carte</span>' : ''}</div><p class="mute" style="font-size:13px;margin:4px 0 0">${esc(x.k.desc)}</p></div>
+    <div class="row"><button data-cv="${i}">Vedi carte</button><button class="main" data-cs="${i}" ${x.ids.length >= 40 ? '' : 'disabled'}>Salva nei miei mazzi</button></div></div>`).join('');
+  $('deckList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const x = list[+(b.dataset.cv ?? b.dataset.cs)]; if (!x) return;
+    const saveIt = () => { deckStore(deckTab).push({ name: x.k.name, ids: [...x.ids].sort() }); persist(); deckView = 'mine'; renderDecks(); };
+    if (b.dataset.cs) saveIt(); else viewDeck({ name: x.k.name, colors: x.k.colors, ids: x.ids, desc: x.k.desc }, { copy: x.ids.length >= 40 ? 'Salva nei miei mazzi' : null, onCopy: saveIt });
   };
 }
 function renderReady() {
@@ -648,11 +685,11 @@ function drawEditor() {
   const tyN = t => pool0.filter(id => CARDS[id].type === t).length, inN = t => ED.ids.filter(id => CARDS[id].type === t).length;
   $('edTabs').innerHTML = [['all', 'Tutte', pool0.length, ED.ids.length], ...TYS.map(t => [t, TYPE_PL[t], tyN(t), inN(t)])].map(([k, l, n, m]) => `<button class="edtab ty-${k} ${ET === k ? 'on' : ''}" data-ty="${k}">${l} <span>${n}</span>${m ? `<em title="nel mazzo">${m}</em>` : ''}</button>`).join('');
   const pool = ET === 'all' ? pool0 : pool0.filter(id => CARDS[id].type === ET);
-  $('edPool').innerHTML = pool.map(id => {
+  lazyGrid($('edPool'), pool, id => {
     const max = ED.tab === 'story' ? Math.min(maxCopies(id), save.story.coll[id] || 0) : maxCopies(id), k = cnt[id] || 0, d = CARDS[id];
     return `<div class="edc ty-${d.type} ${k ? 'in' : ''}"><div class="tyrib">${TYPE_IT[d.type]}</div>${fullCard(d, { attrs: `role="button" tabindex="0" aria-label="Aggiungi ${esc(d.name)}"` })}
       <div class="edq"><button data-rm="${id}" ${k ? '' : 'disabled'} aria-label="Togli">−</button><b>${k}<small>/${max}</small></b><button data-add="${id}" ${k < max && ED.ids.length < 60 ? '' : 'disabled'} aria-label="Aggiungi">+</button></div></div>`;
-  }).join('') || '<p class="mute">Nessuna carta.</p>';
+  }, '<p class="mute">Nessuna carta.</p>');
   const groups0 = Object.keys(cnt).sort((a, b) => CARDS[a].cost - CARDS[b].cost || a.localeCompare(b));
   const row = id => `<li style="--c:${COLORS[CARDS[id].color].hex}"><span class="sw"></span><span class="cost" style="width:22px;height:22px;font-size:12px">${CARDS[id].cost}</span>${flashMark(CARDS[id], true)}<span class="n" data-cid="${id}">${esc(CARDS[id].name)}</span>${gemsHTML(CARDS[id], true)}<b>×${cnt[id]}</b><button data-rm="${id}" aria-label="Togli una copia">−</button><button data-add="${id}" aria-label="Aggiungi una copia">+</button></li>`;
   $('edList').innerHTML = TYS.filter(t => inN(t)).map(t => `<li class="dlh ty-${t}"><b>${TYPE_PL[t]}</b><span>${inN(t)}</span></li>` + groups0.filter(id => CARDS[id].type === t).map(row).join('')).join('');
@@ -663,7 +700,19 @@ function drawEditor() {
   const types = {}; ED.ids.forEach(id => types[CARDS[id].type] = (types[CARDS[id].type] || 0) + 1);
   $('edInfo').innerHTML = `<p style="margin:8px 0 4px"><b>${ED.ids.length}</b> carte · ${Object.entries(types).map(([k, n]) => `${n} ${TYPE_IT[k].toLowerCase()}`).join(', ') || 'vuoto'}</p>${errs.map(e => `<div class="warn">${esc(e)}</div>`).join('')}<div style="height:20px"></div>`;
   $('edSave').disabled = errs.length > 0;
+  drawCombo();
 }
+// v23.9: pannello delle combo nell'editor: sinergia, combo attive e carte consigliate
+function drawCombo() {
+  const box = $('edCombo'); if (!box) return;
+  if (ED.ids.length < 8) { box.innerHTML = `<p class="mute" style="font-size:13px">Aggiungi qualche carta: qui vedrai le combo del mazzo e le carte che si combinano.</p>`; return; }
+  const R = comboReport(ED.ids), avail = ED.tab === 'story' ? id => Math.min(maxCopies(id), save.story.coll[id] || 0) : id => maxCopies(id);
+  const sug = comboSuggest(ED.ids, avail, 6);
+  box.innerHTML = `<div class="row" style="margin:6px 0">${comboBar(R.score)}</div>` +
+    (R.combos.slice(0, 3).map(k => `<div class="cmb"><b>${esc(k.name)}</b> <span class="dots6">${k.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span><div class="cmbs"><span title="${esc(TAGS[k.a].it)}">${esc(TAGS[k.a].it)} <em class="${k.na >= 10 ? 'ok' : ''}">${k.na}/10</em></span><span title="${esc(TAGS[k.b].it)}">${esc(TAGS[k.b].it)} <em class="${k.nb >= 10 ? 'ok' : ''}">${k.nb}/10</em></span>${k.links ? `<span>collegamenti <em class="ok">${k.links}</em></span>` : ''}</div></div>`).join('') || '<p class="mute" style="font-size:13px">Nessuna combo: servono almeno 6 carte per colore.</p>') +
+    (sug.length ? `<p class="mute" style="font-size:13px;margin:8px 0 4px">Carte che si combinano:</p><ul class="sugl">${sug.map(x => `<li><span class="sw" style="--c:${COLORS[CARDS[x.id].color].hex}"></span><span class="n" data-cid="${x.id}">${esc(CARDS[x.id].name)}</span><small>${esc(x.why)}</small><button data-add="${x.id}" aria-label="Aggiungi">+</button></li>`).join('')}</ul>` : '');
+}
+$('edCombo') && ($('edCombo').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.add) { edAdd(b.dataset.add); return; } const n = e.target.closest('[data-cid]'); if (n) zoom(CARDS[n.dataset.cid]); });
 function edAdd(id) {
   const n = ED.ids.filter(x => x === id).length;
   const max = ED.tab === 'story' ? Math.min(maxCopies(id), save.story.coll[id] || 0) : maxCopies(id);
@@ -2275,7 +2324,7 @@ function gainXP(n) {
 }
 
 // ---------------- premi dei set completati ----------------
-const SET_NAMES = { A: 'Base', B: 'Espansione', C: 'Scontro', N: 'Nexus', L: 'Lampo', T: 'Assalto', M: 'Arcani', F: 'Famiglie e Alleanze', Z: 'Zodiaco' };
+const SET_NAMES = { D: 'Contrasti', A: 'Base', B: 'Espansione', C: 'Scontro', N: 'Nexus', L: 'Lampo', T: 'Assalto', M: 'Arcani', F: 'Famiglie e Alleanze', Z: 'Zodiaco' };
 function setProgress() {
   const coll = save.story.coll || {}, out = {};
   for (const id of ALL_IDS) { const s = setOf(id); if (!SET_NAMES[s] || CARDS[id].rarity === 'K') continue; (out[s] = out[s] || { n: 0, have: 0, ids: [] }); out[s].n++; out[s].ids.push(id); if (coll[id]) out[s].have++; }

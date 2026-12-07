@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.5';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.6';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -1424,11 +1424,11 @@ function towerSeason() {
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const seasonName = id => id ? `${MESI[+id.slice(5, 7) - 1]} ${id.slice(0, 4)}` : '';
 // bonus da scegliere dopo ogni boss, validi per il resto della scalata
-const TOWER_BONUS = [['life', '+1 vita', 'Parti con una vita in più'], ['reserve', '+1 core', 'Un core in più nella Riserva iniziale'], ['hand', '+1 carta', 'Una carta in più nella mano iniziale'], ['foeLife', 'Avversari −1 vita', 'Gli avversari partono con una vita in meno']];
+const TOWER_BONUS = [['life', '+1 vita', 'Parti con una vita in più'], ['reserve', '+1 core', 'Un core in più nella Riserva iniziale (una volta per scalata)'], ['hand', '+2 carte', 'Due carte in più nella mano iniziale'], ['foeLife', 'Avversari −1 vita', 'Gli avversari partono con una vita in meno']];
 function towerRules(fl, bonus = {}) {
   const r = { ...(fl.mod.r || {}) }, me = { ...(r.me || {}) }, foe = { ...(r.foe || {}) };
   const L = me.life ?? r.life ?? 8, R = me.reserve ?? r.reserve ?? 4, H = me.hand ?? r.hand ?? 4, FL = foe.life ?? r.life ?? 8;
-  if (bonus.life) me.life = L + bonus.life; if (bonus.reserve) me.reserve = R + bonus.reserve; if (bonus.hand) me.hand = H + bonus.hand; if (bonus.foeLife) foe.life = Math.max(1, FL - bonus.foeLife);
+  if (bonus.life) me.life = L + bonus.life; if (bonus.reserve) me.reserve = R + bonus.reserve; if (bonus.hand) me.hand = H + 2 * bonus.hand; if (bonus.foeLife) foe.life = Math.max(1, FL - bonus.foeLife);
   if (Object.keys(me).length) r.me = me; if (Object.keys(foe).length) r.foe = foe;
   return r;
 }
@@ -1444,7 +1444,7 @@ function renderTower() {
     return;
   }
   if (!t.run) {
-    $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il tuo record</b> dà un pacchetto (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I boss dei piani 10, 20, 30… danno anche una <b>carta Zodiaco</b> che non hai ancora. I piani già superati danno 30 cristalli.</p>
+    $('towerBody').innerHTML = `<p class="mute">Sali piano dopo piano con il mazzo della storia in uso. Ogni piano ha una regola speciale; ogni 5 piani c'è un boss, un personaggio della storia. Se perdi, la scalata finisce. Ogni piano superato <b>oltre il record della stagione</b> dà un pacchetto (i piani già superati in stagioni passate danno pacchetti solo ai boss) (Bustina fino al 9, Argento dal 10, Oro dal 20, Leggendario dal 30); i boss ne danno uno in più del loro colore. I boss dei piani 10, 20, 30… danno anche una <b>carta Zodiaco</b> che non hai ancora. I piani già superati danno 30 cristalli.</p>
       <p class="mute" style="font-size:13.5px"><b>Stagione mensile:</b> il record della stagione si azzera all'inizio di ogni mese, e i pacchetti dei piani tornano a ogni stagione. Se superi il record della stagione precedente ricevi un Pacchetto Leggendario. Dopo ogni boss scegli un bonus per il resto della scalata.</p>
       <div class="statgrid">${seasonKpi}<div class="kpi"><b>${(t.hist || []).length}</b><span>scalate fatte</span></div></div>
       <div class="row"><button class="main" data-tw="1">Inizia dal piano 1</button>${ckpt >= 5 ? `<button data-tw="${ckpt + 1}">Riparti dal piano ${ckpt + 1} (dopo l'ultimo boss battuto)</button>` : ''}</div>
@@ -1454,7 +1454,7 @@ function renderTower() {
   const fl = towerFloor(t.run.floor), next = [1, 2, 3].map(i => towerFloor(t.run.floor + i));
   const bon = t.run.bonus || {}, bonTxt = TOWER_BONUS.filter(b => bon[b[0]]).map(b => b[1] + (bon[b[0]] > 1 ? ' ×' + bon[b[0]] : '')).join(', ');
   $('towerBody').innerHTML = `${bonTxt ? `<p class="pill" style="display:inline-block">Bonus della scalata: ${esc(bonTxt)}</p>` : ''}<div class="statgrid"><div class="kpi"><b>${t.run.floor}</b><span>piano attuale</span></div><div class="kpi"><b>${se.best}</b><span>record della stagione</span></div><div class="kpi"><b>${t.run.floor - t.run.from}</b><span>piani superati in questa scalata</span></div></div>
-    <div class="item tower ${fl.boss ? 'boss' : ''}"><div><span class="mute" style="font-size:13px">Piano ${fl.f}${fl.boss ? ' · BOSS' : ''} · ${DIFF_IT[fl.lv]}</span><h3>${esc(fl.name)}</h3><span class="mute">Regola: <b>${esc(fl.mod.n)}</b> · Premio: ${fl.f > se.best ? `${PACKS[towerTier(fl.f)].name}${fl.boss ? ` + ${PACKS[towerTier(fl.f)].name} ${COLORS[fl.col].it}` : ''}` : '30 cristalli (piano già superato)'}</span></div><button class="main" id="twPlay">Combatti</button></div>
+    <div class="item tower ${fl.boss ? 'boss' : ''}"><div><span class="mute" style="font-size:13px">Piano ${fl.f}${fl.boss ? ' · BOSS' : ''} · ${DIFF_IT[fl.lv]}</span><h3>${esc(fl.name)}</h3><span class="mute">Regola: <b>${esc(fl.mod.n)}</b> · Premio: ${fl.f > se.best && (fl.f > t.best || fl.boss) ? `${PACKS[towerTier(fl.f)].name}${fl.boss ? ` + ${PACKS[towerTier(fl.f)].name} ${COLORS[fl.col].it}` : ''}` : '30 cristalli (piano già superato)'}</span></div><button class="main" id="twPlay">Combatti</button></div>
     <h3 style="margin-top:16px">Prossimi piani</h3><div class="list">${next.map(n => `<div class="item"><span>Piano ${n.f}${n.boss ? ' · BOSS ' + esc(CHARS[n.k].name) : ''}</span><span class="mute">${esc(n.mod.n)}</span></div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><button class="ghost" id="twQuit">Abbandona la scalata</button></div>`;
 }
@@ -1475,10 +1475,12 @@ $('towerBody').onclick = async e => {
     const se = towerSeason();
     const win = await startGame({ mine, foe: towerFoeDeck(fl), foeName: fl.name, level: fl.lv, rules: towerRules(fl, t.run.bonus), mode: 'tower', deckName: (save.story.decks[save.story.active] || {}).name, noReward: true,
       onEnd: w => { const out = []; if (!w) return out;
-        if (fl.f > se.best) { se.best = fl.f; const k = towerTier(fl.f); grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(`Piano ${fl.f} superato: nuovo record della stagione!`);
+        if (fl.f > se.best) { se.best = fl.f; const k = towerTier(fl.f), fresh = fl.f > t.best;
+          // piani mai superati prima: pacchetto a ogni piano; piani già superati in stagioni passate: pacchetti solo ai boss
+          if (fresh || fl.boss) grantPacks(1, 0, k); if (fl.boss) grantPacks(1, 0, k + ':' + fl.col); out.push(fresh || fl.boss ? `Piano ${fl.f} superato: nuovo record della stagione!` : `Piano ${fl.f} superato: record della stagione (+30)`); if (!fresh && !fl.boss) earn(30);
           if (t.prevSeason && t.prevSeason.best > 0 && se.best > t.prevSeason.best && !se.prize) { se.prize = true; grantPacks(1, 0, 'L'); out.push('Hai superato il record della stagione precedente: Pacchetto Leggendario!'); } }
         else { earn(30); out.push(`Piano ${fl.f} superato: +30`); }
-        if (fl.boss) { const opts = cupShuffle(TOWER_BONUS.map(b => b[0])).slice(0, 3); t.run.pick = opts; }
+        if (fl.boss) { const opts = cupShuffle(TOWER_BONUS.map(b => b[0]).filter(k => !(k === 'reserve' && (t.run.bonus || {}).reserve))).slice(0, 3); t.run.pick = opts; }
         if (fl.f > t.best) { t.best = fl.f;
           // ogni 10 piani (boss) superati per la prima volta: una carta Zodiaco che non hai ancora (del colore del boss se possibile)
           if (fl.boss && fl.f % 10 === 0) { const all = ALL_IDS.filter(id => CARDS[id].rarity === 'Z'), miss = all.filter(id => !save.story.coll[id]), pool = miss.filter(id => CARDS[id].color === fl.col).length ? miss.filter(id => CARDS[id].color === fl.col) : miss.length ? miss : all;
@@ -2263,10 +2265,10 @@ function gainXP(n) {
   p.xp += n;
   while (p.xp >= XP_NEED(p.lv) && p.lv < 60) {
     p.xp -= XP_NEED(p.lv); p.lv++;
-    const kind = p.lv % 10 === 0 ? 'L' : p.lv % 5 === 0 ? 'G' : 'N';
-    grantPacks(1, 0, kind, true);
+    const kind = p.lv % 10 === 0 ? 'L' : p.lv % 5 === 0 ? 'G' : p.lv % 2 === 0 ? 'N' : null;
+    if (kind) grantPacks(1, 0, kind, true); else earn(100);
     const un = [...BACKS.map(x => ['dorso', x]), ...FRAMES.map(x => ['cornice', x]), ...TITLES.map(x => ['titolo', x]), ...FIELDS.map(x => ['campo', x])].filter(([, x]) => x[2] === p.lv && x[2] > 1).map(([k, x]) => `${k} «${x[1]}»`);
-    ups.push(`Livello ${p.lv}! Premio: ${{ N: 'Bustina', G: 'Pacchetto Oro', L: 'Pacchetto Leggendario' }[kind]}${un.length ? ' · sbloccato ' + un.join(', ') : ''}`);
+    ups.push(`Livello ${p.lv}! Premio: ${{ N: 'Bustina', G: 'Pacchetto Oro', L: 'Pacchetto Leggendario' }[kind] || '100 cristalli'}${un.length ? ' · sbloccato ' + un.join(', ') : ''}`);
   }
   persist();
   return ups;
@@ -2299,7 +2301,7 @@ EXTRA_SCREENS.prof = function renderProf() {
   const p = prof(), need = XP_NEED(p.lv), sp = setProgress();
   const pick = (list, key, label) => `<div class="item col"><h3>${label}</h3><div class="row pkrow">${list.map(([id, name, lv]) => `<button class="pk ${p[key] === id ? 'on' : ''} ${p.lv < lv ? 'lock' : ''}" data-pk="${key}" data-v="${id}" ${p.lv < lv ? 'disabled' : ''}>${key === 'back' ? `<i class="bkprev bk-${id}"></i>` : key === 'field' ? `<i class="fdprev fd-${id}"></i>` : key === 'frame' ? `<i class="frprev pf-${id}">Tu</i>` : ''}<span>${esc(name)}</span>${p.lv < lv ? `<small>liv. ${lv}</small>` : ''}</button>`).join('')}</div></div>`;
   $('profBody').innerHTML = `<div class="item col lvbox"><div class="row" style="justify-content:space-between;width:100%"><div><span class="mute">Livello</span><div class="lvbig">${p.lv}</div></div><div style="flex:1;min-width:200px"><div class="mute" style="font-size:13px">${p.xp} / ${need} punti esperienza · ${esc(profTitle())}</div><div class="xpbar"><i style="width:${Math.round(100 * p.xp / need)}%"></i></div>
-      <div class="mute" style="font-size:12.5px;margin-top:6px">Ogni partita dà esperienza (vittoria 120, sconfitta 50, di più a difficoltà alta e nella storia). Ogni livello: una Bustina; ogni 5: un Pacchetto Oro; ogni 10: un Leggendario. Alcuni livelli sbloccano dorsi, cornici, titoli e campi.</div></div></div></div>
+      <div class="mute" style="font-size:12.5px;margin-top:6px">Ogni partita dà esperienza (vittoria 120, sconfitta 50, di più a difficoltà alta e nella storia). Livelli pari: una Bustina (dispari: 100 cristalli); ogni 5: un Pacchetto Oro; ogni 10: un Leggendario. Alcuni livelli sbloccano dorsi, cornici, titoli e campi.</div></div></div></div>
     ${pick(TITLES, 'title', 'Titolo')}${pick(FRAMES, 'frame', 'Cornice del nome')}${pick(BACKS, 'back', 'Dorso delle carte')}${pick(FIELDS, 'field', 'Campo di gioco')}
     <div class="item col"><h3>Set da completare</h3><p class="mute" style="font-size:13px">Possiedi almeno una copia di ogni carta di un set (le carte chiave non contano): ricevi un Pacchetto Leggendario e la versione dorata della carta migliore del set.</p>
       <div class="setgrid">${Object.entries(sp).map(([s, v]) => { const g = goldPick(v.ids); return `<div class="setc ${p.sets[s] ? 'done' : ''}"><b>${SET_NAMES[s]}</b><div class="xpbar"><i style="width:${Math.round(100 * v.have / v.n)}%"></i></div><span class="mute">${v.have}/${v.n}${p.sets[s] ? ' · completato' : ''}</span><small>Premio: «${esc(CARDS[g].name)}» dorata</small></div>`; }).join('')}</div></div>`;

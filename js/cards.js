@@ -800,10 +800,10 @@ S('p78', 'Spettro Predatore', 'C', 'Spettro', 3, L([1, 4000], [3, 7000]), [], KW
 S('p80', 'Cavaliere Dannato', 'R', 'Non morto', 5, L3([1, 6000], [3, 8000], [5, 11000]), [E('attack', [shoot(1)])], KW(assault()));
 S('g78', 'Lupo delle Steppe', 'C', 'Bestia', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
 S('g80', 'Mantide Lama', 'R', 'Insetto', 4, L3([1, 5000], [3, 7000], [5, 10000]), [E('attack', [exhaust(1)])], KW(assault()));
-S('w78', "Carro d'Assalto", 'C', 'Macchina', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
-S('w80', 'Valchiria Meccanica', 'R', 'Macchina', 5, L3([1, 7000], [3, 9000], [5, 12000]), [E('attack', [boostSelf(2000)])], KW(assault()));
-S('y78', 'Paladino Alato', 'C', 'Angelo', 3, L([1, 5000], [3, 8000]), [], KW(assault()));
-S('y80', 'Arcangelo Guerriero', 'R', 'Angelo', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('attack', [draw(1), boostSelf(2000)])], KW(assault()));
+S('w78', "Carro d'Assalto", 'C', 'Macchina', 2, L([1, 4000], [3, 7000]), [], KW(assault()));
+S('w80', 'Valchiria Meccanica', 'R', 'Macchina', 4, L3([1, 7000], [3, 9000], [5, 12000]), [E('attack', [boostSelf(2000)])], KW(assault()));
+S('y78', 'Paladino Alato', 'C', 'Angelo', 2, L([1, 5000], [3, 8000]), [], KW(assault()));
+S('y80', 'Arcangelo Guerriero', 'R', 'Angelo', 4, L3([1, 6000], [3, 9000], [5, 12000]), [E('attack', [draw(1), boostSelf(2000)])], KW(assault()));
 S('b78', 'Pirata Arrembante', 'C', 'Pirata', 3, L([1, 4000], [3, 7000]), [], KW(assault()));
 S('b80', 'Capitano Squalo', 'R', 'Pirata', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('attack', [bounce(3)])], KW(assault()));
 
@@ -812,14 +812,14 @@ S('b80', 'Capitano Squalo', 'R', 'Pirata', 5, L3([1, 6000], [3, 9000], [5, 12000
 function ZOD(id, sign, glyph) { const d = CARDS[id]; d.rarity = 'Z'; d.sign = sign; d.glyph = glyph; d.family = 'Zodiaco'; d.symbols = { [d.color]: 2 }; d.reduction = { [d.color]: 3 }; d.cost--; d.levels.forEach(l => l.bp += 1000); }
 S('r101', 'Ariete Ardente Krion', 'X', 'Zodiaco', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [destroy(4000)]), IF('Zodiaco', E('attack', [destroy(5000)]))], KW(clash())); ZOD('r101', 'Ariete', '♈');
 S('r102', 'Leone Solare Rhegal', 'X', 'Zodiaco', 7, L3([1, 8000], [3, 12000], [5, 15000]), [E('attack', [destroy(6000)]), IF('Zodiaco', E('attack', [boostSelf(3000)]))]); ZOD('r102', 'Leone', '♌');
-S('p101', 'Scorpione Velenoso Skorr', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [shoot(2)]), IF('Zodiaco', E('destroyed', [shoot(2)]))]); ZOD('p101', 'Scorpione', '♏');
-S('p102', 'Capricorno degli Inferi Kaprax', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [revive(5)]), IF('Zodiaco', E('attack', [shoot(1)]))]); ZOD('p102', 'Capricorno', '♑');
+S('p101', 'Scorpione Velenoso Skorr', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [shoot(1)]), IF('Zodiaco', E('destroyed', [shoot(2)]))]); ZOD('p101', 'Scorpione', '♏');
+S('p102', 'Capricorno degli Inferi Kaprax', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [revive(4)]), IF('Zodiaco', E('attack', [shoot(1)]))]); ZOD('p102', 'Capricorno', '♑');
 S('g101', 'Toro di Smeraldo Tauron', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 14000]), [E('summon', [charge(2)]), IF('Zodiaco', E('attack', [exhaust(2)]))]); ZOD('g101', 'Toro', '♉');
 S('g102', 'Vergine dei Raccolti Virel', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 7000], [5, 10000]), [E('summon', [heal(1), charge(1)]), IF('Zodiaco', E('turnStart', [charge(1)]))]); ZOD('g102', 'Vergine', '♍');
 S('w101', "Bilancia d'Argento Libris", 'X', 'Zodiaco', 5, L3([1, 6000], [3, 9000], [5, 12000]), [E('block', [refresh]), IF('Zodiaco', E('block', [boostSelf(3000)]))], KW(armor(['red', 'purple', 'green', 'yellow', 'blue']))); ZOD('w101', 'Bilancia', '♎');
 S('w102', 'Acquario dei Ghiacci Aquor', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 13000]), [E('attack', [exhaust(2)]), IF('Zodiaco', E('summon', [exhaust(1)]))]); ZOD('w102', 'Acquario', '♒');
-S('y101', 'Sagittario Celeste Saghir', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [weaken(4000)]), IF('Zodiaco', E('summon', [heal(1)]))]); ZOD('y101', 'Sagittario', '♐');
-S('y102', 'Gemelli Stellari Dioskar', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [draw(1)]), IF('Zodiaco', E('attack', [boost(3000)]))]); ZOD('y102', 'Gemelli', '♊');
+S('y101', 'Sagittario Celeste Saghir', 'X', 'Zodiaco', 6, L3([1, 6000], [3, 9000], [5, 12000]), [E('summon', [draw(2)]), E('attack', [destroy(5000)]), IF('Zodiaco', E('summon', [heal(1)]))]); ZOD('y101', 'Sagittario', '♐');
+S('y102', 'Gemelli Stellari Dioskar', 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [draw(1), weaken(3000)]), IF('Zodiaco', E('attack', [{ do: 'boost', target: 'all', bp: 2000 }]))]); ZOD('y102', 'Gemelli', '♊');
 S('b101', "Pesci dell'Abisso Ichtar", 'X', 'Zodiaco', 5, L3([1, 5000], [3, 8000], [5, 11000]), [E('attack', [bounce(4)]), IF('Zodiaco', E('summon', [draw(1)]))]); ZOD('b101', 'Pesci', '♓');
 S('b102', 'Cancro Corazzato Karkin', 'X', 'Zodiaco', 6, L3([1, 7000], [3, 10000], [5, 13000]), [E('block', [bounce(5)]), IF('Zodiaco', E('attack', [mill(3)]))], KW(armor(['purple', 'red']))); ZOD('b102', 'Cancro', '♋');
 
@@ -834,7 +834,7 @@ for (const [id, k] of Object.entries({ y91: 1, y92: 1, y94: 1, y96: 1, y98: 1, y
 
 // ===== Bilanciamento per rarità: X-Rare e chiave più forti, comuni e rare un po' più modeste =====
 // I parametri sono stati scelti confrontando più varianti con le simulazioni (vedi note nel documento del progetto).
-const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 500, blue: 1000, white: -1000, yellow: 1000, green: -500 }, colorCost: {}, allCost: 1, cheapCost: 0 },
+const RARITY_BAL = Object.assign({ xBP: 1, xFx: 1, xTier: true, kExtra: 0, cBP: 0, rBP: 0.5, cFx: 0, xCost: 2, cCost: 1, rCost: 1, colorBP: { red: 500, blue: 1000, white: -1000, yellow: 1000, green: -500 }, colorCost: {}, colorBPC: { red: 3500, blue: -2000, white: 3000, yellow: -500, purple: -1000, green: 1500 }, allCost: 1, cheapCost: 0 },
   (typeof globalThis !== 'undefined' && globalThis.RARITY_VARIANT) || {});
 // le carte con Doppio simbolo tolgono già 2 vite: Doppio colpo per loro non serve (il massimo per attacco è 2)
 for (const d of Object.values(CARDS)) if (Object.values(d.symbols || {}).reduce((a, b) => a + b, 0) >= 2 && d.kw) d.kw = d.kw.filter(k => k.k !== 'double');
@@ -873,7 +873,7 @@ for (const d of Object.values(CARDS)) if (Object.values(d.symbols || {}).reduce(
   if (B.allCost || B.cheapCost) for (const d of Object.values(CARDS)) if (d.type === 'spirit' || d.type === 'brave') { d.cost += (B.allCost || 0) + (d.cost <= 3 ? B.cheapCost || 0 : 0); }
   // ritocchi per colore: BP in più agli spiriti e ai Brave, costo ridotto agli spiriti da 4 in su
   for (const d of Object.values(CARDS)) {
-    const add = (B.colorBP || {})[d.color] || 0, cc = (B.colorCost || {})[d.color] || 0;
+    const add = ((B.colorBP || {})[d.color] || 0) + (d.rarity === 'C' ? (B.colorBPC || {})[d.color] || 0 : 0), cc = (B.colorCost || {})[d.color] || 0;
     if (add) bp(d, add);
     if (cc && d.type === 'spirit' && !d.brave && d.cost >= 4) d.cost = Math.max(3, d.cost - cc);
   }
@@ -901,6 +901,10 @@ const cardsOfColor0 = c => Object.keys(CARDS).filter(id => (CARDS[id].colors || 
 if (!(typeof globalThis !== 'undefined' && globalThis.NO_V232)) {
   CARDS.p16.effects[0].actions[1].n = 1;
   CARDS.p65.aura.bp = 1000; CARDS.p70.aura.bp = 1000; CARDS.w65.aura.bp = 2000;
+  // v23.6: i BP dei livelli devono crescere (dopo i ritocchi per colore alcuni livelli bassi coincidevano)
+  for (const d of Object.values(CARDS)) if (d.levels) for (let i = 1; i < d.levels.length; i++) if (d.levels[i].bp != null && d.levels[i - 1].bp != null && d.levels[i].bp < d.levels[i - 1].bp + 1000) d.levels[i].bp = d.levels[i - 1].bp + 1000;
+  // v23.6: le magie viola che tolgono core costano 1 in più (il viola monocolore vinceva il 60–70%)
+  for (const id of cardsOfColor0('purple')) { const d = CARDS[id]; if (d.type === 'magic' && ['C', 'R'].includes(d.rarity) && (d.effects || []).some(e => e.actions.some(a => a.do === 'coreShoot'))) d.cost += 1; }
   // v23.4 carte deboli rifatte (le meno scelte secondo le simulazioni)
   const T = (id, f) => { if (CARDS[id]) f(CARDS[id]); }, up = (d, n) => (d.levels || []).forEach(l => { if (l.bp != null) l.bp += n; });
   T('r46', d => d.cost = Math.max(1, d.cost - 1)); T('r69', d => d.effects[0].actions.push(draw(1)));
@@ -913,7 +917,7 @@ if (!(typeof globalThis !== 'undefined' && globalThis.NO_V232)) {
   // il blu soffriva troppo il viola: alcune creature marine diventano immuni agli effetti viola
   for (const id of ['b01', 'b26', 'b63']) CARDS[id].kw = [...(CARDS[id].kw || []), armor(['purple'])];
   for (const id of cardsOfColor0('purple')) { const d = CARDS[id]; if (d.rarity !== 'X' && d.rarity !== 'K') continue;
-    for (const e of d.effects || []) if (e.trigger === 'attack') for (const a of e.actions) if (a.do === 'coreShoot' && a.n >= 3) a.n--; }
+    for (const e of d.effects || []) if (e.trigger === 'attack' || e.trigger === 'summon') for (const a of e.actions) if (a.do === 'coreShoot' && a.n >= 3) a.n--; }
 }
 
 // ===== Abilità essenziali (v19): comuni 1 abilità, rare / X-Rare / chiave al massimo 2 (parole chiave comprese, il Doppio simbolo non conta).
@@ -981,11 +985,14 @@ function buildFrom(pool, o = {}) {
   const keys = o.keys || [];
   const ids = [];
   for (const id of keys) for (let k = 0; k < (o.keyCopies ?? 2); k++) ids.push(id);
-  for (const id of sorted) { if (pick.length >= 14) break; if (!pick.includes(id) && CARDS[id].rarity !== 'K' && CARDS[id].type !== 'nexus' && (CARDS[id].rarity !== 'X' || (o.x ?? 1) > 0)) pick.push(id); }
+  // v23.6: il riempimento non aggiunge altre X-Rare oltre a quelle richieste (prima un mazzo «x: 1» poteva averne 5 tipi)
+  const xMax = o.x ?? 1, xIn = () => pick.filter(id => CARDS[id].rarity === 'X').length;
+  for (const id of sorted) { if (pick.length >= 14) break; if (!pick.includes(id) && CARDS[id].rarity !== 'K' && CARDS[id].type !== 'nexus' && (CARDS[id].rarity !== 'X' || xIn() < xMax)) pick.push(id); }
   for (const id of pick) { for (let k = 0; k < 3 && ids.length < 40; k++) ids.push(id); if (ids.length >= 40) break; }
   return ids.slice(0, 40);
 }
-const poolOf = colors => Object.keys(CARDS).filter(id => colors.some(c => (CARDS[id].colors || [CARDS[id].color]).includes(c)) && CARDS[id].rarity !== 'K' && CARDS[id].rarity !== 'Z');
+// v23.6: solo carte i cui colori sono tutti tra quelli del mazzo (prima un mazzo giallo prendeva anche le ibride verde/giallo, senza i simboli per pagarle)
+const poolOf = colors => Object.keys(CARDS).filter(id => (CARDS[id].colors || [CARDS[id].color]).every(c => colors.includes(c)) && CARDS[id].rarity !== 'K' && CARDS[id].rarity !== 'Z');
 // Mazzi pronti misti: carte migliori di tutti i set per ogni coppia di colori
 function presetDeck(colors) { return buildFrom(poolOf(colors)); }
 // Mazzi a tema

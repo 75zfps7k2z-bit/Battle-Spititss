@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '23.9';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.0';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -708,7 +708,7 @@ function drawCombo() {
   if (ED.ids.length < 8) { box.innerHTML = `<p class="mute" style="font-size:13px">Aggiungi qualche carta: qui vedrai le combo del mazzo e le carte che si combinano.</p>`; return; }
   const R = comboReport(ED.ids), avail = ED.tab === 'story' ? id => Math.min(maxCopies(id), save.story.coll[id] || 0) : id => maxCopies(id);
   const sug = comboSuggest(ED.ids, avail, 6);
-  box.innerHTML = `<div class="row" style="margin:6px 0">${comboBar(R.score)}</div>` +
+  box.innerHTML = `<div class="row" style="margin:6px 0">${comboBar(R.score)}<span class="mute" style="font-size:12.5px" title="Gli spiriti con doppio simbolo contano 2 per le riduzioni dei costi e tolgono 2 vite">Doppio simbolo <em class="${R.dbl >= R.symNeed ? 'ok' : ''}" style="font-style:normal;font-weight:700;color:${R.dbl >= R.symNeed ? '#5ad1a0' : '#ffb35c'}">${R.dbl}/${R.symNeed}</em></span></div>` +
     (R.combos.slice(0, 3).map(k => `<div class="cmb"><b>${esc(k.name)}</b> <span class="dots6">${k.colors.map(c => `<i style="--c:${COLORS[c].hex}"></i>`).join('')}</span><div class="cmbs"><span title="${esc(TAGS[k.a].it)}">${esc(TAGS[k.a].it)} <em class="${k.na >= 10 ? 'ok' : ''}">${k.na}/10</em></span><span title="${esc(TAGS[k.b].it)}">${esc(TAGS[k.b].it)} <em class="${k.nb >= 10 ? 'ok' : ''}">${k.nb}/10</em></span>${k.links ? `<span>collegamenti <em class="ok">${k.links}</em></span>` : ''}</div></div>`).join('') || '<p class="mute" style="font-size:13px">Nessuna combo: servono almeno 6 carte per colore.</p>') +
     (sug.length ? `<p class="mute" style="font-size:13px;margin:8px 0 4px">Carte che si combinano:</p><ul class="sugl">${sug.map(x => `<li><span class="sw" style="--c:${COLORS[CARDS[x.id].color].hex}"></span><span class="n" data-cid="${x.id}">${esc(CARDS[x.id].name)}</span><small>${esc(x.why)}</small><button data-add="${x.id}" aria-label="Aggiungi">+</button></li>`).join('')}</ul>` : '');
 }

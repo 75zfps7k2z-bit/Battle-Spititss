@@ -888,3 +888,51 @@ body[data-field]:not([data-field=std]) #game.on .zones,body[data-field]:not([dat
 /* v24.4: creature tutte unite — sagoma scura dietro per il contorno esterno, niente contorni tra le parti del corpo */
 svg .uni .tol{display:none}
 svg .uni [stroke="#150b22"]:not([fill="none"]):not(.keep){stroke:none}
+.item .boss{display:block;margin-top:4px;font-size:13px;color:#ffb35a;font-weight:600}
+
+/* ===== v25 ===== */
+/* olografico sempre attivo su X-Rare, carte chiave e Zodiaco */
+.fc.rX .holo,.fc.rK .holo,.fc.rZ .holo{opacity:.55;background:linear-gradient(115deg,#0000 22%,#ff5a7a40 34%,#ffd34d48 42%,#5af0a040 50%,#5ab4ff48 58%,#c47bff40 66%,#0000 78%);background-size:300% 100%;animation:holo 6s linear infinite}
+.fc.rK .holo{opacity:.65;background:linear-gradient(115deg,#0000 20%,#ffe9a060 36%,#fff6 46%,#ffd34d60 56%,#0000 76%);background-size:300% 100%}
+.fc.rZ .holo{opacity:.7;background:linear-gradient(115deg,#0000 18%,#8ad8ff50 32%,#e0b8ff60 44%,#fff8 50%,#ffb8e060 58%,#8ad8ff50 70%,#0000 82%);background-size:300% 100%}
+.fc.rX:hover .holo,.fc.rK:hover .holo,.fc.rZ:hover .holo{opacity:.85}
+body.fxlow .fc .holo{animation:none!important;background-position:50% 0!important}
+@media (prefers-reduced-motion:reduce){.fc .holo{animation:none!important}}
+/* esplosione alla distruzione */
+.burstfx{position:fixed;width:0;height:0;pointer-events:none;z-index:70}
+.burstfx i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:burstp .65s ease-out forwards}
+.burstfx b{position:absolute;left:-40px;top:-40px;width:80px;height:80px;border-radius:50%;border:3px solid var(--c);box-shadow:0 0 24px var(--c);animation:burstr .5s ease-out forwards}
+@keyframes burstp{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
+@keyframes burstr{from{transform:scale(.2);opacity:1}to{transform:scale(1.6);opacity:0}}
+/* fine partita */
+.endov{background:radial-gradient(circle,#0b0f26aa,#0b0f26ee)}
+.endov.win{background:radial-gradient(circle,#3a2a06cc,#0b0f26ee)}
+.endword{font-size:clamp(44px,9vw,96px);font-weight:900;letter-spacing:.04em;color:#fff;text-shadow:0 0 30px #ffd34d,0 4px 0 #a8700e;animation:endw .7s cubic-bezier(.2,1.4,.4,1) both}
+.endov.lose .endword{color:#c8d4e6;text-shadow:0 0 24px #5a6a9a,0 4px 0 #2a3050}
+@keyframes endw{from{transform:scale(.3) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+.endov .conf{position:absolute;top:-20px;width:10px;height:16px;border-radius:2px;background:var(--c);animation:conf 1.8s var(--dl) ease-in forwards}
+@keyframes conf{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+/* cronologia */
+.lgbox{max-height:min(60vh,520px);overflow:auto;text-align:left;margin:10px 0;padding-right:4px}
+.lgturn{border:1px solid #fff2;border-radius:10px;padding:6px 10px;margin:6px 0;background:#ffffff08}
+.lgturn summary{cursor:pointer;font-weight:700}
+.lgl{font-size:14px;padding:3px 0 3px 10px;border-left:3px solid #fff3;margin:3px 0}
+.lgl.k-me{border-color:#5ab4ff}.lgl.k-foe{border-color:#ff6a8a}.lgl.k-bat{border-color:#ffd34d}
+.lgf{gap:6px;flex-wrap:wrap}
+/* glossario */
+.glist .gl b{font-size:16px}
+/* missioni */
+.item .boss{display:block}
+/* aspetto nel negozio */
+.lookc{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:90px;text-align:center}
+.lookc small{font-size:11.5px;color:var(--mute,#9aa)}
+/* nuovi dorsi */
+.bk-wave,body[data-back=wave] .flip .bk{background:repeating-radial-gradient(circle at 50% 120%,#0a3a7a 0 8px,#1e6ae0 8px 14px,#5ab4ff 14px 16px)}
+.bk-ruby,body[data-back=ruby] .flip .bk{background:conic-gradient(from 45deg at 50% 50%,#5a0614,#e0263c,#ffb0b8,#e0263c,#5a0614,#e0263c,#5a0614)}
+.bk-aurora,body[data-back=aurora] .flip .bk{background:linear-gradient(170deg,#0a1a3a 10%,#1fa85677 40%,#8a3ae077 60%,#0a1a3a 90%),#0a1a3a}
+.bk-varco,body[data-back=varco] .flip .bk{background:radial-gradient(ellipse at 50% 50%,#fff 0 4%,#c47bff 10%,#3a1a6a 34%,#0b0f26 70%)}
+/* nuovi campi */
+body[data-field=glacier]:has(#game.on){background-attachment:fixed;background:radial-gradient(ellipse at 50% 120%,#9ad8ffaa,#0000 60%),linear-gradient(#06182e,#0b0f26)}
+body[data-field=sanctum]:has(#game.on){background-attachment:fixed;background:radial-gradient(ellipse at 50% -10%,#fff3b0aa,#0000 55%),radial-gradient(ellipse at 50% 120%,#f2b81e66,#0000 60%),linear-gradient(#2a2206,#0b0f26)}
+body[data-field=tela]:has(#game.on){background-attachment:fixed;background:repeating-linear-gradient(45deg,#c47bff14 0 2px,#0000 2px 26px),repeating-linear-gradient(-45deg,#5ab4ff14 0 2px,#0000 2px 26px),radial-gradient(ellipse at 50% 50%,#3a1a6a,#0b0f26 70%)}
+.fd-glacier{background:linear-gradient(#06182e,#9ad8ff)}.fd-sanctum{background:linear-gradient(#fff3b0,#2a2206)}.fd-tela{background:repeating-linear-gradient(45deg,#c47bff55 0 2px,#0000 2px 8px),repeating-linear-gradient(-45deg,#5ab4ff55 0 2px,#0000 2px 8px),#2a1a4a}

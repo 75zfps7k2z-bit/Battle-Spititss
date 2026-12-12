@@ -15,7 +15,7 @@
 <title>Arena degli Spiriti</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=24.5">
+<link rel="stylesheet" href="css/style.css?v=25.0">
 </head>
 <body>
 <!-- HOME -->
@@ -35,7 +35,7 @@
       <h2 class="msec">Oggi</h2>
       <button class="mtile" data-go="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 13l1 2 2 .3-1.5 1.4.4 2.1L12 17.8l-1.9 1 .4-2.1L9 15.3l2-.3z" fill="currentColor"/></svg><div><b>Sfida del giorno</b><span id="tDaily">Un avversario difficile, una regola speciale</span></div></button>
       <button class="mtile" data-go="draft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="9" height="13" rx="1.5" transform="rotate(-12 8 12)"/><rect x="11" y="5" width="9" height="13" rx="1.5" transform="rotate(10 15 11)"/></svg><div><b>Draft</b><span id="tDraft">Apri 6 bustine e crea un mazzo</span></div></button>
-      <button class="mtile" data-go="miss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/></svg><div><b>Missioni settimanali</b><span id="tMiss">5 obiettivi, un Pacchetto Oro</span></div></button>
+      <button class="mtile" data-go="miss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/></svg><div><b>Missioni</b><span id="tMiss">3 del giorno e 3 della settimana</span></div></button>
       <button class="mtile" data-go="puz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg><div><b>Enigmi</b><span id="tPuz">20 posizioni da vincere in un turno</span></div></button>
     </div>
   </div>
@@ -59,6 +59,7 @@
     <button class="mtile" id="tutGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><div><b>Tutorial</b><span>Una partita guidata</span></div></button>
     <button class="mtile" id="saveGo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg><div><b>Salvataggio</b><span>Esporta o importa i progressi</span></div></button>
     <button class="mtile" data-go="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><div><b>Statistiche</b><span>Come stai andando</span></div></button>
+    <button class="mtile" data-go="gloss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-5a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h6z"/></svg><div><b>Glossario</b><span>Tutte le parole chiave</span></div></button>
     <button class="mtile" data-go="prof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div><b>Profilo</b><span id="tProf">Livello, aspetto, set completati</span></div></button>
   </div>
   <div class="row homeopts"><span class="pill" id="saveState">Salvataggio: su questo dispositivo</span>
@@ -68,6 +69,7 @@
     <label class="row mute" style="font-size:14px"><input type="checkbox" id="bigText"> Testo grande</label>
     <label class="row mute" style="font-size:14px">Illustrazioni <select id="artStyleSel" class="fsort" style="min-height:30px"><option value="A">Stile pulito</option><option value="B">Stile ricco</option></select></label>
     <label class="row mute" style="font-size:14px" title="Il gioco studia il tuo modo di giocare per migliorare bot e consigli (Profilo → Il tuo stile)"><input type="checkbox" id="styOnHome"> Studia il mio stile</label>
+    <label class="row mute" style="font-size:14px">Effetti speciali <select id="fxLvl"><option value="2">Completi</option><option value="1">Ridotti</option></select></label>
     <label class="row mute" style="font-size:14px">Frecce delle azioni <select id="actfx"><option value="1">Normali</option><option value="1.7">Lente</option><option value="0">Spente</option></select></label></div>
   <details class="rules">
     <summary>Regole in breve</summary>
@@ -102,7 +104,7 @@
   <div id="draftBody"></div>
 </section>
 <section class="screen" id="miss">
-  <div class="bar"><h2>Missioni settimanali</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div class="bar"><h2>Missioni</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
   <div id="missBody"></div>
 </section>
 <section class="screen" id="chal">
@@ -116,6 +118,10 @@
 <section class="screen" id="lab">
   <div class="bar"><h2>Laboratorio</h2><div class="row"><button data-go="shop">Negozio</button><button data-go="home" class="ghost">Menu</button></div></div>
   <div id="labBody"></div>
+</section>
+<section class="screen" id="gloss">
+  <div class="bar"><h2>Glossario</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
+  <div id="glossBody"></div>
 </section>
 <section class="screen" id="prof">
   <div class="bar"><h2>Profilo</h2><div class="row"><button data-go="home" class="ghost">Menu</button></div></div>
@@ -160,7 +166,7 @@
 
 <!-- NEGOZIO -->
 <section class="screen" id="shop">
-  <div class="bar"><h2>Negozio</h2><div class="row" id="shopTabs"><span class="gems" id="shopGems"></span><button id="sh-packs">Bustine</button><button id="sh-single">Carte singole</button><button id="sh-sell">Vendi</button><button id="sh-goals">Obiettivi</button><button data-go="story">Storia</button><button data-go="home" class="ghost">Menu</button></div></div>
+  <div class="bar"><h2>Negozio</h2><div class="row" id="shopTabs"><span class="gems" id="shopGems"></span><button id="sh-packs">Bustine</button><button id="sh-single">Carte singole</button><button id="sh-sell">Vendi</button><button id="sh-goals">Obiettivi</button><button id="sh-look">Aspetto</button><button data-go="story">Storia</button><button data-go="home" class="ghost">Menu</button></div></div>
   <div class="filters" id="shopF"></div>
   <div id="shopBody"></div>
 </section>
@@ -204,11 +210,11 @@
 <div id="fx" aria-hidden="true"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 
-<script src="js/engine.js?v=24.5"></script>
-<script src="js/cards.js?v=24.5"></script>
-<script src="js/art.js?v=24.5"></script>
-<script src="js/story.js?v=24.5"></script>
-<script src="js/app.js?v=24.5"></script>
+<script src="js/engine.js?v=25.0"></script>
+<script src="js/cards.js?v=25.0"></script>
+<script src="js/art.js?v=25.0"></script>
+<script src="js/story.js?v=25.0"></script>
+<script src="js/app.js?v=25.0"></script>
 <script>
 // app installabile: funziona offline, avvisa quando c'è una versione nuova
 if ('serviceWorker' in navigator) {

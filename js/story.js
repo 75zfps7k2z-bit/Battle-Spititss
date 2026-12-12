@@ -14,6 +14,11 @@ const CHARS = {
   selene: { id: 'selene', name: 'Selene la Custode dei Ricordi', color: 'blue', colors: ['blue', 'yellow'], hairStyle: 'long', hair: '#cfd8ff', acc: 'crown', outfit: '#2a4a8a' },
   ettore: { id: 'ettore', name: 'Eco di Ettore', color: 'red', colors: ['red', 'green'], hairStyle: 'spiky', hair: '#6a4024', acc: 'band', outfit: '#7a3a1a', ghost: true },
   dario: { id: 'dario', name: 'Dario il Primo Portatore', color: 'purple', colors: ['purple', 'red'], hairStyle: 'short', hair: '#2a2030', acc: 'scar', outfit: '#4a1a3a', mood: 'angry' },
+  // Atto III: la Tessitrice dei Varchi
+  eco: { id: 'eco', name: 'Eco del Varco', color: 'white', colors: ['white', 'blue'], hairStyle: 'hood', hair: '#bcd4ff', acc: 'mask', outfit: '#5a6a9a', ghost: true },
+  vesper: { id: 'vesper', name: 'Vesper il Custode delle Ore', color: 'yellow', colors: ['yellow', 'white'], hairStyle: 'short', hair: '#e8d8a0', acc: 'glasses', outfit: '#8a6a2a' },
+  tarn: { id: 'tarn', name: 'Tarn il Colosso', color: 'green', colors: ['green', 'red'], hairStyle: 'spiky', hair: '#5a3a1a', acc: 'scar', outfit: '#3a4a1a', mood: 'angry' },
+  nyx: { id: 'nyx', name: 'Nyx la Tessitrice dei Varchi', color: 'purple', colors: ['purple', 'blue'], hairStyle: 'long', hair: '#2a1a4a', acc: 'crown', outfit: '#3a1a6a', mood: 'angry' },
 };
 // mazzi dei personaggi (40 carte)
 function mixDeck(spec) { const ids = []; for (const [id, n] of spec) for (let i = 0; i < n; i++) ids.push(id); return ids; }
@@ -43,6 +48,13 @@ const RIVAL_DECKS = {
   sable3: () => rivalDeckOf(['purple', 'blue'], ['p83', 'p84'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
   orrath3: () => rivalDeckOf(['white', 'purple'], ['w83', 'w84'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
   orrath: () => rivalDeckOf(['white', 'purple'], ['w83', 'w84'], .34, { x: 0, keyCopies: 1, nexus: 1 }),
+  // Atto III
+  eco: () => rivalDeckOf(['white', 'blue'], ['w81', 'b81'], .67, { rares: 4, x: 1, keyCopies: 2, nexus: 1 }),
+  vesper: () => rivalDeckOf(['yellow', 'white'], ['y83', 'w82'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  ettore4: () => rivalDeckOf(['red', 'green'], ['r81', 'r82'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  tarn: () => rivalDeckOf(['green', 'red'], ['g81', 'r83'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  nyx: () => rivalDeckOf(['purple', 'blue'], ['p83', 'b82'], .67, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
+  nyx2: () => rivalDeckOf(['purple', 'blue'], ['p83', 'p84', 'b82'], .34, { rares: 4, x: 2, keyCopies: 2, nexus: 1 }),
 };
 
 const CHAPTERS = [
@@ -188,6 +200,26 @@ const CHAPTERS = [
   { id: 24, act: 3, title: 'Un colore per Orrath', place: 'Cima del Mondo', foe: 'orrath3', diff: 'casual-20', rules: { life: 9, reserve: 5 },
     intro: [['orrath', 'Il grigio mi ha lasciato, ma non so più chi sono. Non ho un colore.'], ['leo', 'Forse lo troverai combattendo. Io sono qui.'], ['orrath', 'Allora mostrami tutti i colori che hai, Portatore.']],
     outro: [['orrath', 'Ho visto il rosso della tua ostinazione, il blu della calma, il verde della speranza…'], ['orrath', 'Credo che il mio colore sia… il bianco di una pagina nuova.'], ['mira', 'Benvenuto tra noi, Orrath.'], ['leo', 'I Racconti di Vael sono finiti. Ma la prossima storia la scriviamo insieme.']], reward: 'X' },
+
+  // ===== ATTO III · LA TESSITRICE DEI VARCHI · boss con regole speciali (rules.foe: nexus, core, draw, bp, life) =====
+  { id: 25, act: 4, title: 'Lo strappo nel cielo', place: 'Pianura dei Varchi', foe: 'eco', diff: 'casual-85', rules: { life: 9, foe: { nexus: 'w74' } },
+    intro: [['mira', 'Leo, guarda in alto! Il cielo si è strappato come un foglio di carta.'], ['leo', 'È un varco… ma enorme. E sta crescendo.'], ['eco', 'Io sono ciò che passa dai varchi. Un\'eco. La mia padrona sta cucendo i mondi insieme.'], ['leo', 'Cucendo? E chi è la tua padrona?'], ['eco', 'Battimi, se vuoi saperlo. Ho già una fortezza dalla mia parte.']],
+    outro: [['eco', 'Il suo nome… è Nyx. La Tessitrice. Vuole un solo mondo, senza confini e senza colori diversi.'], ['mira', 'Un mondo solo? Allora la tua città e Vael diventerebbero…'], ['leo', '…la stessa cosa, e nessuna delle due. Dobbiamo fermarla.']] },
+  { id: 26, act: 4, title: 'La città sospesa', place: 'Aurea Rovesciata', foe: 'vesper', diff: 'casual-55', rules: { life: 9, foe: { core: 1 } },
+    intro: [['aurin', 'Aurea è stata sollevata da terra. Le sue torri pendono nel vuoto, a testa in giù.'], ['vesper', 'Benvenuti. Sono Vesper, custode delle ore di Nyx. Qui il tempo scorre per me più in fretta.'], ['leo', 'Cosa vuol dire?'], ['vesper', 'Che ogni turno riceverò un core in più dei tuoi. Prova a starmi dietro.']],
+    outro: [['vesper', 'Hai corso più veloce delle mie ore. Non pensavo fosse possibile.'], ['vesper', 'Nyx tiene prigioniero qualcuno nel varco più profondo. Qualcuno che ti somiglia.'], ['leo', 'Il nonno…']] },
+  { id: 27, act: 4, title: 'Il nonno nel varco', place: 'Corridoio dei Ricordi', foe: 'ettore4', diff: 'casual-65', rules: { life: 9, foe: { draw: 1 } },
+    intro: [['ettore', 'Leo? Sei proprio tu? Sei cresciuto così tanto…'], ['leo', 'Nonno! Sei vero, questa volta? Non un ricordo?'], ['ettore', 'Vero, ma prigioniero. Il varco mi fa pescare il doppio dei pensieri… e combatto senza volerlo.'], ['ettore', 'Battimi, e il filo di Nyx si spezzerà. Non avere riguardi per il tuo vecchio.']],
+    outro: [['ettore', 'Il filo si è spezzato. Grazie, Leo.'], ['ettore', 'Dario mi aspetta al Picco, lo so. Ma prima aiutiamo Vael: Nyx ha un colosso a guardia della sua torre.'], ['leo', 'Insieme, allora. Come doveva essere fin dall\'inizio.']] },
+  { id: 28, act: 4, title: 'Il colosso di radici', place: 'Bosco Pietrificato', foe: 'tarn', diff: 'casual-40', rules: { life: 9, foe: { bp: 1000 } },
+    intro: [['bram', 'Gli alberi sono diventati pietra. E quello che cammina là in mezzo… non è un albero.'], ['tarn', 'TARN. GUARDIANO. NESSUNO PASSA.'], ['leo', 'Ogni suo spirito sembra più forte del normale.'], ['bram', 'Mille BP in più, a occhio. Dovrai essere furbo, non solo forte.']],
+    outro: [['tarn', 'Tarn… sconfitto. La pietra… si scioglie.'], ['bram', 'Sentite? Gli alberi respirano di nuovo.'], ['leo', 'La torre di Nyx è là, oltre il bosco. Ultimo sforzo.']] },
+  { id: 29, act: 4, title: 'La tela dei mondi', place: 'Torre della Tessitrice', foe: 'nyx', diff: 'casual-95', rules: { life: 9, foe: { life: 9, nexus: 'b74' } },
+    intro: [['nyx', 'Il Portatore della carta luminosa. Ti aspettavo.'], ['nyx', 'Guarda questa tela: ogni filo è un mondo. Se li cucio insieme, nessuno dovrà più scegliere dove stare.'], ['leo', 'Ma scegliere è proprio la cosa bella! Io ho scelto Vael, e anche casa mia.'], ['nyx', 'Parole. Mostrami le carte.']],
+    outro: [['nyx', 'Hai strappato la mia tela… ma un filo resta. Il mio.'], ['nyx', 'Se vuoi davvero fermarmi, seguimi oltre il varco più alto. Lì sono intera.'], ['mira', 'Leo, è una trappola!'], ['leo', 'Lo so. Ma ci vado lo stesso.']] },
+  { id: 30, act: 4, title: 'Oltre il varco più alto', place: 'Cuore dei Varchi', foe: 'nyx2', diff: 'easy', rules: { life: 9, foe: { life: 7, core: 1, nexus: 'p74' } },
+    intro: [['nyx', 'Qui il tempo, i colori e i mondi obbediscono a me.'], ['ettore', 'Leo, non sei solo. Tutti i colori di Vael sono dietro di te.'], ['dario', 'E anche il Primo Portatore. Vai, nipote di Ettore!'], ['leo', 'Nyx, questa è l\'ultima battaglia. Per tutti e due i mondi.']],
+    outro: [['nyx', 'Perché… i tuoi colori non si mescolano, eppure stanno insieme?'], ['leo', 'Perché non devono diventare uguali per stare vicini. Basta che si rispettino.'], ['nyx', 'Allora scucirò la tela. Filo per filo. Forse… imparerò a tessere ponti, invece di prigioni.'], ['ettore', 'Torniamo a casa, Leo. E poi, ogni tanto, torniamo qui.'], ['mira', 'Con la rivincita pronta, come sempre!']], reward: 'X' },
 ];
 
 const TOURNAMENT = [

@@ -60,7 +60,7 @@ function eye(x, y, s, col, o = {}) {
     <ellipse cx="${x + w * .15}" cy="${y - h * .2}" rx="${w * .55}" ry="${h * .95}" fill="${col}"/><ellipse cx="${x + w * .15}" cy="${y - h * .1}" rx="${o.slit ? w * .12 : w * .28}" ry="${h * .7}" fill="${OL}"/>
     <circle cx="${x + w * .35}" cy="${y - h * .55}" r="${w * .2}" fill="#fff"/><circle cx="${x - w * .05}" cy="${y + h * .25}" r="${w * .1}" fill="#fff" opacity=".8"/></g>`;
 }
-const sparkle = (x, y, k, c = '#fff') => `<path d="M${x} ${y - k}L${x + k * .25} ${y - k * .25}L${x + k} ${y}L${x + k * .25} ${y + k * .25}L${x} ${y + k}L${x - k * .25} ${y + k * .25}L${x - k} ${y}L${x - k * .25} ${y - k * .25}Z" fill="${c}"/>`;
+const sparkle = (x, y, k, c = '#fff') => { x = +x; y = +y; k = +k; const q = v => +v.toFixed(2); return `<path d="M${q(x)} ${q(y - k)}L${q(x + k * .25)} ${q(y - k * .25)}L${q(x + k)} ${q(y)}L${q(x + k * .25)} ${q(y + k * .25)}L${q(x)} ${q(y + k)}L${q(x - k * .25)} ${q(y + k * .25)}L${q(x - k)} ${q(y)}L${q(x - k * .25)} ${q(y - k * .25)}Z" fill="${c}"/>`; };
 
 // ---------- modelli ----------
 const DRAW = {
@@ -1590,8 +1590,10 @@ function cardArtBase(def) {
   // v24.3: colori già propri della carta (niente filtri CSS, più leggero); proporzioni diverse in larghezza e altezza
   const vary = ['sigil', 'place', 'item'].includes(kind) ? null : { sc: X ? 1.04 : .92 + r() * .12, sx: .92 + seeded(def.id + 'prop')() * .16, sy: .92 + seeded(def.id + 'prop2')() * .16, flip: r() < .5 ? -1 : 1 };
   // v24.4: corpo tutto unito — un solo contorno esterno (sagoma scura dietro) e niente linee tra le parti
-  const uni = vary ? `<defs><filter id="${g}ol" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 0 0 0 0 0 0 0 0 1"/></feComponentTransfer><feMorphology in="a" operator="dilate" radius="1.5" result="d"/><feFlood flood-color="${OL}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g class="uni" filter="url(#${g}ol)">${body0}</g>` : body0;
-  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${(vary.sc * vary.sx * vary.flip).toFixed(3)} ${(vary.sc * vary.sy).toFixed(3)}) translate(-100 -124)">${uni}</g></g>` : body0;
+  const OLF = `<defs><filter id="${g}ol" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="a"><feFuncA type="discrete" tableValues="0 0 0 0 0 0 0 0 0 1"/></feComponentTransfer><feMorphology in="a" operator="dilate" radius="1.5" result="d"/><feFlood flood-color="${OL}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  // v25: contorno unito anche per Brave (item) e Nexus (place)
+  const uni = (vary || kind === 'item' || kind === 'place') ? OLF + `<g class="uni" filter="url(#${g}ol)">${body0}</g>` : body0;
+  const body = vary ? `<g transform="${camT}"><g transform="translate(100 124) scale(${(vary.sc * vary.sx * vary.flip).toFixed(3)} ${(vary.sc * vary.sy).toFixed(3)}) translate(-100 -124)">${uni}</g></g>` : uni;
   const COL_EL = { red: ['fire', 'blood', 'storm', 'fire'], purple: ['shadow', 'cosmic', 'poison', 'shadow'], green: ['jade', 'poison', 'wind', 'jade'], white: ['ice', 'metal', 'crystal', 'wind'], yellow: ['gold', 'storm', 'crystal', 'gold'], blue: ['deep', 'ice', 'storm', 'deep'] };
   let els = elemsOf(def); if (!els.length) { const re2 = seeded(def.id + 'ce'); if (re2() < .55) els = [pick(re2, COL_EL[def.color] || ['wind'])]; }
   const efx = els.map((e, i) => elemFX(e, P, seeded(def.id + 'el' + i), g)), eb = efx.map(x => x.back).join(''), ef = efx.map(x => x.front).join('');
@@ -1612,7 +1614,7 @@ function cardArtBase(def) {
   if (kind === 'sigil') { const mv = Math.floor(seeded(def.id + 'mv')() * 4), rc2 = seeded(def.id + 'mc');
     const circle = `<g opacity=".55"><circle cx="100" cy="74" r="${f1(44 + rc2() * 14)}" fill="none" stroke="${P.acc}" stroke-width="1.6" stroke-dasharray="${pick(rc2, ['2 4', '6 3', '1 3', '10 4'])}"/><circle cx="100" cy="74" r="${f1(30 + rc2() * 8)}" fill="none" stroke="${P.light}" stroke-width="1"/>${Array.from({ length: 6 }, (_, i) => { const a = i / 6 * Math.PI * 2 + rc2(); return `<circle cx="${f1(100 + Math.cos(a) * 50)}" cy="${f1(74 + Math.sin(a) * 50)}" r="2.4" fill="${P.acc}"/>`; }).join('')}</g>`;
     const T = ['', 'translate(200 0) scale(-1 1)', 'translate(100 74) scale(1.16) rotate(-6) translate(-100 -74)', 'translate(100 74) scale(.9) rotate(5) translate(-100 -74)'][mv];
-    main = (mv >= 2 ? circle : '') + `<g transform="${T}">${magicScene(opt.act, P, seeded(def.id + 'mg'), g)}</g>` + `<g transform="translate(6 6) scale(.3)" opacity=".95">${DRAW.sigil(r, P, g, opt)}</g>`; }
+    main = (mv >= 2 ? circle : '') + `${OLF}<g filter="url(#${g}ol)" class="uni"><g transform="${T}">${magicScene(opt.act, P, seeded(def.id + 'mg'), g)}</g></g>` + `<g transform="translate(6 6) scale(.3)" opacity=".95">${DRAW.sigil(r, P, g, opt)}</g>`; }
   else if (kind === 'place') main = nexusSky(P, seeded(def.id + 'sky')) + body;
   else if (kind === 'item') { const sv = Math.floor(seeded(def.id + 'sv')() * 4);
     main = sv === 0 ? braveStage(P, seeded(def.id + 'st'), g) + `<g transform="translate(100 66) scale(.82) translate(-100 -70)">${body}</g>`

@@ -18,7 +18,7 @@ const PACKS = {
 };
 const PRICE_NOTE = 1, COLOR_PACK_PRICE = 180;
 // premi in pacchetti (v22.1): quando vinci un pacchetto scegli all'apertura se standard o di un colore
-const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 || ch.id === 24 ? ['G', 'L'] : ch.id <= 12 ? ['S', 'G'] : ch.id <= 14 ? ['G', 'G'] : ['S', 'G'];
+const STORY_PACKS = ch => ch.id <= 3 ? ['N', 'N'] : ch.id <= 6 ? ['N', 'S'] : ch.id <= 9 ? ['S', 'G'] : ch.id === 10 || ch.id === 15 || ch.id === 24 || ch.id === 30 ? ['G', 'L'] : ch.id >= 25 ? ['G', 'G'] : ch.id <= 12 ? ['S', 'G'] : ch.id <= 14 ? ['G', 'G'] : ['S', 'G'];
 const TOUR_PACK = i => i >= 7 ? 'G' : i >= 4 ? 'S' : 'N', REPLAY_EVERY = 3;
 const DROP_NOTE = 'Storia, primo completamento: capitoli 1–3 due Bustine · 4–6 Bustina e Argento · 7–9 Argento e Oro · 10 Oro e Leggendario · Atto II: 11–12 Argento e Oro, 13–14 due Ori, 15 Oro e Leggendario · Racconti di Vael (16–24): Argento e Oro, l\'ultimo Oro e Leggendario (capitoli 5, 10, 15 e 24: in più una Bustina speciale con X-Rara). Rivincite: una Bustina ogni 3 vittorie. Torneo delle Sei Terre: tappe 1–4 Bustina, 5–7 Argento, finale Oro. Coppa (16 sfidanti): campione Leggendario, finale Oro, semifinali Argento, quarti Bustina; con 8 sfidanti si parte dall\'Oro. Torre: un pacchetto a ogni nuovo piano superato (più uno del colore del boss). Sfide dei personaggi: Bustina o Argento del suo colore. Missioni settimanali: cristalli o Bustine, tutte e 5 un Pacchetto Oro. Sfida del giorno: Bustina. Draft: 2 vittorie Bustina, 3 vittorie Argento. Enigmi: Bustina ogni 3 risolti.';
 const PRICE = { pack: 150, C: 30, R: 120, X: 600, K: 1200 }, SELL = { C: 10, R: 40, X: 200, K: 400, Z: 800 },
@@ -54,7 +54,7 @@ let SPEED = 1;
 const ms = n => n / SPEED;
 
 // ================= salvataggio =================
-const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '24.5';
+const SAVE_KEY = 'arena-spiriti-v1', GAME_VERSION = '25.0';
 const blankSave = () => ({ stats: { wins: 0, perfect: 0, hardWins: 0, destroyed: 0, braves: 0, changes: 0, lives: 0, colors: [], goals: [], daily: '' }, story: { started: false, color: null, done: [], coll: {}, decks: [], active: 0, packs: [], crystals: 0 }, tour: { stage: 0, wins: 0 }, free: { decks: [] }, beaten: [], speed: 1, cup: null, cupHist: [] });
 let save = blankSave(), dbDoc = null;
 // agganci per js/extra.js (livello, statistiche per carta, riassunto del turno…)
@@ -318,14 +318,15 @@ function renderHome() {
   const keyOf = owner => Object.values(CARDS).find(d => d.rarity === 'K' && d.owner === owner);
   const art = keyOf(next ? next.foe : 'orrath') || keyOf('leo');
   $('storyArt').innerHTML = art ? cardArt(art) : '';
-  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 24 capitoli: due atti e i Racconti di Vael.'; $('storyBtn').textContent = 'Inizia la storia'; }
-  else if (next) { $('storyKicker').textContent = `Storia · Capitolo ${next.id} di ${CHAPTERS.length}`; $('storyTitle').textContent = next.title; $('storySub').textContent = `${next.place} · contro ${CHARS[next.foe] ? CHARS[next.foe].name : ''} · ${DIFF_IT[next.diff]}`; $('storyBtn').textContent = 'Continua'; }
+  if (!st.started) { $('storyKicker').textContent = 'Storia'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Scegli il tuo colore e parti per Vael: 30 capitoli: tre atti e i Racconti di Vael.'; $('storyBtn').textContent = 'Inizia la storia'; }
+  else if (next) { $('storyKicker').textContent = `Storia · Capitolo ${next.id} di ${CHAPTERS.length}`; $('storyTitle').textContent = next.title; $('storySub').textContent = `${next.place} · contro ${CHARS[next.foe.replace(/\d$/, '')] ? CHARS[next.foe.replace(/\d$/, '')].name : ''} · ${DIFF_IT[next.diff]}`; $('storyBtn').textContent = 'Continua'; }
   else { $('storyKicker').textContent = 'Storia completata'; $('storyTitle').textContent = 'Le Cronache di Vael'; $('storySub').textContent = 'Hai finito tutti i capitoli: rigiocali o sfida il Torneo.'; $('storyBtn').textContent = 'Apri'; }
   $('storyBar').style.width = Math.round(100 * done.length / CHAPTERS.length) + '%';
   // stato delle modalità
   const t = (id, txt, hot) => { const el = $(id); if (!el) return; el.textContent = txt; el.closest('.mtile').classList.toggle('hot', !!hot); };
   t('tDaily', save.dailyDone === today() ? 'Premio di oggi già vinto' : 'Premio disponibile: 150 ◆ e una Bustina', save.dailyDone !== today() && st.started);
   t('tDraft', save.draft ? `Draft in corso: ${save.draft.stage === 'pick' ? `turno ${save.draft.turn + 1} di ${DRAFT_ROUNDS}` : save.draft.stage === 'build' ? 'costruisci il mazzo' : `incontro ${Math.min(3, save.draft.round + 1)} di 3`}` : save.draftFree !== today() ? 'Il draft di oggi è gratis' : `Prossimo draft: ${DRAFT_COST} ◆`, !!save.draft || (save.draftFree !== today() && st.started));
+  { const dm = dayMissions(), nd = dm.list.filter(m => m.done).length; t('tMiss', `Oggi ${nd}/3 · settimana ${weekMissions().list.filter(m => m.done).length}/${weekMissions().list.length}`, nd < 3 && st.started); }
   t('tPuz', `Risolti ${(save.puz || []).length} su ${PUZZLES.length}`);
   t('tTour', st.started ? `Tappa ${Math.min(save.tour.stage + 1, TOURNAMENT.length)} di ${TOURNAMENT.length}` : 'Dopo aver iniziato la storia');
   t('tCup', save.cup ? 'Coppa in corso: riprendila' : `Coppe vinte: ${(save.cupHist || []).filter(h => h.res === 'Campione').length}`, !!save.cup);
@@ -929,7 +930,7 @@ let shopTab = 'packs'; const shopF = {};
 function renderShop(tab) {
   if (tab) shopTab = tab;
   const st = save.story;
-  for (const t of ['packs', 'single', 'sell', 'goals']) $('sh-' + t).className = shopTab === t ? 'main' : '';
+  for (const t of ['packs', 'single', 'sell', 'goals', 'look']) if ($('sh-' + t)) $('sh-' + t).className = shopTab === t ? 'main' : '';
   $('shopGems').textContent = `◆ ${st.crystals || 0} Cristalli`;
   if (!st.started) { $('shopBody').innerHTML = `<div class="item"><span>Il negozio usa la collezione della storia: scegli prima il colore iniziale.</span><button class="main" data-go="story">Vai alla storia</button></div>`; $('shopF').innerHTML = ''; return; }
   if (shopTab === 'packs') {
@@ -945,6 +946,7 @@ function renderShop(tab) {
     return;
   }
   if (shopTab === 'goals') { $('shopF').innerHTML = ''; $('shopBody').innerHTML = goalsHTML(); return; }
+  if (shopTab === 'look') { $('shopF').innerHTML = ''; $('shopBody').innerHTML = lookShopHTML(); return; }
   filterUI($('shopF'), shopF, drawShop); drawShop();
 }
 function drawShop() {
@@ -994,11 +996,11 @@ function renderStory() {
   }
   const doneN = st.done.length;
   $('storyBody').innerHTML = `<p class="mute"><span class="gems">◆ ${save.story.crystals || 0} Cristalli</span> · Mazzo in uso: <b style="color:var(--ink)">${esc(st.decks[st.active]?.name || '—')}</b> · Carte diverse possedute: ${Object.keys(st.coll).length}/${ALL_IDS.length} · Capitoli completati: ${doneN}/${CHAPTERS.length}</p>
-    <div class="list">${CHAPTERS.map(ch => (ch.id === 1 ? '<h3 class="acth">Atto I · Le Cronache di Vael</h3>' : ch.id === 16 ? `<h3 class="acth">Racconti di Vael${st.done.includes(15) ? '' : ' <span class="mute" style="font-size:13px">(si aprono finendo l\'Atto II)</span>'}</h3>` : ch.id === 11 ? `<h3 class="acth">Atto II · Il passato di Leo${st.done.includes(10) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo l\'Atto I)</span>'}</h3>` : '') + (() => {
+    <div class="list">${CHAPTERS.map(ch => (ch.id === 1 ? '<h3 class="acth">Atto I · Le Cronache di Vael</h3>' : ch.id === 25 ? `<h3 class="acth">Atto III · La Tessitrice dei Varchi${st.done.includes(24) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo i Racconti di Vael)</span>'}</h3>` : ch.id === 16 ? `<h3 class="acth">Racconti di Vael${st.done.includes(15) ? '' : ' <span class="mute" style="font-size:13px">(si aprono finendo l\'Atto II)</span>'}</h3>` : ch.id === 11 ? `<h3 class="acth">Atto II · Il passato di Leo${st.done.includes(10) ? '' : ' <span class="mute" style="font-size:13px">(si apre finendo l\'Atto I)</span>'}</h3>` : '') + (() => {
       const done = st.done.includes(ch.id), open = ch.id === 1 || st.done.includes(ch.id - 1);
       const foe = CHARS[ch.foe.replace(/\d$/, '')];
       return `<div class="item ${open ? '' : 'locked'}"><div class="who">${portrait(foe)}<div><span class="mute" style="font-size:13px">Capitolo ${ch.id} · ${esc(ch.place)}</span><h3>${esc(ch.title)}</h3>
-        <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite${ch.rules.foe && ch.rules.foe.life ? ` (avversario ${ch.rules.foe.life})` : ''}` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span></div></div>
+        <span class="mute" style="font-size:14px">${open ? `Sfidante: ${esc(foe.name)} · ${DIFF_IT[ch.diff]}${ch.rules ? ` · ${ch.rules.life} vite${ch.rules.foe && ch.rules.foe.life ? ` (avversario ${ch.rules.foe.life})` : ''}` : ''}${ch.reward === 'X' ? ' · premio X-Rara' : ''}` : 'Completa il capitolo precedente'}</span>${open && bossText(ch.rules) ? `<span class="boss">Boss: ${bossText(ch.rules)}</span>` : ''}</div></div>
         <div class="row">${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Completato</span>' : ''}<button class="${open && !done ? 'main' : ''}" data-ch="${ch.id}" ${open ? '' : 'disabled'}>${done ? 'Rigioca' : 'Gioca'}</button></div></div>`;
     })()).join('')}</div>
     <div class="row" style="margin-top:16px"><button class="danger" id="resetStory">Ricomincia la storia da capo</button></div>`;
@@ -1016,6 +1018,16 @@ $('storyBody').onclick = async e => {
     save.story = blankSave().story; save.tour = blankSave().tour; save.beaten = []; persist(); renderStory();
   }
 };
+// v25: regole speciali dei boss (Atto III)
+function bossText(r) {
+  const f = r && r.foe; if (!f) return '';
+  const t = [];
+  if (f.nexus && CARDS[f.nexus]) t.push(`parte con il Nexus «${CARDS[f.nexus].name}» in campo`);
+  if (f.core) t.push(`riceve ${f.core} core in più a ogni turno`);
+  if (f.draw) t.push(`pesca ${f.draw} carta in più a ogni turno`);
+  if (f.bp) t.push(`i suoi spiriti hanno +${fmtBP(f.bp)} BP`);
+  return t.join(' · ');
+}
 function storyDeck() {
   const d = save.story.decks[save.story.active];
   if (!d || validate(d.ids, 'story').length) return null;
@@ -1044,6 +1056,7 @@ async function playChapter(ch) {
   await dialog(ch, ch.intro);
   const foe = CHARS[ch.foe.replace(/\d$/, '')];
   const firstTime = !save.story.done.includes(ch.id);
+  if (bossText(ch.rules)) setTimeout(() => toast('Boss: ' + bossText(ch.rules)), 600);
   const win = await startGame({ mine, foe: RIVAL_DECKS[ch.foe](), foeName: foe.name, level: ch.diff, rules: ch.rules, mode: 'story', deckName: (save.story.decks[save.story.active] || {}).name, bonus: firstTime ? (ch.reward === 'X' ? 300 : 150) : 0, bonusLabel: 'Primo completamento del capitolo' });
   if (win == null) return show('story');
   if (win) {
@@ -1176,6 +1189,7 @@ function recordGame(win, cfg) {
   if (save.games.length > 300) save.games = save.games.slice(-300);
   persist();
   missionsOnGame(save.games[save.games.length - 1], playedIds);
+  { const dm = dayMissionsOnGame(save.games[save.games.length - 1]); if (dm.length) setTimeout(() => dm.forEach(t => toast(t)), 1500); }
   HOOK.game.forEach(f => { try { f(win, cfg, playedIds); } catch (e) { console.error(e); } });
 }
 function renderStats() {
@@ -1281,19 +1295,63 @@ function dailyOf(date) {
   const k = COMPETITIVE[h % COMPETITIVE.length], r = DAILY_RULES[(h >>> 8) % DAILY_RULES.length], name = CUP_NAMES[(h >>> 4) % CUP_NAMES.length];
   return { k, r, name: `${name}, sfidante del giorno` };
 }
+// v25: Sfida del giorno — regola a rotazione, il tuo mazzo o il mazzo del giorno, premio extra al primo tentativo, serie di giorni
+const DAILY_X = [
+  { name: 'Piccoli ma tanti', desc: 'Mazzi solo con carte di costo 3 o meno.', rules: {}, ok: id => CARDS[id].cost <= 3 },
+  { name: 'Colore puro', desc: 'Mazzi di un solo colore.', rules: {}, deck: ids => deckColors(ids).length === 1 },
+  { name: 'Doppia ricarica', desc: 'Tutti ricevono 1 core in più a ogni turno.', rules: { me: { core: 1 }, foe: { core: 1 } } },
+  { name: 'Pensieri veloci', desc: 'Tutti pescano 1 carta in più a ogni turno.', rules: { me: { draw: 1 }, foe: { draw: 1 } } },
+  { name: 'Giganti', desc: 'Tutti gli spiriti hanno +1.000 BP.', rules: { me: { bp: 1000 }, foe: { bp: 1000 } } },
+  { name: 'Niente magie', desc: 'Mazzi senza magie.', rules: {}, ok: id => CARDS[id].type !== 'magic' },
+  { name: 'Boss del giorno', desc: "L'avversario ha 1 core in più a ogni turno, tu 2 vite in più.", rules: { me: { life: 10 }, foe: { core: 1 } } },
+];
+const DAILY_ALL = [...DAILY_RULES, ...DAILY_X];
+function dailyOf2(date) {
+  let h = 7; for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
+  const k = COMPETITIVE[h % COMPETITIVE.length], r = DAILY_ALL[(h >>> 8) % DAILY_ALL.length], name = CUP_NAMES[(h >>> 4) % CUP_NAMES.length];
+  const cols = [COLS[(h >>> 12) % 6]]; if (!(r.deck) && (h >>> 16) % 2) { const c2 = COLS[(h >>> 20) % 6]; if (c2 !== cols[0]) cols.push(c2); }
+  return { k, r, name: `${name}, sfidante del giorno`, cols };
+}
+const dailyOkDeck = (r, ids) => (!r.ok || ids.every(r.ok)) && (!r.deck || r.deck(ids));
+// mazzo del giorno: uguale per tutti, rispetta la regola
+function dailyDeck(d) {
+  const pool = ALL_IDS.filter(id => { const c = CARDS[id]; return (c.colors || [c.color]).every(x => d.cols.includes(x)) && c.rarity !== 'Z' && (!d.r.ok || d.r.ok(id)); });
+  return bestDeck(pool, { avail: id => maxCopies(id) });
+}
+function dailyFoeDeck(d) {
+  if (!d.r.ok && !d.r.deck) return competitiveDeck(d.k.id);
+  const cols = deckColors(competitiveDeck(d.k.id)).slice(0, d.r.deck ? 1 : 2);
+  const pool = ALL_IDS.filter(id => { const c = CARDS[id]; return (c.colors || [c.color]).every(x => cols.includes(x)) && c.rarity !== 'Z' && (!d.r.ok || d.r.ok(id)); });
+  return bestDeck(pool, { avail: id => maxCopies(id) });
+}
 function renderDaily() {
-  const d = dailyOf(today()), done = save.dailyDone === today();
-  const ch = cupChoices('free').concat(save.story.started ? cupOwnDecks('story').map(x => ({ key: 's' + x.i, name: x.d.name + ' (storia)', ids: () => [...x.d.ids] })) : []);
-  $('dailyBody').innerHTML = `<div class="item"><div><span class="mute" style="font-size:13px">${today()} · Difficile</span><h3>${esc(d.name)}</h3><span class="mute">Mazzo: ${esc(d.k.name)} · Regola: <b>${esc(d.r.name)}</b> (${esc(d.r.desc)})</span></div>
-    <div>${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Premio di oggi già vinto</span>' : '<span class="pill">Premio: 150 cristalli e una Bustina</span>'}</div></div>
-    <div class="row" style="margin-top:12px"><label class="f">Il tuo mazzo <select id="dMine">${ch.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('')}</select></label><button class="main" id="dGo">Sfida</button></div>
+  const d = dailyOf2(today()), done = save.dailyDone === today(), tries = save.dailyTry && save.dailyTry.d === today() ? save.dailyTry.n : 0;
+  const sk = save.dstreak || { last: '', n: 0 }, yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10), streak = sk.last === today() || sk.last === yest ? sk.n : 0;
+  const ch = cupChoices('free').concat(save.story.started ? cupOwnDecks('story').map(x => ({ key: 's' + x.i, name: x.d.name + ' (storia)', ids: () => [...x.d.ids] })) : []).filter(x => dailyOkDeck(d.r, x.ids()));
+  const dd = dailyDeck(d);
+  $('dailyBody').innerHTML = `<div class="item"><div><span class="mute" style="font-size:13px">${today()} · Difficile</span><h3>${esc(d.name)}</h3><span class="mute">Regola di oggi: <b>${esc(d.r.name)}</b> (${esc(d.r.desc)})</span></div>
+    <div>${done ? '<span class="pill" style="color:var(--ok);border-color:var(--ok)">Premio di oggi già vinto</span>' : `<span class="pill">Premio: 150 ◆ e una Bustina${tries ? '' : ' · +100 ◆ se vinci al primo tentativo'}</span>`}</div></div>
+    <div class="item"><div><b>Serie di giorni: ${streak}</b><div class="mute" style="font-size:13px">Vinci la sfida in giorni consecutivi: 3 giorni di fila → Pacchetto Argento, 7 giorni → Pacchetto Oro (poi si riparte). Tentativi oggi: ${tries}.</div></div></div>
+    <div class="list">
+      <div class="item"><div><b>Con il tuo mazzo</b><div class="mute" style="font-size:13px">${ch.length ? 'Solo i mazzi che rispettano la regola di oggi.' : 'Nessuno dei tuoi mazzi rispetta la regola di oggi: usa il mazzo del giorno.'}</div></div>
+        <div class="row">${ch.length ? `<select id="dMine">${ch.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('')}</select><button class="main" id="dGo">Sfida</button>` : ''}</div></div>
+      <div class="item"><div><b>Con il mazzo del giorno</b><div class="mute" style="font-size:13px">Uguale per tutti: ${d.cols.map(c => COLORS[c].it).join('/')}, scelto per la regola di oggi.</div></div><div class="row"><button id="dSee">Vedi</button><button class="main" id="dGo2">Sfida</button></div></div>
+    </div>
     <p class="mute" style="font-size:13px">La sfida cambia ogni giorno. Puoi rigiocarla quante volte vuoi, ma il premio si vince una volta al giorno${save.story.started ? '' : ' (serve aver iniziato la storia)'}.</p>`;
-  $('dGo').onclick = async () => {
-    const key = $('dMine').value, c = ch.find(x => x.key === key); if (!c) return;
-    await startGame({ mine: c.ids(), foe: competitiveDeck(d.k.id), foeName: d.name, level: 'hard', rules: d.r.rules, noReward: true, mode: 'daily', deckName: c.name,
-      onEnd: w => { if (!w || save.dailyDone === today() || !save.story.started) return []; save.dailyDone = today(); earn(150); grantPacks(1); persist(); return ['Sfida del giorno: +150 e una Bustina']; } });
+  const go = async (ids, name) => {
+    save.dailyTry = { d: today(), n: tries + 1 }; persist();
+    const first = tries === 0;
+    await startGame({ mine: ids, foe: dailyFoeDeck(d), foeName: d.name, level: 'hard', rules: d.r.rules, noReward: true, mode: 'daily', deckName: name,
+      onEnd: w => { if (!w || save.dailyDone === today() || !save.story.started) return []; save.dailyDone = today(); earn(150); grantPacks(1); const out = ['Sfida del giorno: +150 e una Bustina'];
+        if (first) { earn(100); out.push('Vinta al primo tentativo: +100'); }
+        const s0 = save.dstreak || { last: '', n: 0 }, n = s0.last === yest ? s0.n + 1 : 1; save.dstreak = { last: today(), n: n >= 7 ? 0 : n };
+        if (n === 3) { grantPacks(1, 0, 'S'); out.push('Serie di 3 giorni: Pacchetto Argento'); } if (n >= 7) { grantPacks(1, 0, 'G'); out.push('Serie di 7 giorni: Pacchetto Oro!'); }
+        persist(); return out; } });
     if (save.story.packs.length && save.dailyDone === today()) await openPacks('daily'); else show('daily');
   };
+  if ($('dGo')) $('dGo').onclick = () => { const c = ch.find(x => x.key === $('dMine').value); if (c) go(c.ids(), c.name); };
+  $('dGo2').onclick = () => go([...dd], 'Mazzo del giorno');
+  $('dSee').onclick = () => viewDeck({ name: 'Mazzo del giorno', ids: dd, colors: d.cols });
 }
 
 // ================= DRAFT =================
@@ -1428,7 +1486,7 @@ function weekMissions() {
   if (!save.week || save.week.id !== id) {
     let h = 9; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
     const R = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h >>> 0) / 4294967296; };
-    const keys = Object.keys(MISSIONS).filter(k => k !== 'win').sort(() => R() - .5).slice(0, 4);
+    const keys = Object.keys(MISSIONS).filter(k => k !== 'win').sort(() => R() - .5).slice(0, 2);
     save.week = { id, list: ['win', ...keys].map(k => ({ k, c: MISSIONS[k].col ? COLS[Math.floor(R() * 6)] : null, p: 0, done: false })), bonus: false };
     persist();
   }
@@ -1441,12 +1499,65 @@ function missionsOnGame(g, ids) {
   if (!w.bonus && w.list.every(m => m.done)) { w.bonus = true; if (save.story.started) grantPacks(1, 0, 'G'); }
   if (changed) persist();
 }
+// v25: 3 missioni giornaliere (premi in cristalli ◆ ed Essenza ◈)
+const DMIS = {
+  win1: { n: 1, txt: () => 'Vinci 1 partita', cr: 60, es: 15, inc: g => g.w },
+  win2: { n: 2, txt: () => 'Vinci 2 partite', cr: 100, es: 25, inc: g => g.w },
+  play3: { n: 3, txt: () => 'Gioca 3 partite', cr: 60, es: 15, inc: () => 1 },
+  sum: { n: 8, txt: () => 'Evoca 8 spiriti', cr: 50, es: 15, inc: (g, m) => m.sum },
+  mag: { n: 4, txt: () => 'Usa 4 magie', cr: 50, es: 15, inc: (g, m) => m.mag },
+  flash: { n: 2, txt: () => 'Usa 2 magie durante una battaglia (Flash)', cr: 70, es: 20, inc: (g, m) => m.flash },
+  des: { n: 5, txt: () => 'Distruggi 5 spiriti avversari', cr: 60, es: 15, inc: (g, m) => m.des },
+  nex: { n: 1, txt: () => 'Distruggi o togli di mezzo 1 Nexus avversario', cr: 80, es: 25, inc: (g, m) => m.nex },
+  life: { n: 8, txt: () => "Togli 8 vite all'avversario", cr: 60, es: 15, inc: (g, m) => m.life },
+  blk: { n: 4, txt: () => 'Blocca 4 attacchi', cr: 50, es: 15, inc: (g, m) => m.blk },
+  brave: { n: 1, txt: () => 'Unisci un Brave a uno spirito', cr: 60, es: 20, inc: (g, m) => m.brave },
+  col: { n: 1, txt: c => `Vinci con un mazzo ${COLORS[c].it}`, cr: 80, es: 20, col: true, inc: (g, m, c) => g.w && (g.cols || []).includes(c) },
+};
+const DMIS_BONUS = { cr: 100, es: 30 };
+function dayMissions() {
+  const id = today();
+  if (!save.dmis || save.dmis.id !== id) {
+    let h = 3; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
+    const R = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return (h >>> 0) / 4294967296; };
+    const keys = Object.keys(DMIS).sort(() => R() - .5).slice(0, 3);
+    if (keys.includes('win1') && keys.includes('win2')) keys.splice(keys.indexOf('win1'), 1, 'sum');
+    save.dmis = { id, list: keys.map(k => ({ k, c: DMIS[k].col ? COLS[Math.floor(R() * 6)] : null, p: 0, done: false })), bonus: false };
+    persist();
+  }
+  return save.dmis;
+}
+let MG = null, MG_G = null; // conteggi della partita in corso per le missioni giornaliere
+const mgNew = () => ({ sum: 0, mag: 0, flash: 0, des: 0, nex: 0, life: 0, blk: 0, brave: 0 });
+function mgFx(e) {
+  if (!G) return; if (MG_G !== G) { MG_G = G; MG = mgNew(); }
+  if (e.k === 'enter' && e.pid === HUMAN) { const c = G.P(HUMAN).field.find(x => x.uid === e.uid); if (c && c.def.type !== 'nexus') MG.sum++; }
+  else if (e.k === 'magic' && e.pid === HUMAN) { MG.mag++; if (G.active !== HUMAN || G.flashWindow === HUMAN) MG.flash++; }
+  else if (e.k === 'destroy' && e.pid !== HUMAN) { const d = CARDS[e.id]; if (d && d.type === 'nexus') MG.nex++; else MG.des++; }
+  else if (e.k === 'cores' && e.from === 'life' && e.pid !== HUMAN) MG.life += e.n || 0;
+  else if (e.k === 'block' && e.pid === HUMAN) MG.blk++;
+  else if (e.k === 'braveFly' && e.pid === HUMAN) MG.brave++;
+}
+function dayMissionsOnGame(g) {
+  if (!g) return []; const d = dayMissions(), m = MG_G === G && MG ? MG : mgNew(), out = [];
+  for (const x of d.list) { if (x.done) continue; const M = DMIS[x.k], v = +M.inc(g, m, x.c) || 0; if (v) x.p = Math.min(M.n, x.p + v);
+    if (x.p >= M.n) { x.done = true; if (save.story.started) { earn(M.cr); save.story.essence = (save.story.essence || 0) + M.es; } out.push(`Missione del giorno: ${M.txt(x.c)}`); } }
+  if (!d.bonus && d.list.every(x => x.done)) { d.bonus = true; if (save.story.started) { earn(DMIS_BONUS.cr); save.story.essence = (save.story.essence || 0) + DMIS_BONUS.es; } out.push('Tutte le missioni del giorno completate!'); }
+  MG = null; MG_G = null; persist(); return out;
+}
 function renderMissions() {
+  const dm = dayMissions(), dmHTML = `<h3 class="acth">Missioni del giorno</h3><p class="mute" style="font-size:13.5px">Cambiano ogni giorno a mezzanotte. Premi in cristalli ◆ ed Essenza ◈ (per creare carte nel Laboratorio). Tutte e 3: ◆ ${DMIS_BONUS.cr} e ◈ ${DMIS_BONUS.es} in più.</p>
+    <div class="list">${dm.list.map(m => { const M = DMIS[m.k]; return `<div class="item mis ${m.done ? 'done' : ''}"><div style="flex:1"><b>${esc(M.txt(m.c))}</b><div class="mbar"><i style="width:${Math.round(100 * m.p / M.n)}%"></i></div><span class="mute" style="font-size:13px">${m.p}/${M.n}</span></div><span class="pill">${m.done ? '✓ ' : ''}◆ ${M.cr} · ◈ ${M.es}</span></div>`; }).join('')}
+    <div class="item mis ${dm.bonus ? 'done' : ''}"><div style="flex:1"><b>Tutte e 3 completate</b><span class="mute" style="font-size:13px;display:block">${dm.list.filter(m => m.done).length}/3</span></div><span class="pill">${dm.bonus ? '✓ ' : ''}◆ ${DMIS_BONUS.cr} · ◈ ${DMIS_BONUS.es}</span></div></div>
+    <h3 class="acth">Missioni della settimana</h3>`;
+  renderMissions0(); $('missBody').insertAdjacentHTML('afterbegin', dmHTML);
+}
+function renderMissions0() {
   const w = weekMissions(), end = new Date(new Date(w.id).getTime() + 7 * 864e5);
   const rwTxt = M => typeof M.rw === 'number' ? `◆ ${M.rw}` : 'Bustina';
-  $('missBody').innerHTML = `<p class="mute">Le missioni cambiano ogni lunedì (prossime: ${end.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}). Contano tutte le partite tranne enigmi e tutorial. Completale tutte e 5 per un <b>Pacchetto Oro</b>${save.story.started ? '' : ' (i premi arrivano quando avrai iniziato la storia)'}.</p>
+  $('missBody').innerHTML = `<p class="mute">Le missioni cambiano ogni lunedì (prossime: ${end.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}). Contano tutte le partite tranne enigmi e tutorial. Completale tutte per un <b>Pacchetto Oro</b>${save.story.started ? '' : ' (i premi arrivano quando avrai iniziato la storia)'}.</p>
     <div class="list">${w.list.map(m => { const M = MISSIONS[m.k]; return `<div class="item mis ${m.done ? 'done' : ''}"><div style="flex:1"><b>${esc(M.txt(m.c))}</b><div class="mbar"><i style="width:${Math.round(100 * m.p / M.n)}%"></i></div><span class="mute" style="font-size:13px">${m.p}/${M.n}</span></div><span class="pill">${m.done ? '✓ ' : ''}${rwTxt(M)}</span></div>`; }).join('')}
-    <div class="item mis ${w.bonus ? 'done' : ''}"><div style="flex:1"><b>Tutte e 5 completate</b><span class="mute" style="font-size:13px;display:block">${w.list.filter(m => m.done).length}/5</span></div><span class="pill">${w.bonus ? '✓ ' : ''}Pacchetto Oro</span></div></div>`;
+    <div class="item mis ${w.bonus ? 'done' : ''}"><div style="flex:1"><b>Tutte completate</b><span class="mute" style="font-size:13px;display:block">${w.list.filter(m => m.done).length}/${w.list.length}</span></div><span class="pill">${w.bonus ? '✓ ' : ''}Pacchetto Oro</span></div></div>`;
 }
 
 // ================= SFIDE DEI PERSONAGGI =================
@@ -1916,13 +2027,13 @@ function onFx(e) {
     const el = document.querySelector(`.mcwrap:has(.mc[data-uid="${e.uid}"]), .mc[data-uid="${e.uid}"]`);
     if (el) { const r = el.getBoundingClientRect(), html = el.outerHTML; fxq.push(async () => {
       const g = document.createElement('div'); g.className = 'shatterfx'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.animationDuration = ms(700) + 'ms';
-      g.innerHTML = html; $('fx').appendChild(g); await sleep(ms(500)); g.remove();
+      g.innerHTML = html; $('fx').appendChild(g); burstAt(r, e.id); await sleep(ms(500)); g.remove();
       await flyCard(r, rectOf(`z${e.pid}-gy`), e.id ? miniFace(e.id) : BACK); ptrash[e.pid] = Math.max(0, ptrash[e.pid] - 1); scheduleRender(); });
       ptrash[e.pid]++; }
   } else if (e.k === 'hit') {
     const fr = cardRect(e.src) || (e.tpid === e.pid ? null : rectOf(`mp${e.pid}`)), job = actFx(e.src === e.tgt ? null : fr, cardRect(e.tgt) || (e.tpid != null ? rectOf('f' + e.tpid) : null), e.kind, e.txt, e.group);
     if (job) fxq.push(job);
-  } else if (e.k === 'lifeLoss') { const job = actFx(cardRect(e.src), rectOf(`z${e.pid}-life`), 'life', `−${e.n} vit${e.n === 1 ? 'a' : 'e'}`); if (job) fxq.push(job); fxq.push(() => banner(e.pid === HUMAN ? `Perdi ${e.n} vit${e.n === 1 ? 'a' : 'e'}!` : `${G.P(e.pid).name}: −${e.n} vit${e.n === 1 ? 'a' : 'e'}`));
+  } else if (e.k === 'lifeLoss') { fxq.push(async () => shakeFx(e.n)); const job = actFx(cardRect(e.src), rectOf(`z${e.pid}-life`), 'life', `−${e.n} vit${e.n === 1 ? 'a' : 'e'}`); if (job) fxq.push(job); fxq.push(() => banner(e.pid === HUMAN ? `Perdi ${e.n} vit${e.n === 1 ? 'a' : 'e'}!` : `${G.P(e.pid).name}: −${e.n} vit${e.n === 1 ? 'a' : 'e'}`));
   } else if (e.k === 'attack') { setAnim(e.uid, e.pid === HUMAN ? 'lungeUp' : 'lungeDown', 650); const job = actFx(cardRect(e.uid), rectOf('f' + G.opp(e.pid)), 'attack', 'Attacca'); fxq.push(job || (() => sleep(ms(550)))); }
   else if (e.k === 'block') { setAnim(e.uid, 'guard', 520); const job = actFx(cardRect(e.uid), cardRect(e.vs), 'block', 'Blocca'); fxq.push(job || (() => sleep(ms(420)))); }
   else if (e.k === 'enter') {
@@ -2314,10 +2425,12 @@ function startGame(cfg) {
     if (id !== gameId) return;
     await fxIdle(); renderGame();
     const win = winner === HUMAN;
+    if (!cfg.puzzle && !cfg.tutorial) await endFx(win);
     const lines = cfg.noReward ? [] : afterGame(win, cfg, G.P(HUMAN).maxLife || G.rules.life, G.P(HUMAN).life, cfg.mine);
     if (cfg.onEnd) lines.push(...(cfg.onEnd(win) || []));
     recordGame(win, cfg);
-    await modal(`<div class="end"><h2>${cfg.puzzle ? (win ? 'Enigma risolto!' : 'Enigma non risolto') : win ? 'Vittoria!' : 'Sconfitta'}</h2><p class="mute">${cfg.puzzle ? (win ? 'Ottimo lavoro.' : 'Riprova: rileggi il suggerimento.') : `${win ? 'Hai battuto ' : 'Ha vinto '}${esc(cfg.foeName)}${win ? '.' : '. Ritenta!'}`}</p>${save.story.started && lines.length ? `<div class="gains">${lines.map(l => `<p class="gems">◆ ${esc(l)}</p>`).join('')}</div>` : ''}<button class="main" id="mOk">Continua</button></div>`, (b, close) => { $('mOk').onclick = () => close(); $('mOk').focus(); });
+    LAST_LOG = { foe: cfg.foeName, win, puzzle: !!cfg.puzzle, turns: G.turn, me: G.P(HUMAN).life, foeLife: G.P(1 - HUMAN).life, lines: G.logLines.map(l => ({ t: l.t, s: l.s })) };
+    await modal(`<div class="end"><h2>${cfg.puzzle ? (win ? 'Enigma risolto!' : 'Enigma non risolto') : win ? 'Vittoria!' : 'Sconfitta'}</h2><p class="mute">${cfg.puzzle ? (win ? 'Ottimo lavoro.' : 'Riprova: rileggi il suggerimento.') : `${win ? 'Hai battuto ' : 'Ha vinto '}${esc(cfg.foeName)}${win ? '.' : '. Ritenta!'}`}</p>${save.story.started && lines.length ? `<div class="gains">${lines.map(l => `<p class="gems">◆ ${esc(l)}</p>`).join('')}</div>` : ''}<div class="row" style="justify-content:center"><button class="main" id="mOk">Continua</button><button id="mLog">Rivedi la partita</button></div></div>`, (b, close) => { $('mOk').onclick = () => close(); $('mLog').onclick = () => close('log'); $('mOk').focus(); }).then(r => r === 'log' ? showLog(LAST_LOG) : null);
     endGame(); resolve(win);
   });
 }
@@ -2337,10 +2450,16 @@ function prof() {
 }
 const XP_NEED = lv => 300 + 100 * (lv - 1);           // punti per passare dal livello lv al successivo
 const XP_GAME = (win, cfg) => (win ? 120 : 50) + ({ hard: 30, expert: 60 }[cfg.level] || 0) + (cfg.mode === 'story' && win ? 30 : 0);
-const BACKS = [['std', 'Classico', 1], ['fire', 'Brace', 3], ['night', 'Notte', 6], ['forest', 'Foresta', 9], ['star', 'Stelle', 12], ['gold', 'Oro', 20], ['zod', 'Zodiaco', 30]];
+let BACKS = [['std', 'Classico', 1], ['fire', 'Brace', 3], ['night', 'Notte', 6], ['forest', 'Foresta', 9], ['star', 'Stelle', 12], ['gold', 'Oro', 20], ['zod', 'Zodiaco', 30]];
 const FRAMES = [['std', 'Nessuna', 1], ['silver', 'Argento', 4], ['gold', 'Oro', 8], ['flame', 'Fiamma', 15], ['prism', 'Prisma', 25]];
 const TITLES = [['apprendista', 'Apprendista', 1], ['evocatore', 'Evocatore', 2], ['portatore', 'Portatore', 5], ['guardiano', 'Guardiano di Vael', 10], ['maestro', 'Maestro degli Spiriti', 15], ['campione', 'Campione delle Sei Terre', 20], ['leggenda', 'Leggenda', 30], ['zodiaco', "Signore dello Zodiaco", 40]];
-const FIELDS = [['std', 'Arena', 1], ['volcano', 'Vulcano', 5], ['forest', 'Foresta', 7], ['abyss', 'Abisso', 11], ['sky', 'Cielo', 14], ['cosmos', 'Cosmo', 18]];
+let FIELDS = [['std', 'Arena', 1], ['volcano', 'Vulcano', 5], ['forest', 'Foresta', 7], ['abyss', 'Abisso', 11], ['sky', 'Cielo', 14], ['cosmos', 'Cosmo', 18]];
+// v25: dorsi e campi solo del negozio (livello 0) + acquisto anticipato di quelli a livello
+BACKS.push(['wave', 'Onde', 0], ['ruby', 'Rubino', 0], ['aurora', 'Aurora', 0], ['varco', 'Varco', 0]);
+FIELDS.push(['glacier', 'Ghiacciaio', 0], ['sanctum', 'Santuario', 0], ['tela', 'Tela dei Mondi', 0]);
+const lookOwned = (key, id) => !!(prof().owned || {})[key + ':' + id];
+const lookLocked = (key, id, lv) => (lv === 0 || prof().lv < lv) && !lookOwned(key, id);
+const lookPrice = lv => lv === 0 ? 600 : 150 + 40 * lv;
 function profFrame() { return 'pf-' + prof().frame; }
 function profTitle() { const t = TITLES.find(x => x[0] === prof().title); return t ? t[1] : ''; }
 function applyLook() {
@@ -2386,7 +2505,7 @@ window.isGold = id => !!(save.prof && save.prof.gold && save.prof.gold[id]);
 // ---------------- schermata Profilo ----------------
 EXTRA_SCREENS.prof = function renderProf() {
   const p = prof(), need = XP_NEED(p.lv), sp = setProgress();
-  const pick = (list, key, label) => `<div class="item col"><h3>${label}</h3><div class="row pkrow">${list.map(([id, name, lv]) => `<button class="pk ${p[key] === id ? 'on' : ''} ${p.lv < lv ? 'lock' : ''}" data-pk="${key}" data-v="${id}" ${p.lv < lv ? 'disabled' : ''}>${key === 'back' ? `<i class="bkprev bk-${id}"></i>` : key === 'field' ? `<i class="fdprev fd-${id}"></i>` : key === 'frame' ? `<i class="frprev pf-${id}">Tu</i>` : ''}<span>${esc(name)}</span>${p.lv < lv ? `<small>liv. ${lv}</small>` : ''}</button>`).join('')}</div></div>`;
+  const pick = (list, key, label) => `<div class="item col"><h3>${label}</h3><div class="row pkrow">${list.map(([id, name, lv]) => `<button class="pk ${p[key] === id ? 'on' : ''} ${lookLocked(key, id, lv) ? 'lock' : ''}" data-pk="${key}" data-v="${id}" ${lookLocked(key, id, lv) ? 'disabled' : ''}>${key === 'back' ? `<i class="bkprev bk-${id}"></i>` : key === 'field' ? `<i class="fdprev fd-${id}"></i>` : key === 'frame' ? `<i class="frprev pf-${id}">Tu</i>` : ''}<span>${esc(name)}</span>${lookLocked(key, id, lv) ? `<small>${lv ? `liv. ${lv} o negozio` : 'negozio'}</small>` : ''}</button>`).join('')}</div></div>`;
   $('profBody').innerHTML = `<div class="item col lvbox"><div class="row" style="justify-content:space-between;width:100%"><div><span class="mute">Livello</span><div class="lvbig">${p.lv}</div></div><div style="flex:1;min-width:200px"><div class="mute" style="font-size:13px">${p.xp} / ${need} punti esperienza · ${esc(profTitle())}</div><div class="xpbar"><i style="width:${Math.round(100 * p.xp / need)}%"></i></div>
       <div class="mute" style="font-size:12.5px;margin-top:6px">Ogni partita dà esperienza (vittoria 120, sconfitta 50, di più a difficoltà alta e nella storia). Livelli pari: una Bustina (dispari: 100 cristalli); ogni 5: un Pacchetto Oro; ogni 10: un Leggendario. Alcuni livelli sbloccano dorsi, cornici, titoli e campi.</div></div></div></div>
     ${pick(TITLES, 'title', 'Titolo')}${pick(FRAMES, 'frame', 'Cornice del nome')}${pick(BACKS, 'back', 'Dorso delle carte')}${pick(FIELDS, 'field', 'Campo di gioco')}
@@ -2399,20 +2518,20 @@ document.addEventListener('click', e => {
 });
 
 // ---------------- Laboratorio ----------------
-const ESS_GET = { C: 8, R: 30, X: 150, K: 300, Z: 0 }, ESS_COST = { C: 30, R: 120, X: 600 };
+const ESS_GET = { C: 8, R: 30, X: 150, K: 300, Z: 500 }, ESS_COST = { C: 30, R: 120, X: 600, K: 2000, Z: 4000 };
 const labF = {};
 EXTRA_SCREENS.lab = function renderLab() {
   const st = save.story;
   if (!st.started) { $('labBody').innerHTML = '<p class="mute">Inizia la storia per avere una collezione.</p>'; return; }
   const extra = Object.keys(st.coll).filter(id => CARDS[id] && ESS_GET[CARDS[id].rarity]).reduce((s, id) => s + Math.max(0, (st.coll[id] || 0) - maxCopies(id)) * ESS_GET[CARDS[id].rarity], 0);
-  $('labBody').innerHTML = `<div class="item"><div><h3>Essenza: ◈ ${st.essence || 0}</h3><span class="mute" style="font-size:13.5px">Le copie oltre la 3ª diventano Essenza: Comune ${ESS_GET.C}, Rara ${ESS_GET.R}, X-Rara ${ESS_GET.X}, Chiave ${ESS_GET.K} (le Zodiaco non si trasformano). Con l'Essenza crei la carta che vuoi: Comune ${ESS_COST.C}, Rara ${ESS_COST.R}, X-Rara ${ESS_COST.X}. Carte chiave e Zodiaco non si creano.</span></div>
+  $('labBody').innerHTML = `<div class="item"><div><h3>Essenza: ◈ ${st.essence || 0}</h3><span class="mute" style="font-size:13.5px">Le copie in più diventano Essenza: Comune ${ESS_GET.C}, Rara ${ESS_GET.R}, X-Rara ${ESS_GET.X}, Chiave ${ESS_GET.K}, Zodiaco ${ESS_GET.Z}. Con l'Essenza crei la carta che vuoi: Comune ${ESS_COST.C}, Rara ${ESS_COST.R}, X-Rara ${ESS_COST.X}, Chiave ${ESS_COST.K}, Zodiaco ${ESS_COST.Z}. Si guadagna anche con le missioni del giorno.</span></div>
       <button class="main" id="labMelt" ${extra ? '' : 'disabled'}>Trasforma le copie in più (+◈ ${extra})</button></div>
     <div class="filters" id="labF"></div><div id="labGrid"></div>`;
   filterUI($('labF'), labF, drawLab); drawLab();
 };
 function drawLab() {
   const st = save.story, ess = st.essence || 0, ids = applyFilter(ALL_IDS, labF).filter(id => ESS_COST[CARDS[id].rarity]);
-  $('labGrid').innerHTML = `<div class="grid">${ids.map(id => { const c = ESS_COST[CARDS[id].rarity]; return `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] || 0 })}<button data-craft="${id}" ${ess >= c ? '' : 'disabled'}>Crea · ◈ ${c}</button></div>`; }).join('') || '<p class="mute">Nessuna carta.</p>'}</div>`;
+  $('labGrid').innerHTML = `<div class="grid">${ids.map(id => { const c = ESS_COST[CARDS[id].rarity]; return `<div class="shopc">${fullCard(CARDS[id], { count: st.coll[id] || 0 })}<button data-craft="${id}" ${ess >= c && (st.coll[id] || 0) < maxCopies(id) ? '' : 'disabled'}>${(st.coll[id] || 0) >= maxCopies(id) ? 'Al massimo' : `Crea · ◈ ${c}`}</button></div>`; }).join('') || '<p class="mute">Nessuna carta.</p>'}</div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('#labMelt, [data-craft]'); if (!b || !$('lab').classList.contains('on')) return;
@@ -2422,7 +2541,7 @@ document.addEventListener('click', async e => {
     st.essence = (st.essence || 0) + got; persist(); toast(`+◈ ${got} Essenza`); EXTRA_SCREENS.lab(); return;
   }
   const id = b.dataset.craft, c = ESS_COST[CARDS[id].rarity];
-  if ((st.essence || 0) < c) return;
+  if ((st.essence || 0) < c || (st.coll[id] || 0) >= maxCopies(id)) return;
   st.essence -= c; st.coll[id] = (st.coll[id] || 0) + 1; persist(); checkSets(); toast(`Creata «${CARDS[id].name}»`); EXTRA_SCREENS.lab();
 });
 
@@ -2605,12 +2724,14 @@ async function unpackSave(t) {
   return null;
 }
 const _saveMenu = saveMenu;
+// v25: dentro Claude (pagina in un riquadro) il download dei file non funziona: si usa solo il codice
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 $('saveGo') && ($('saveGo').onclick = async () => {
-  const r = await modal(`<h2>Salvataggio</h2><p class="mute">Puoi usare un file oppure un codice di testo da copiare e incollare (comodo per passare i progressi tra l'iPad e la versione web).</p>
-    <div class="list"><div class="item"><div><b>File</b><div class="mute" style="font-size:13px">Esporta o importa un file di salvataggio.</div></div><button id="svF">Apri</button></div>
-    <div class="item"><div><b>Copia il codice del salvataggio</b><div class="mute" style="font-size:13px">Un testo lungo con tutti i tuoi progressi.</div></div><button id="svC">Copia</button></div>
-    <div class="item"><div><b>Incolla un codice di salvataggio</b><div class="mute" style="font-size:13px">Sostituisce i progressi attuali.</div></div><button id="svP">Incolla</button></div></div>
-    <div class="row"><button id="mNo">Chiudi</button></div>`, (box, close) => { $('svF').onclick = () => close('f'); $('svC').onclick = () => close('c'); $('svP').onclick = () => close('p'); $('mNo').onclick = () => close(null); });
+  const r = await modal(`<h2>Salvataggio</h2><p class="mute">Il gioco salva da solo su questo dispositivo. Con il codice puoi tenere una copia dei progressi o spostarli su un altro dispositivo (iPad, versione web).</p>
+    <div class="list"><div class="item"><div><b>Copia il codice del salvataggio</b><div class="mute" style="font-size:13px">Un testo lungo con tutti i tuoi progressi: incollalo in una nota per tenerlo al sicuro.</div></div><button class="main" id="svC">Copia</button></div>
+    <div class="item"><div><b>Incolla un codice di salvataggio</b><div class="mute" style="font-size:13px">Sostituisce i progressi attuali.</div></div><button id="svP">Incolla</button></div>
+    ${inFrame ? '' : '<div class="item"><div><b>File</b><div class="mute" style="font-size:13px">Esporta o importa un file di salvataggio.</div></div><button id="svF">Apri</button></div>'}</div>
+    <div class="row"><button id="mNo">Chiudi</button></div>`, (box, close) => { if ($('svF')) $('svF').onclick = () => close('f'); $('svC').onclick = () => close('c'); $('svP').onclick = () => close('p'); $('mNo').onclick = () => close(null); });
   if (r === 'f') return _saveMenu();
   if (r === 'c') return codeBox('Codice del salvataggio', await packSave(), 'Copia tutto il testo e incollalo nell\'altro dispositivo da «Salvataggio → Incolla un codice».');
   if (r === 'p') {
@@ -2813,6 +2934,87 @@ function styShadow() {
 }
 
 if (save.artStyle) setArtStyle(save.artStyle);
+
+// ===================== v25 · cronologia, glossario, effetti, aspetto =====================
+// ---------------- cronologia della partita ----------------
+let LAST_LOG = null;
+function showLog(L) {
+  if (!L || !L.lines) return Promise.resolve();
+  const turns = []; let cur = { h: 'Prima del turno 1', lines: [] }; turns.push(cur);
+  for (const l of L.lines) { if (l.s.startsWith('—')) { cur = { h: l.s.replace(/—/g, '').trim(), lines: [] }; turns.push(cur); } else cur.lines.push(l.s); }
+  const foe = L.foe || 'Avversario', mine = s => /^Tu\b|Evochi|^Hai |\bTu /.test(s);
+  const kind = s => /attacca|blocca|vit[ae]|distrutt|Barriera/i.test(s) ? 'bat' : mine(s) ? 'me' : s.includes(foe) ? 'foe' : 'oth';
+  const body = turns.filter(t => t.lines.length).map((t, i, a) => `<details class="lgturn" ${i >= a.length - 2 ? 'open' : ''}><summary>${esc(t.h)} <span class="mute">· ${t.lines.length} ${t.lines.length === 1 ? "azione" : "azioni"}</span></summary>${t.lines.map(x => `<div class="lgl k-${kind(x)}">${esc(x)}</div>`).join('')}</details>`).join('');
+  return modal(`<h2>Cronologia: ${L.win ? 'vittoria' : 'sconfitta'} contro ${esc(foe)}</h2>
+    <p class="mute" style="font-size:13.5px">${L.turns} turni · vite finali: tu ${L.me}, ${esc(foe)} ${L.foeLife}</p>
+    <div class="row lgf"><button class="main" data-lf="all">Tutto</button><button data-lf="bat">Battaglie</button><button data-lf="me">Le tue azioni</button><button data-lf="foe">Avversario</button></div>
+    <div class="lgbox" id="lgBox">${body}</div><div class="row"><button class="main" id="mNo">Chiudi</button></div>`, (box, close) => {
+    $('mNo').onclick = () => close();
+    box.querySelectorAll('[data-lf]').forEach(b => b.onclick = () => {
+      box.querySelectorAll('[data-lf]').forEach(x => x.classList.toggle('main', x === b)); const f = b.dataset.lf;
+      box.querySelectorAll('.lgl').forEach(el => el.style.display = f === 'all' || el.classList.contains('k-' + f) ? '' : 'none');
+      if (f !== 'all') box.querySelectorAll('.lgturn').forEach(d => d.open = true);
+    });
+  });
+}
+
+// ---------------- missioni del giorno: conteggi in partita ----------------
+HOOK.fx = HOOK.fx || []; HOOK.fx.push(mgFx);
+// ---------------- glossario completo ----------------
+const GLOSS_MORE = {
+  'Spirito': 'Carta che resta in campo: con i core sopra ha un livello e dei BP, può attaccare e bloccare.',
+  'Magia': "Carta che si usa una volta e poi va nel Cimitero. Alcune si usano anche durante una battaglia (Flash).",
+  'Nexus': 'Luogo che resta in campo: dà simboli, riduzioni e bonus. Alcune carte lo distruggono, lo rimandano in mano o lo sigillano.',
+  'Core': 'Le gemme che servono a pagare le carte e ad alzare il livello degli spiriti.',
+  'Riserva': 'Dove stanno i tuoi core liberi: da qui paghi le carte e sposti i core sugli spiriti.',
+  'Vite': "Ogni attacco non bloccato toglie una vita (due con il Doppio simbolo o il Doppio colpo). Chi resta senza vite perde.",
+  'BP': 'La forza in battaglia: tra attaccante e bloccante vince chi ha più BP, a parità sono distrutti entrambi.',
+  'Simboli': 'Le gemme colorate sugli spiriti e sui Nexus in campo: ognuna riduce di 1 il costo delle carte di quel colore.',
+  'Sigilla': 'Un Nexus sigillato resta in campo ma per un po’ non dà più simboli, riduzioni né effetti.',
+  'Boss': "Nell'Atto III gli avversari hanno regole speciali: Nexus già in campo, core o carte in più a ogni turno, BP extra.",
+};
+EXTRA_SCREENS.gloss = function renderGloss() {
+  const all = Object.entries({ ...GLOSS, ...GLOSS_MORE }).sort((a, b) => a[0].localeCompare(b[0], 'it'));
+  $('glossBody').innerHTML = `<div class="row"><input id="glQ" placeholder="Cerca una parola…" style="font-size:16px;padding:8px 10px;min-width:240px"></div>
+    <div class="list glist">${all.map(([k, v]) => `<div class="item gl" data-k="${esc((k + ' ' + v).toLowerCase())}"><div><b>${esc(k)}</b><div class="mute" style="font-size:14px">${esc(v)}</div></div></div>`).join('')}</div>`;
+  $('glQ').oninput = () => { const q = $('glQ').value.trim().toLowerCase(); document.querySelectorAll('#glossBody .gl').forEach(el => el.style.display = !q || el.dataset.k.includes(q) ? '' : 'none'); };
+};
+// ---------------- effetti: esplosione alla distruzione, scossa quando si perdono vite, fine partita ----------------
+const fxLow = () => save.fxLvl === 1;
+function applyFxLvl() { document.body.classList.toggle('fxlow', fxLow()); if ($('fxLvl')) $('fxLvl').value = fxLow() ? '1' : '2'; }
+$('fxLvl') && ($('fxLvl').onchange = () => { save.fxLvl = +$('fxLvl').value; persist(); applyFxLvl(); });
+function burstAt(r, id) {
+  if (fxLow() || !r) return;
+  const col = (COLORS[(CARDS[id] || {}).color] || {}).hex || '#ffd34d', d = document.createElement('div'); d.className = 'burstfx';
+  d.style.left = (r.left + r.width / 2) + 'px'; d.style.top = (r.top + r.height / 2) + 'px';
+  let h = ''; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + Math.random() * .3, dist = 50 + Math.random() * 60; h += `<i style="--x:${(Math.cos(a) * dist).toFixed(0)}px;--y:${(Math.sin(a) * dist).toFixed(0)}px;--c:${col};animation-duration:${ms(650)}ms"></i>`; }
+  d.innerHTML = h + `<b style="--c:${col};animation-duration:${ms(500)}ms"></b>`; $('fx').appendChild(d); setTimeout(() => d.remove(), ms(800));
+}
+function shakeFx(n) {
+  if (fxLow()) return; const el = $('game'); if (!el || !el.animate) return;
+  const a = Math.min(10, 4 + 2 * (n || 1));
+  el.animate([{ transform: 'none' }, { transform: `translate(${-a}px,${a / 2}px)` }, { transform: `translate(${a}px,${-a / 2}px)` }, { transform: `translate(${-a / 2}px,0)` }, { transform: 'none' }], { duration: ms(320) });
+}
+async function endFx(win) {
+  if (fxLow()) return;
+  let h = ''; if (win) for (let i = 0; i < 40; i++) h += `<i class="conf" style="left:${(Math.random() * 100).toFixed(1)}%;--c:${['#ffd34d', '#ff6a8a', '#5ab4ff', '#5af0a0', '#c47bff', '#ffffff'][i % 6]};--dl:${(Math.random() * 500).toFixed(0)}ms;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;--dx:${(Math.random() * 160 - 80).toFixed(0)}px"></i>`;
+  await fxOverlay(win ? 'endov win' : 'endov lose', `${h}<div class="endword">${win ? 'Vittoria!' : 'Sconfitta'}</div>`, win ? 1800 : 1300);
+}
+// ---------------- aspetto nel negozio ----------------
+function lookShopHTML() {
+  const p = prof(), cr = save.story.crystals || 0, row = (list, key, label) => `<div class="item col"><h3>${label}</h3><div class="row pkrow">${list.filter(([id]) => id !== 'std').map(([id, name, lv]) => {
+    const own = !lookLocked(key, id, lv), price = lookPrice(lv);
+    return `<div class="lookc">${key === 'back' ? `<i class="bkprev bk-${id}"></i>` : `<i class="fdprev fd-${id}"></i>`}<span>${esc(name)}</span>${own ? '<small>Sbloccato</small>' : `<button data-blook="${key}:${id}" ${cr >= price ? '' : 'disabled'}>◆ ${price}</button><small>${lv ? `gratis al liv. ${lv}` : 'solo nel negozio'}</small>`}</div>`; }).join('')}</div></div>`;
+  return `<p class="mute">Dorsi delle carte e campi di gioco: si sbloccano con il livello del giocatore oppure si comprano qui. Li scegli nel Profilo.</p>${row(BACKS, 'back', 'Dorsi delle carte')}${row(FIELDS, 'field', 'Campi di gioco')}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-blook]'); if (!b || b.disabled) return;
+  const [key, id] = b.dataset.blook.split(':'), it = (key === 'back' ? BACKS : FIELDS).find(x => x[0] === id); if (!it) return;
+  const price = lookPrice(it[2]), st = save.story; if ((st.crystals || 0) < price) return;
+  st.crystals -= price; const p = prof(); p.owned = p.owned || {}; p.owned[key + ':' + id] = 1; p[key] = id; persist(); applyLook(); toast(`Sbloccato «${it[1]}» e messo in uso`); renderShop('look');
+});
+applyFxLvl();
+
 // avvio
 show('home');
 // esposto per i test automatici

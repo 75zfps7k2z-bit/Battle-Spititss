@@ -156,7 +156,10 @@ class Game {
       id: i, name: opts.names ? opts.names[i] : `Giocatore ${i + 1}`,
       deck: shuffle(ids.map(id => this.inst(id)), this.rnd),
       hand: [], trash: [], field: [], life: PR(i).life, maxLife: PR(i).life, startHand: PR(i).hand, reserve: PR(i).reserve, coreTrash: 0, soul: 'reserve',
+      coreTurn: PR(i).core || 0, drawTurn: PR(i).draw || 0, startNexus: PR(i).nexus || null,
     }));
+    // v25: regole dei boss — BP in più per tutti i propri spiriti (rbp), Nexus già in campo, core/carte extra a ogni turno
+    this.players.forEach((p, i) => { const b = PR(i).bp || 0; if (b) p.deck.forEach(c => c.rbp = b); });
   }
   inst(id) { const def = this.defs[id]; if (!def) throw new Error('Carta sconosciuta: ' + id); return { uid: UID++, def, cores: 0, exhausted: false, boost: 0, brave: null }; }
   log(s) { this.logLines.push({ t: this.turn, s }); this.onChange(); }
@@ -201,7 +204,7 @@ class Game {
   }
   bp(c) {
     const l = this.level(c); if (!l || c.def.levels[l - 1].bp == null) return 0;
-    return c.def.levels[l - 1].bp + c.boost + (c.brave ? c.brave.def.brave.bp : 0) + this.auraBP(c) + this.packBP(c);
+    return c.def.levels[l - 1].bp + c.boost + (c.rbp || 0) + (c.brave ? c.brave.def.brave.bp : 0) + this.auraBP(c) + this.packBP(c);
   }
   // Branco: BP in più per ogni altro tuo spirito della stessa famiglia
   packBP(c) {
@@ -746,6 +749,7 @@ class Game {
 
   // --- flusso del turno ---
   async start() {
+    for (const p of this.players) if (p.startNexus && this.defs[p.startNexus]) { const c = this.inst(p.startNexus), lv = c.def.levels; c.cores = lv && lv[0] ? lv[0].core : 0; p.field.push(c); this.log(`${p.name} parte con il Nexus «${c.def.name}» in campo.`); }
     for (const p of this.players) for (let i = 0; i < (p.startHand || this.rules.hand); i++) this.draw(p.id, false);
     // cambio della mano iniziale: una volta per giocatore, le carte tornano nel mazzo e se ne pescano altrettante
     for (const p of this.players) {
@@ -786,7 +790,9 @@ class Game {
     this.turn++;
     this.phase = 'start'; this.log(`— Turno ${this.turn}: ${p.name} —`);
     for (const pl of this.players) pl.barrier = 0;
-    if (this.turn > 1) { this.fx({ k: 'cores', pid, from: 'void', to: 'reserve', n: 1 }); p.reserve++; this.draw(pid); if (this.winner != null) return; }
+    if (this.turn > 1) { this.fx({ k: 'cores', pid, from: 'void', to: 'reserve', n: 1 }); p.reserve++; this.draw(pid); if (this.winner != null) return;
+      if (p.coreTurn) { this.fx({ k: 'cores', pid, from: 'void', to: 'reserve', n: p.coreTurn }); p.reserve += p.coreTurn; }
+      for (let i = 0; i < (p.drawTurn || 0); i++) this.draw(pid, false); }
     if (p.coreTrash) this.fx({ k: 'cores', pid, from: 'ctrash', to: 'reserve', n: p.coreTrash });
     p.reserve += p.coreTrash; p.coreTrash = 0; if (p.soul === 'trash') p.soul = 'reserve';
     for (const c of p.field) c.exhausted = false;
